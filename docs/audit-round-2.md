@@ -1100,3 +1100,29 @@ Item D1 of `docs/strategic-assessment-2.md`: staff roles, the driver's view and 
   - member validation;
   - the demo team: stranger, duplicate number, sign-in, role change ending the session, deactivation;
   - the activity log.
+- **Main browser suite: 199 of 199** (27 new checks). They cover:
+  - the owner adding a packer on Tim;
+  - a number that is not on the team gets the same answer and no code;
+  - the packer signing in with the code shown in demo mode;
+  - the packer's menu and dashboard: no money, prices or settings;
+  - six owner or finance pages sending the packer back;
+  - the price card refused to the packer;
+  - no cancel, payment controls or costs on the order page, while the packing temperature can be saved;
+  - a cancel sent with the packer's session refused by the server;
+  - the driver landing on the route sheet with nothing else, and without lot or temperature inputs;
+  - finance seeing receivables and reports but not products;
+  - a deactivated packer signed out at once;
+  - Aktivitas listing weighing, daily prices, team changes and the packer's temperature by name;
+  - the prep sheet: a forged link refused, the real one opening without signing in with no customer names or prices.
+- **Every other suite passes:** SQL, backups, search (38), Midtrans (28), WhatsApp (19).
+- **Upgrade path:** checked on a copy of the previous schema and seed, with migration 020, `schema.sql`, `seed.sql` and `schema.sql` again. The four new tables and both functions are in place.
+- **Screenshots:** `docs/screenshots/89-admin-team-desktop.png` to `93-prep-sheet-desktop.png`.
+
+### Owner setup
+
+1. Run `supabase/migrations/020_staff_logins.sql`, then `supabase/schema.sql`.
+2. Staff codes go out through the same WhatsApp template as household logins (`dipasaria_kode_masuk`). If household logins work, staff logins work. Sistem shows whether it is set up.
+3. On **Tim**, add each packer, driver and finance person with their own WhatsApp number. Ask them to sign in on the "Tim (WhatsApp)" tab.
+4. Stop sharing the owner password. If it has been shared, change it in Supabase (Authentication, Users).
+5. Check **Aktivitas** now and then, above all after price changes and cancellations.
+6. For the cleaning partner: when there are prep notes, Belanja subuh shows "Lembar persiapan". Send the link by WhatsApp each morning.

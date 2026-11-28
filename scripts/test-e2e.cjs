@@ -1259,7 +1259,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
       const pg = await anon.newPage();
       await pg.goto(BASE + found, { waitUntil: "networkidle" });
       check((await pg.locator("[data-prep-sheet] tbody tr").count()) >= 1 && (await pg.getByText("Ibu Rina Uji").count()) === 0 && (await pg.getByText(/Rp/).count()) === 0, "the prep sheet opens without signing in and shows products and prep, no customers or prices");
-      await pg.screenshot({ path: `${OUT}/93-prep-sheet-mobile.png`, fullPage: true });
+      await pg.screenshot({ path: `${OUT}/93-prep-sheet-desktop.png`, fullPage: true });
     } else check(false, "a delivery date with prep notes shows the prep-sheet link on Belanja subuh");
     await anon.close();
   }
