@@ -25,7 +25,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
       <div className="no-print mx-auto mb-3 flex max-w-3xl justify-end"><PrintButton /></div>
       <QuoteDoc quote={quote} products={products} settings={settings} />
       <div className="no-print mx-auto mt-4 max-w-3xl">
-        {st === "sent" && <QuoteAccept token={token} code={quote.code} validUntil={formatDate(quote.valid_until, "long")} />}
+        {(st === "sent" || st === "accepted") && <QuoteAccept token={token} code={quote.code} validUntil={formatDate(quote.valid_until, "long")} acceptedBy={st === "accepted" ? quote.accepted_name ?? "" : null} />}
         {st === "expired" && <p className="bg-white p-5 text-sm">Masa berlaku penawaran ini sudah lewat. Hubungi kami melalui WhatsApp untuk penawaran baru.</p>}
         {st === "declined" && <p className="bg-white p-5 text-sm">Penawaran ini tidak berlaku lagi. Hubungi kami melalui WhatsApp untuk penawaran baru.</p>}
       </div>

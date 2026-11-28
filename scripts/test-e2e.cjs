@@ -526,7 +526,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await a.goto(BASE + "/admin/belanja-subuh?date=" + vDate, { waitUntil: "networkidle" });
   const row = a.locator("div.divide-y > *").filter({ hasText: "Kakap Putih" }).first();
   await row.getByLabel("Total bayar (Rp)").fill("190000");
-  await row.getByLabel("Pemasok atau lot").fill("Lelang Muara Baru lot 12");
+  await row.getByLabel("Pemasok", { exact: true }).fill("Lelang Muara Baru lot 12");
   await row.getByRole("button", { name: "Catat" }).click();
   await a.waitForSelector("text=Lelang Muara Baru lot 12", { timeout: 10000 });
   check((await a.getByText("Rp190.000").count()) >= 1 && (await a.getByText("Modal dan susut hari ini").count()) === 1, "buying log records the price paid and shows actual cost and margin");
@@ -1032,6 +1032,103 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await a.waitForURL(/\/admin\/harga\/cetak/);
   check((await a.getByText("Daftar harga grosir").count()) === 1 && (await a.locator("[data-price-list]").getByText("Rp106.000").count()) >= 1, "the printable list shows the wholesale prices just saved");
   await a.screenshot({ path: `${OUT}/83-price-list-desktop.png`, fullPage: true });
+
+  // 8m) Lot records: lot codes and photos at the auction, the lot chosen at packing, temperatures, supplier documents
+  // linked from the invoice, this morning's lot photo on the product page
+  const lc = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, extraHTTPHeaders: { "x-real-ip": "10.20.30.45" } });
+  const lp = await lc.newPage();
+  await lp.goto(BASE + "/belanja/produk/dada-fillet-ayam", { waitUntil: "networkidle" });
+  for (let i = 0; i < 2; i++) await lp.getByRole("button", { name: "Tambah", exact: true }).click();
+  await lp.getByRole("button", { name: "Tambah ke keranjang" }).click();
+  await lp.goto(BASE + "/checkout", { waitUntil: "networkidle" });
+  await lp.getByLabel("Nama penerima").fill("Ibu Lot");
+  await lp.getByLabel("Nomor WhatsApp").fill("0813 7777 0104");
+  await lp.getByLabel("Wilayah").selectOption({ index: 1 });
+  await lp.getByLabel("Alamat lengkap").fill("Jl. Kelapa Gading No. 9");
+  await lp.getByRole("button", { name: "Lanjut" }).click();
+  await lp.locator('input[name="slot"]:not([disabled])').first().check();
+  await lp.getByRole("button", { name: "Lanjut" }).click();
+  await lp.getByRole("button", { name: "Buat pesanan" }).click();
+  await lp.waitForURL(/\/pesanan\/DP-/, { timeout: 15000 });
+  const lotCode = lp.url().match(/DP-[A-Z0-9-]+/)[0];
+  const ld = lotCode.match(/DP-(\d{2})(\d{2})(\d{2})/); const lotDate = `20${ld[1]}-${ld[2]}-${ld[3]}`;
+  await lp.goto(BASE + "/belanja/produk/kakap-merah", { waitUntil: "networkidle" });
+  check((await lp.locator("[data-lot-photo]").count()) === 1 && (await lp.locator("[data-lot-photo]").getByText(/Dibeli di lelang Muara Baru pukul \d{2}\.\d{2}/).count()) === 1, "the product page shows this morning's lot photo with the auction time");
+  await lp.locator("[data-lot-photo]").scrollIntoViewIfNeeded();
+  await lp.evaluate(() => window.scrollBy(0, -160));
+  await lp.screenshot({ path: `${OUT}/84-product-lot-photo-mobile.png`, fullPage: false });
+  await lc.close();
+  // the buying log: two chicken lots that day, one photographed
+  await a.goto(BASE + "/admin/belanja-subuh?date=" + lotDate, { waitUntil: "networkidle" });
+  const plog = a.locator('input[list="suppliers-p_dada-pack"]').locator("xpath=../..");
+  const logBuy = async (qty, total, supplier) => {
+    await plog.getByLabel(/^Jumlah/).fill(qty);
+    await plog.getByLabel("Total bayar (Rp)").fill(total);
+    await plog.getByLabel("Pemasok", { exact: true }).fill(supplier);
+    await plog.getByRole("button", { name: "Catat", exact: true }).click();
+    await plog.getByText(supplier).first().waitFor({ timeout: 10000 });
+  };
+  await logBuy("6", "264000", "RPHU Sumber Halal");
+  await logBuy("4", "180000", "Pemasok Kedua");
+  const lotRows = plog.locator("li[data-lot]");
+  const lotA = await lotRows.first().getAttribute("data-lot");
+  check(/^L-\d{6}-\d{2}$/.test(lotA) && (await lotRows.count()) === 2, "each purchase gets its own lot code");
+  await lotRows.first().locator('input[type="file"]').setInputFiles({ name: "lot.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
+  const thumb = lotRows.first().locator('img[alt^="Foto lot"]');
+  await thumb.waitFor({ timeout: 15000 });
+  await a.waitForFunction((el) => el.complete && el.naturalWidth > 0, await thumb.elementHandle(), { timeout: 10000 });
+  check(true, "a lot photo is taken from the buying log and stored");
+  await plog.scrollIntoViewIfNeeded();
+  await a.screenshot({ path: `${OUT}/85-buying-log-lots-desktop.png` });
+  // supplier documents: one valid, one about to expire
+  const inDays = (n) => new Date(Date.now() + 7 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
+  await a.goto(BASE + "/admin/dokumen", { waitUntil: "networkidle" });
+  const dform = a.locator("[data-doc-form]");
+  const addDoc = async (supplier, kind, number, until) => {
+    await dform.getByLabel("Pemasok").fill(supplier);
+    await dform.getByLabel("Jenis").selectOption(kind);
+    await dform.getByLabel("Nomor (opsional)").fill(number);
+    await dform.getByLabel("Berlaku sampai (opsional)").fill(until);
+    await dform.getByLabel("File dokumen").setInputFiles({ name: `${number}.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF") });
+    await dform.getByRole("button", { name: "Simpan dokumen" }).click();
+    await a.locator("[data-doc-list]").getByText(supplier).first().waitFor({ timeout: 10000 });
+  };
+  await addDoc("RPHU Sumber Halal", "halal", "ID00410000999", inDays(365));
+  await addDoc("Pemasok Kedua", "nkv", "NKV-UJI-1", inDays(10));
+  await dform.getByLabel("File dokumen").setInputFiles({ name: "virus.exe", mimeType: "application/pdf", buffer: Buffer.from("MZ\x90\x00not a pdf") });
+  await dform.getByLabel("Pemasok").fill("Pemasok Palsu");
+  await dform.getByRole("button", { name: "Simpan dokumen" }).click();
+  await dform.getByText("File harus PDF, JPG, PNG atau WebP.").waitFor({ timeout: 10000 });
+  check(true, "a file that is not a PDF or image is refused, whatever its name says");
+  await a.screenshot({ path: `${OUT}/86-admin-documents-desktop.png` });
+  await a.goto(BASE + "/admin", { waitUntil: "networkidle" });
+  check((await a.getByRole("link", { name: /dokumen pemasok kedaluwarsa atau berakhir dalam 30 hari/ }).count()) === 1, "the dashboard warns about a document ending within 30 days");
+  // packing: the route sheet asks which chicken lot went into the order
+  await a.goto(BASE + "/admin/rute?date=" + lotDate, { waitUntil: "networkidle" });
+  const lotCard = a.locator("div.card", { hasText: lotCode }).first();
+  await lotCard.getByLabel(/^Lot Fillet Dada Ayam/).selectOption(lotA);
+  await lotCard.locator(`[data-item-lot="${lotA}"]`).waitFor({ timeout: 10000 });
+  check(true, "with two lots that day, the packer chooses the lot on the route sheet");
+  await lotCard.getByLabel("Suhu saat dikemas (°C)").fill("2,5");
+  await lotCard.getByLabel("Suhu saat berangkat (°C)").fill("3,1");
+  await lotCard.locator("[data-temps]").getByRole("button", { name: "Simpan" }).click();
+  await lotCard.locator("[data-temps]").getByText("Tersimpan").waitFor({ timeout: 10000 });
+  await lotCard.scrollIntoViewIfNeeded();
+  await a.screenshot({ path: `${OUT}/87-route-lot-desktop.png` });
+  // the invoice names the lot, the temperatures and the supplier's certificate
+  await a.goto(BASE + "/admin/pesanan?all=1&q=" + lotCode, { waitUntil: "networkidle" });
+  await a.getByRole("link", { name: lotCode }).first().click();
+  await a.waitForURL(/\/admin\/pesanan\/o_/, { timeout: 15000 });
+  await a.goto(a.url() + "/faktur", { waitUntil: "networkidle" });
+  const trace = a.locator("[data-trace]");
+  check((await a.getByText(`Lot ${lotA}`).count()) === 1 && (await trace.getByText(/dikemas 2,5 °C · berangkat 3,1 °C/).count()) === 1 && (await trace.getByRole("link", { name: /Sertifikat halal ID00410000999 · RPHU Sumber Halal/ }).count()) === 1 && (await trace.getByText(/Pemasok Kedua/).count()) === 0, "the invoice names the lot, the temperatures and only the certificate of the lot's supplier");
+  const docLink = await trace.getByRole("link").first().getAttribute("href");
+  const anonDoc = await browser.newContext();
+  const docRes = await anonDoc.request.get(BASE + docLink);
+  check(docRes.status() === 200 && docRes.headers()["content-type"] === "application/pdf" && (await docRes.text()).startsWith("%PDF"), "the certificate opens from the invoice without signing in");
+  check((await anonDoc.request.get(BASE + docLink.slice(0, -1) + (docLink.endsWith("A") ? "B" : "A"))).status() === 404, "a tampered certificate link is refused");
+  await anonDoc.close();
+  await a.screenshot({ path: `${OUT}/88-invoice-trace-desktop.png`, fullPage: true });
 
   // 9) Rate limit: a script guessing logins from one device is stopped (on top of the per-phone lockout)
   const rl = await browser.newContext();

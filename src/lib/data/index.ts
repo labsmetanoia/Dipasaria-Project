@@ -32,7 +32,7 @@ const CATALOGUE_TAG = "catalogue";
 const CATALOGUE_TTL_SECONDS = 60;
 const INVALIDATING = new Set<keyof Repo>([
   "placeOrder", "updateOrderStatus", "expireUnpaidOrders", "upsertProduct", "updateVariant", "createVariant", "setProductAvailability",
-  "upsertPrepOption", "deletePrepOption", "updateSettings", "upsertArea", "upsertSlot", "createRating", "setWeeklyContents", "saveCampaign",
+  "upsertPrepOption", "deletePrepOption", "updateSettings", "upsertArea", "upsertSlot", "createRating", "setWeeklyContents", "saveCampaign", "addPurchase", "deletePurchase", "setPurchasePhoto",
 ]);
 // Kept on globalThis: Next.js may load this module once per route bundle. `boot` keeps demo data (which lives in
 // memory) from being read out of a cache entry written by an earlier run of the server.
@@ -58,6 +58,8 @@ function withCatalogueCache(repo: Repo): Repo {
     getAreas: (opts?: Parameters<Repo["getAreas"]>[0]) => (opts?.includeInactive ? repo.getAreas(opts) : cachedRead("areas", repo.mode, () => repo.getAreas())),
     // stars on product pages: read with the catalogue, cleared when a new rating arrives
     productRatings: () => cachedRead("ratings", repo.mode, () => repo.productRatings()),
+    // lot photos on product pages: read with the catalogue, cleared when a purchase or its photo changes
+    lotPhotos: (date: string) => cachedRead(`lots-${date}`, repo.mode, () => repo.lotPhotos(date)),
     getCampaigns: (opts?: Parameters<Repo["getCampaigns"]>[0]) => (opts?.includeInactive ? repo.getCampaigns(opts) : cachedRead("campaigns", repo.mode, () => repo.getCampaigns())),
     getSlots: (opts?: Parameters<Repo["getSlots"]>[0]) => (opts?.includeInactive ? repo.getSlots(opts) : cachedRead("slots", repo.mode, () => repo.getSlots())),
   };

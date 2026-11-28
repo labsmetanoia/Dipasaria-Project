@@ -5,6 +5,7 @@ import { formatDate, qtyUnit, rupiah } from "@/lib/format";
 import { PAYMENT_LABEL } from "@/lib/config";
 import { Logo } from "@/components/Logo";
 import { formatNpwp } from "@/lib/sales";
+import type { Trace } from "@/lib/trace";
 
 /** The seller's registered name and NPWP under the logo, when set in Pengaturan. */
 export function SellerTax({ settings }: { settings: Settings }) {
@@ -18,7 +19,7 @@ export function BuyerTax({ account }: { account: BusinessAccount | null }) {
   return <div className="mt-1 text-xs"><p>NPWP {formatNpwp(account.npwp)}</p>{account.tax_name && <p>{account.tax_name}</p>}{account.tax_address && <p className="text-mute">{account.tax_address}</p>}</div>;
 }
 
-export function InvoiceDoc({ order: o, account, settings, settled }: { order: Order; account: BusinessAccount | null; settings: Settings; settled: number }) {
+export function InvoiceDoc({ order: o, account, settings, settled, trace = null }: { order: Order; account: BusinessAccount | null; settings: Settings; settled: number; /** lots, supplier documents and temperatures */ trace?: Trace | null }) {
   const total = amountOf(o);
   const estimate = o.total_final === null;
   const paid = o.payment_status === "paid";
@@ -42,7 +43,7 @@ export function InvoiceDoc({ order: o, account, settings, settled }: { order: Or
         <tbody>
           {o.items.map((i) => (
             <tr key={i.id} className="border-b border-line align-top">
-              <td className="py-1.5 pr-2"><span className="font-semibold">{i.product_name}</span> {i.variant_label}{i.prep_label ? <span className="text-mute"> · {i.prep_label}</span> : null}</td>
+              <td className="py-1.5 pr-2"><span className="font-semibold">{i.product_name}</span> {i.variant_label}{i.prep_label ? <span className="text-mute"> · {i.prep_label}</span> : null}{trace?.lines[i.id] ? <span className="block font-mono text-[10.5px] text-mute">Lot {trace.lines[i.id]}</span> : null}</td>
               <td className="py-1.5 pr-2 text-right whitespace-nowrap">{qtyUnit(i.qty_final ?? i.qty_ordered, i.unit)}{i.is_catch_weight && i.qty_final === null ? " ±" : ""}</td>
               <td className="py-1.5 pr-2 text-right tabular-nums whitespace-nowrap">{rupiah(i.unit_price)}</td>
               <td className="py-1.5 text-right tabular-nums">{rupiah(i.line_total_final ?? i.line_total_est)}</td>
@@ -57,6 +58,13 @@ export function InvoiceDoc({ order: o, account, settings, settled }: { order: Or
           {!paid && settled > 0 && <tr className="font-semibold"><td colSpan={3} className="pr-2 text-right">Sisa tagihan</td><td className="text-right tabular-nums">{rupiah(remaining)}</td></tr>}
         </tfoot>
       </table></div>
+      {trace && (trace.docs.length > 0 || trace.temps.packed !== null || trace.temps.dispatch !== null) && (
+        <div className="mt-4 border border-line px-3 py-2 text-xs" data-trace>
+          <p className="font-semibold">Ketertelusuran</p>
+          {(trace.temps.packed !== null || trace.temps.dispatch !== null) && <p className="mt-1">Suhu inti: dikemas {trace.temps.packed === null ? "–" : `${String(trace.temps.packed).replace(".", ",")} °C`} · berangkat {trace.temps.dispatch === null ? "–" : `${String(trace.temps.dispatch).replace(".", ",")} °C`}</p>}
+          {trace.docs.length > 0 && <ul className="mt-1 space-y-0.5">{trace.docs.map((d) => <li key={d.id}><a href={d.href} target="_blank" rel="noreferrer" className="text-gold-ink underline">{d.label}</a></li>)}</ul>}
+        </div>
+      )}
       {estimate && <p className="mt-3 bg-sand-100 px-3 py-2 text-xs">Produk bertanda ± ditimbang subuh sebelum dikirim. Total akhir mengikuti hasil timbang.</p>}
       <footer className="mt-6 border-t border-line pt-3 text-xs text-mute">
         {!paid && <p>Pembayaran ke <b className="text-ink">{settings.bank_name} {settings.bank_account}</b> a.n. {settings.bank_holder}, dengan berita transfer <b className="text-ink">{o.code}</b>.</p>}

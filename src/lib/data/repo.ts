@@ -1,5 +1,6 @@
 import type {
   Campaign,
+  SupplierDocument,
   Quotation,
   Refund,
   Rating,
@@ -224,6 +225,20 @@ export interface Repo {
   addPurchase(p: Omit<Purchase, "id" | "created_at">): Promise<Result<Purchase>>;
   deletePurchase(id: string): Promise<void>;
   listPurchases(filter: { date?: string; from?: string; to?: string }): Promise<Purchase[]>;
+
+  // Lot records
+  setPurchasePhoto(id: string, url: string, path: string): Promise<Result<Purchase>>;
+  /** Photos of the lots bought for a delivery date (public: product pages). */
+  lotPhotos(date: string): Promise<Array<{ product_id: string; lot_code: string; photo_url: string; bought_at: string | null }>>;
+  /** Choose the lot an order line was packed from (null clears it); it must be a lot of that product for the order's date. */
+  setItemLot(orderId: string, itemId: string, lotCode: string | null): Promise<Result<Order>>;
+  /** Core temperatures (°C, −30 to 15) at packing and dispatch; null clears. */
+  setOrderTemps(orderId: string, packed: number | null, dispatch: number | null): Promise<Result<Order>>;
+  listSupplierDocuments(): Promise<SupplierDocument[]>;
+  getSupplierDocument(id: string): Promise<SupplierDocument | null>;
+  addSupplierDocument(d: Omit<SupplierDocument, "id" | "created_at">): Promise<Result<SupplierDocument>>;
+  /** Returns the removed document (so its file can be deleted too). */
+  deleteSupplierDocument(id: string): Promise<Result<SupplierDocument>>;
 
   // Restaurant receivables (rules in SQL; summaries computed by src/lib/receivables.ts)
   /** Tempo orders that are not cancelled (no items), payments and their allocations, for one account or all. */

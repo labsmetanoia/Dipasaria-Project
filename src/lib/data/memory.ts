@@ -3,6 +3,7 @@
 
 import type {
   Campaign,
+  SupplierDocument,
   Quotation,
   Refund,
   Rating,
@@ -43,6 +44,7 @@ import { newId, orderCode, randomCode, sessionToken } from "../ids";
 import { TEXT_LIMITS, paymentChangeError, safeMapsUrl, statusChangeError, weighError } from "../orderRules";
 import { amountOf, buildLedger, dueDateFor, termsBlock } from "../receivables";
 import { cleanNpwp, npwpError, quoteCode, quoteError } from "../sales";
+import { lotCode, lotsFor } from "../lots";
 import { PREORDER_COD_ERROR, campaignError, cartCampaign, preorderDateError, preorderPaymentError } from "../campaigns";
 
 interface Store {
@@ -306,17 +308,23 @@ g.__dpMem.ratings ??= [];
 const ratings = g.__dpMem.ratings;
 g.__dpMem.alerts ??= [];
 g.__dpMem.purchases ??= [];
+const supplierDocs: SupplierDocument[] = ((globalThis as typeof globalThis & { __dpDocs?: SupplierDocument[] }).__dpDocs ??= []);
 // Demo buying log: this morning's and an earlier auction, so Harga hari ini has costs to work from in demo mode.
 if (!g.__dpMem.purchasesSeeded) {
   g.__dpMem.purchasesSeeded = true;
   const today = nowJakarta().date, at = new Date().toISOString();
-  const buy = (id: string, date: string, product_id: string, qty: number, total_cost: number, supplier: string): Purchase => ({ id, delivery_date: date, product_id, kind: "purchase", qty, unit: "kg", total_cost, supplier, note: "Contoh data demo", created_at: at });
+  // bought at the 03.00 auction (Jakarta time), numbered per delivery date like the database's lot codes
+  const auction = (date: string, minutes: number) => new Date(Date.parse(`${date}T03:00:00+07:00`) + minutes * 60_000).toISOString();
+  const buy = (id: string, date: string, n: number, product_id: string, qty: number, total_cost: number, supplier: string, photo: string | null = null): Purchase => ({
+    id, delivery_date: date, product_id, kind: "purchase", qty, unit: "kg", total_cost, supplier, note: "Contoh data demo", created_at: at,
+    lot_code: lotCode(date, n), bought_at: auction(date, 10 + n * 7), photo_url: photo, photo_path: null,
+  });
   g.__dpMem.purchases.push(
-    buy("pu_demo1", today, "p_kakap", 14, 1218000, "Juragan Udin"),
-    buy("pu_demo2", today, "p_kembung", 20, 560000, "Bu Siti"),
-    buy("pu_demo3", today, "p_kerapu", 6, 744000, "Juragan Udin"),
-    buy("pu_demo4", today, "p_tongkol", 15, 405000, "Bu Siti"),
-    buy("pu_demo5", addDays(today, -2), "p_kakap", 10, 820000, "Juragan Udin"),
+    buy("pu_demo1", today, 1, "p_kakap", 14, 1218000, "Juragan Udin", "/images/products/kakap-merah.jpg"),
+    buy("pu_demo2", today, 2, "p_kembung", 20, 560000, "Bu Siti"),
+    buy("pu_demo3", today, 3, "p_kerapu", 6, 744000, "Juragan Udin"),
+    buy("pu_demo4", today, 4, "p_tongkol", 15, 405000, "Bu Siti"),
+    buy("pu_demo5", addDays(today, -2), 1, "p_kakap", 10, 820000, "Juragan Udin"),
   );
 }
 g.__dpMem.payments ??= [];
@@ -335,6 +343,14 @@ function payByFor(o: Pick<Order, "segment" | "payment_method" | "has_catch_weigh
   if (o.segment !== "retail" || (o.payment_method !== "transfer" && o.payment_method !== "qris") || o.has_catch_weight || win <= 0) return null;
   const dayStart = Date.parse(`${o.delivery_date}T00:00:00+07:00`);
   return new Date(Math.min(nowMs + win * 60_000, dayStart)).toISOString();
+}
+/** As freeze_order_lots: lines whose product has exactly one lot for the delivery date get that lot. */
+function freezeLots(o: Order) {
+  for (const it of o.items) {
+    if (it.lot_code) continue;
+    const lots = lotsFor(purchases, it.product_id, it.unit, o.delivery_date);
+    if (lots.length === 1) it.lot_code = lots[0].lot_code!;
+  }
 }
 const ok = <T,>(data: T): Result<T> => ({ ok: true, data });
 const fail = <T,>(error: string): Result<T> => ({ ok: false, error });
@@ -681,6 +697,7 @@ export const memoryRepo: Repo = {
     o.status = status;
     o.history.push({ status, at: new Date().toISOString(), note });
     if (status === "cancelled" && o.payment_method === "terms" && o.account_id) allocateCredit(store, o.account_id);
+    if (status === "delivering" || status === "completed") freezeLots(o);
     return ok(clone(o));
   },
   async weighOrder(id, items) {
@@ -1240,6 +1257,7 @@ export const memoryRepo: Repo = {
       o.payment_status = "paid";
       o.history.push({ status: "paid", at, note: "Tunai saat diantar" });
     }
+    freezeLots(o);
     return ok(clone(o));
   },
   async createClaim(code, phone, c, windowHours) {
@@ -1289,6 +1307,11 @@ export const memoryRepo: Repo = {
   async addPurchase(p) {
     if (!(p.qty > 0) || p.total_cost < 0) return fail("Jumlah harus lebih dari 0 dan harga tidak boleh negatif.");
     const row: Purchase = { ...p, id: newId("pu"), created_at: new Date().toISOString() };
+    if (p.kind === "purchase") {
+      // the next number for the delivery date, as assign_lot_code does in the database
+      const n = purchases.filter((x) => x.delivery_date === p.delivery_date && x.lot_code).reduce((m, x) => Math.max(m, Number(x.lot_code!.split("-").pop())), 0) + 1;
+      Object.assign(row, { lot_code: lotCode(p.delivery_date, n), bought_at: p.bought_at ?? row.created_at, photo_url: null, photo_path: null });
+    }
     purchases.push(row);
     return ok(clone(row));
   },
@@ -1298,6 +1321,51 @@ export const memoryRepo: Repo = {
   },
   async listPurchases(filter) {
     return clone(purchases.filter((x) => (!filter.date || x.delivery_date === filter.date) && (!filter.from || x.delivery_date >= filter.from) && (!filter.to || x.delivery_date <= filter.to)).sort((a, b) => a.created_at.localeCompare(b.created_at)));
+  },
+  async setPurchasePhoto(id, url, path) {
+    const p = purchases.find((x) => x.id === id);
+    if (!p || p.kind !== "purchase") return fail("Catatan pembelian tidak ditemukan.");
+    Object.assign(p, { photo_url: url, photo_path: path });
+    return ok(clone(p));
+  },
+  async lotPhotos(date) {
+    return purchases.filter((p) => p.delivery_date === date && p.kind === "purchase" && p.photo_url && p.lot_code)
+      .map((p) => ({ product_id: p.product_id, lot_code: p.lot_code!, photo_url: p.photo_url!, bought_at: p.bought_at ?? null }));
+  },
+  async setItemLot(orderId, itemId, code) {
+    const o = getStore().orders.find((x) => x.id === orderId);
+    const it = o?.items.find((x) => x.id === itemId);
+    if (!o || !it) return fail("Pesanan tidak ditemukan.");
+    if (code !== null && !lotsFor(purchases, it.product_id, it.unit, o.delivery_date).some((p) => p.lot_code === code)) return fail("Lot ini bukan pembelian produk tersebut untuk tanggal kirim pesanan.");
+    it.lot_code = code;
+    return ok(clone(o));
+  },
+  async setOrderTemps(orderId, packed, dispatch) {
+    const o = getStore().orders.find((x) => x.id === orderId);
+    if (!o) return fail("Pesanan tidak ditemukan.");
+    const ok_ = (t: number | null) => t === null || (Number.isFinite(t) && t >= -30 && t <= 15);
+    if (!ok_(packed) || !ok_(dispatch)) return fail("Suhu harus antara −30 dan 15 °C.");
+    Object.assign(o, { temp_packed: packed, temp_dispatch: dispatch });
+    return ok(clone(o));
+  },
+  async listSupplierDocuments() {
+    return clone([...supplierDocs].sort((a, b) => a.supplier.localeCompare(b.supplier) || (b.valid_until ?? "9999").localeCompare(a.valid_until ?? "9999")));
+  },
+  async getSupplierDocument(id) {
+    const d = supplierDocs.find((x) => x.id === id);
+    return d ? clone(d) : null;
+  },
+  async addSupplierDocument(d) {
+    if (d.supplier.trim().length < 2 || d.supplier.length > 80) return fail("Nama pemasok: 2–80 karakter.");
+    const row: SupplierDocument = { ...d, supplier: d.supplier.trim(), id: newId("sd"), created_at: new Date().toISOString() };
+    supplierDocs.push(row);
+    return ok(clone(row));
+  },
+  async deleteSupplierDocument(id) {
+    const i = supplierDocs.findIndex((x) => x.id === id);
+    if (i < 0) return fail("Dokumen tidak ditemukan.");
+    const [d] = supplierDocs.splice(i, 1);
+    return ok(clone(d));
   },
   async listOrdersAutoCancelled(hours) {
     const now = Date.now(), since = now - hours * 3600_000;

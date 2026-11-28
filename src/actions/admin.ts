@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getRepo } from "@/lib/data";
 import { adminLogin, adminLogout, isAdmin } from "@/lib/auth";
-import type { BusinessAccount, Campaign, Quotation, Refund, DeliveryArea, DeliverySlot, Order, OrderStatus, PaymentStatus, PrepOption, Product, Promo, Settings, Variant } from "@/lib/types";
+import type { BusinessAccount, Campaign, Quotation, Refund, SupplierDocument, DeliveryArea, DeliverySlot, Order, OrderStatus, PaymentStatus, PrepOption, Product, Promo, Settings, Variant } from "@/lib/types";
 import { runStandingOrders, type RunOutcome } from "@/lib/standing";
 import type { StandingOrder } from "@/lib/types";
 import { expireIfDue } from "@/lib/expiry";
@@ -16,6 +16,8 @@ import { after } from "next/server";
 import { cleanNpwp, npwpError } from "@/lib/sales";
 import { quoteUrl } from "@/lib/quoteLink";
 import { priceChangeError, type PriceChange } from "@/lib/dailyPrice";
+import { fromDataUrl, sniffMime } from "@/lib/lots";
+import { putFile, removeFile } from "@/lib/media";
 import { buildBrief } from "@/lib/brief";
 import { alert } from "@/lib/monitor";
 
@@ -469,4 +471,68 @@ export async function applyDailyPricesAction(changes: PriceChange[]) {
   }
   revalidatePath("/", "layout");
   return wrap<number>({ ok: true, data: clean.length });
+}
+
+// ---- lot records ----
+const rand = () => Math.random().toString(36).slice(2, 8);
+
+/** A photo of a lot (a JPEG from the browser, about 200 KB), stored publicly and shown on the product page that day. */
+export async function uploadLotPhotoAction(purchaseId: string, date: string, dataUrl: string): Promise<ActionResult<Purchase>> {
+  await guard();
+  const repo = await getRepo();
+  const p = (await repo.listPurchases({ date: String(date) })).find((x) => x.id === purchaseId && x.kind === "purchase");
+  if (!p || !p.lot_code) return { ok: false, error: "Catatan pembelian tidak ditemukan." };
+  const bytes = fromDataUrl(dataUrl, 900_000);
+  const mime = bytes ? sniffMime(bytes) : null;
+  if (!bytes || !mime || mime === "application/pdf") return { ok: false, error: "Foto tidak dapat dibaca. Coba foto lain." };
+  const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+  const file = await putFile("lot-photos", `${p.delivery_date}/${p.lot_code}-${rand()}.${ext}`, bytes, mime);
+  const r = await repo.setPurchasePhoto(p.id, file.url!, file.path);
+  if (p.photo_path) await removeFile("lot-photos", p.photo_path).catch(() => undefined);
+  revalidatePath("/admin/belanja-subuh");
+  return wrap(r);
+}
+
+export async function setItemLotAction(orderId: string, itemId: string, code: string | null) {
+  await guard();
+  const r = await (await getRepo()).setItemLot(String(orderId), String(itemId), code ? String(code) : null);
+  revalidatePath(`/admin/pesanan/${orderId}`);
+  return wrap(r);
+}
+
+/** Core temperatures written on the route sheet ("2,5" or "2.5"; empty clears). */
+export async function setOrderTempsAction(orderId: string, packed: string, dispatch: string) {
+  await guard();
+  const parse = (v: string) => { const t = String(v ?? "").trim().replace(",", "."); return t === "" ? null : Number(t); };
+  const a = parse(packed), b = parse(dispatch);
+  if ((a !== null && !Number.isFinite(a)) || (b !== null && !Number.isFinite(b))) return wrap<Order>({ ok: false, error: "Tulis suhu sebagai angka, misalnya 2,5." });
+  return wrap(await (await getRepo()).setOrderTemps(String(orderId), a === null ? null : Math.round(a * 10) / 10, b === null ? null : Math.round(b * 10) / 10));
+}
+
+/** A supplier document (PDF or photo, up to 2 MB) with its validity. */
+export async function addSupplierDocumentAction(d: { supplier: string; kind: SupplierDocument["kind"]; number: string; valid_until: string | null; file_name: string; dataUrl: string }): Promise<ActionResult<SupplierDocument>> {
+  await guard();
+  const supplier = String(d.supplier ?? "").trim();
+  if (supplier.length < 2 || supplier.length > 80) return { ok: false, error: "Nama pemasok: 2–80 karakter, sama seperti di Belanja subuh." };
+  if (!["halal", "nkv", "other"].includes(d.kind)) return { ok: false, error: "Jenis dokumen tidak valid." };
+  if (d.valid_until && !/^\d{4}-\d{2}-\d{2}$/.test(d.valid_until)) return { ok: false, error: "Tanggal berlaku tidak valid." };
+  const bytes = fromDataUrl(d.dataUrl, 2_000_000);
+  if (!bytes) return { ok: false, error: "File maksimal 2 MB." };
+  const mime = sniffMime(bytes);
+  if (!mime) return { ok: false, error: "File harus PDF, JPG, PNG atau WebP." };
+  const name = String(d.file_name ?? "").replace(/[^\w.\- ]/g, "_").slice(0, 80) || "dokumen";
+  const file = await putFile("documents", `${supplier.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}/${rand()}-${name}`, bytes, mime);
+  const r = await (await getRepo()).addSupplierDocument({ supplier, kind: d.kind, number: String(d.number ?? "").trim().slice(0, 80), valid_until: d.valid_until || null, file_path: file.path, file_name: name, mime });
+  if (!r.ok) await removeFile("documents", file.path).catch(() => undefined);
+  revalidatePath("/admin/dokumen");
+  return wrap(r);
+}
+
+export async function deleteSupplierDocumentAction(id: string): Promise<ActionResult<null>> {
+  await guard();
+  const r = await (await getRepo()).deleteSupplierDocument(String(id));
+  if (!r.ok) return { ok: false, error: r.error };
+  await removeFile("documents", r.data.file_path).catch(() => undefined);
+  revalidatePath("/admin/dokumen");
+  return { ok: true, data: null };
 }

@@ -52,8 +52,10 @@ const FAQ = {
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const repo = await getRepo();
-  const [product, account, categories, products, { locale, t }, ratings, campaigns, settings] = await Promise.all([repo.getProductBySlug(slug), getCurrentAccount(), repo.getCategories(), repo.getProducts().then(everyday), getT(), repo.productRatings(), repo.getCampaigns(), repo.getSettings()]);
+  const [product, account, categories, products, { locale, t }, ratings, campaigns, settings, lotPhotos] = await Promise.all([repo.getProductBySlug(slug), getCurrentAccount(), repo.getCategories(), repo.getProducts().then(everyday), getT(), repo.productRatings(), repo.getCampaigns(), repo.getSettings(), repo.lotPhotos(nowJakarta().date)]);
   if (!product) notFound();
+  // this morning's lot of this product, photographed at the auction (the latest one when there are several)
+  const lot = lotPhotos.filter((l) => l.product_id === product.id).at(-1) ?? null;
   // a pre-order product is public while its campaign is switched on and not over
   const campaign = campaignOf(product.campaign_id, campaigns, settings);
   if (campaign === undefined) notFound();
@@ -96,6 +98,17 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             {rated && <p className="mt-2 flex items-center gap-2 font-sans text-[13px]"><Stars value={rated.average} /><b>{rated.average.toFixed(1).replace(".", en ? "." : ",")}</b><span className="text-mute">{en ? `from ${rated.count} customers who received it` : `dari ${rated.count} pelanggan yang menerimanya`}</span></p>}
             <p className="mt-1 font-sans text-[13px] text-mute">{en ? product.name : product.name_en}{product.scientific_name && <i> · {product.scientific_name}</i>}</p>
             <WeeklyContents product={product} en={en} />
+            {lot && (
+              <figure className="mt-5 flex items-center gap-4 border border-line bg-sand-50 p-3" data-lot-photo>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={lot.photo_url} alt={en ? `This morning's lot ${lot.lot_code}` : `Lot pagi ini ${lot.lot_code}`} className="h-24 w-24 flex-none object-cover sm:h-28 sm:w-28" />
+                <figcaption className="font-sans text-[13px] leading-relaxed">
+                  <span className="block text-[10.5px] font-bold uppercase tracking-[0.18em] text-gold-ink">{en ? "This morning's lot" : "Foto lot pagi ini"}</span>
+                  {cat?.is_seafood ? (en ? "Bought at the Muara Baru auction" : "Dibeli di lelang Muara Baru") : (en ? "Received from the supplier" : "Diterima dari pemasok")}{lot.bought_at ? ` ${en ? "at" : "pukul"} ${new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }).format(new Date(lot.bought_at)).replace(":", ".")}` : ""}{en ? ", photographed on the spot." : ", difoto di tempat."}
+                  <span className="block font-mono text-[11px] text-mute">Lot {lot.lot_code}</span>
+                </figcaption>
+              </figure>
+            )}
             {campaign && badge && (
               <div className="mt-5 border-l-4 border-coral-500 bg-sand-50 px-4 py-3" data-preorder-panel>
                 <p className="font-sans text-[10.5px] font-bold uppercase tracking-[0.18em] text-gold-ink">{badge.text}</p>

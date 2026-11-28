@@ -1,4 +1,6 @@
 import { safeMapsUrl } from "@/lib/orderRules";
+import { itemLot } from "@/lib/lots";
+import { LotSelect, TempInputs } from "@/components/admin/LotControls";
 import { requireAdmin } from "@/lib/auth";
 import { expireIfDue } from "@/lib/expiry";
 import Link from "next/link";
@@ -21,7 +23,8 @@ export default async function RoutePage({ searchParams }: { searchParams: Promis
   const { date: dp } = await searchParams;
   const date = pickDate(dp);
   const repo = await getRepo();
-  const [orders, slots, settings, products] = await Promise.all([repo.listOrders({ date }), repo.getSlots({ includeInactive: true }), repo.getSettings(), repo.getProducts()]);
+  const [orders, slots, settings, products, purchases] = await Promise.all([repo.listOrders({ date }), repo.getSlots({ includeInactive: true }), repo.getSettings(), repo.getProducts(), repo.listPurchases({ date })]);
+  const lotNote = (p: { supplier: string; bought_at?: string | null }) => [p.supplier, p.bought_at ? new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }).format(new Date(p.bought_at)).replace(":", ".") : ""].filter(Boolean).join(", ");
   // what goes into a trader's-pick box this week, for the packer
   const boxContents = new Map(products.filter((p) => p.curated && (p.weekly_contents ?? "").trim()).map((p) => [p.id, (p.weekly_contents ?? "").trim()]));
   const live = orders.filter((o) => o.status !== "cancelled");
@@ -79,7 +82,9 @@ export default async function RoutePage({ searchParams }: { searchParams: Promis
                             {bags.frozen > 0 && <span className="rounded-full bg-[#eaf1fb] px-2 py-0.5 text-[#2f5f9e]">🧊 Beku {bags.frozen} item</span>}
                             {bags.ambient > 0 && <span className="rounded-full bg-warn-50 px-2 py-0.5 text-warn-600">📦 Suhu ruang {bags.ambient} item</span>}
                           </div>
-                          <ul className="mt-2 text-xs text-ink/80">{o.items.map((i) => <li key={i.id}>• {i.product_name} {i.variant_label} — {i.qty_final ?? i.qty_ordered} {UNIT_LABEL[i.unit]}{i.prep_label ? ` (${i.prep_label.toLowerCase()})` : ""}{boxContents.get(i.product_id) ? <span className="block pl-3 text-tide-700">isi: {boxContents.get(i.product_id)}</span> : null}</li>)}</ul>
+                          <ul className="mt-2 text-xs text-ink/80">{o.items.map((i) => { const lot = itemLot(i, o.delivery_date, purchases); return <li key={i.id} data-item-lot={lot.code ?? (lot.ambiguous ? "choose" : "none")}>• {i.product_name} {i.variant_label} — {i.qty_final ?? i.qty_ordered} {UNIT_LABEL[i.unit]}{i.prep_label ? ` (${i.prep_label.toLowerCase()})` : ""}{lot.ambiguous || (lot.choices.length > 1 && lot.code) ? <span className="ml-1"><LotSelect orderId={o.id} itemId={i.id} value={i.lot_code ?? null} choices={lot.choices.map((c) => ({ code: c.lot_code!, note: lotNote(c) }))} label={`${i.product_name} ${i.variant_label}`} /></span> : lot.code ? <span className="ml-1 font-mono text-[11px] text-tide-700">{lot.code}</span> : null}{boxContents.get(i.product_id) ? <span className="block pl-3 text-tide-700">isi: {boxContents.get(i.product_id)}</span> : null}</li>; })}</ul>
+                          {(o.temp_packed != null || o.temp_dispatch != null) && <p className="mt-1 hidden text-[11px] print:block">Suhu: dikemas {o.temp_packed ?? "–"} °C · berangkat {o.temp_dispatch ?? "–"} °C</p>}
+                          {o.status !== "completed" && <TempInputs orderId={o.id} packed={o.temp_packed ?? null} dispatch={o.temp_dispatch ?? null} />}
                           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
                             <p className={`text-xs ${collect ? "font-semibold text-gold-ink" : "text-mute"}`}>{collect ? `Tagih di tempat ${rupiah(o.total_final ?? o.total_est)}` : `${PAYMENT_LABEL[o.payment_method]} · ${rupiah(o.total_final ?? o.total_est)}`}</p>
                             <a className="no-print btn-secondary px-2.5 py-1 text-xs" target="_blank" rel="noreferrer" href={waTo(o.phone, msgOutForDelivery(o, settings))}><MessageCircle className="h-3.5 w-3.5" /> WA{o.gift_message != null ? " ke pengirim" : ""}: dalam pengiriman</a>

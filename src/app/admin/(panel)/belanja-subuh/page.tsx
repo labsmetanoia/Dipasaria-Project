@@ -6,7 +6,7 @@ import { DateSelector } from "@/components/admin/DateSelector";
 import { PrintButton } from "@/components/admin/PrintButton";
 import { CheckRow } from "@/components/admin/Checklist";
 import { Empty } from "@/components/ui";
-import { formatDate, nowJakarta, rupiah } from "@/lib/format";
+import { addDays, formatDate, nowJakarta, rupiah } from "@/lib/format";
 import { PurchaseLog } from "@/components/admin/PurchaseLog";
 import { dayCost } from "@/lib/daycost";
 import { WeeklyContentsEditor } from "@/components/admin/WeeklyContentsEditor";
@@ -25,7 +25,9 @@ export default async function BuyingListPage({ searchParams }: { searchParams: P
   const { date: dp } = await searchParams;
   const date = pickDate(dp);
   const repo = await getRepo();
-  const [lines, settings, purchases, orders, summary, products] = await Promise.all([repo.buyingList(date), repo.getSettings(), repo.listPurchases({ date }), repo.listOrders({ date }), repo.dailySummary(date), repo.getProducts()]);
+  const [lines, settings, purchases, orders, summary, products, recentBuys, docs] = await Promise.all([repo.buyingList(date), repo.getSettings(), repo.listPurchases({ date }), repo.listOrders({ date }), repo.dailySummary(date), repo.getProducts(), repo.listPurchases({ from: addDays(date, -60), to: date }), repo.listSupplierDocuments()]);
+  // supplier names already used (and those with documents), so the same name is typed the same way every time
+  const suppliers = [...new Set([...recentBuys.map((p) => p.supplier.trim()), ...docs.map((d) => d.supplier)].filter(Boolean))].sort();
   // trader's-pick boxes: the owner writes this week's contents here, after seeing the auction
   const curated = products.filter((p) => p.curated);
   const contents = new Map(curated.map((p) => [p.id, (p.weekly_contents ?? "").trim()]));
@@ -58,7 +60,7 @@ export default async function BuyingListPage({ searchParams }: { searchParams: P
             <p className="px-4 pt-2 text-xs text-mute">{g.hint}</p>
             <div className="divide-y divide-line">
               {rows.map((l) => (
-                <CheckRow key={`${l.product_id}-${l.variant_label}`} id={`${l.product_id}-${l.variant_label}`} extra={firstRowOf(l.product_id, l.unit) && <PurchaseLog date={date} productId={l.product_id} unit={l.unit} unitLabel={UNIT_LABEL[l.unit]} suggested={l.qty_with_buffer} entries={purchases.filter((p) => p.product_id === l.product_id && p.unit === l.unit)} />}>
+                <CheckRow key={`${l.product_id}-${l.variant_label}`} id={`${l.product_id}-${l.variant_label}`} extra={firstRowOf(l.product_id, l.unit) && <PurchaseLog date={date} productId={l.product_id} unit={l.unit} unitLabel={UNIT_LABEL[l.unit]} suggested={l.qty_with_buffer} entries={purchases.filter((p) => p.product_id === l.product_id && p.unit === l.unit)} suppliers={suppliers} />}>
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div><p className="font-semibold">{l.product_name} <span className="font-normal text-mute">{l.variant_label}</span></p>{l.scientific_name && <p className="text-xs italic text-mute">{l.scientific_name}</p>}</div>
                     <p className="font-display text-xl font-semibold text-ocean-900">{l.qty_with_buffer} <span className="text-sm font-normal text-mute">{UNIT_LABEL[l.unit]}</span>{l.qty_with_buffer !== l.qty && <span className="ml-2 text-xs font-normal text-mute">(dipesan {l.qty}, {l.order_count} pesanan)</span>}</p>

@@ -927,3 +927,93 @@ Items N1 and N5 of `docs/strategic-assessment-2.md`.
    - make the card, and post it to Status and the restaurant groups.
 4. When a contract appears under target, adjust it on the restaurant's page in Piutang or send a new quotation.
 
+## 18. Implemented after approval: lot records
+
+Item N2 of `docs/strategic-assessment-2.md`, which includes D2 (traceability and cold-chain record) from the first assessment.
+
+**Purpose:** the site already promised three things the system could not back up:
+- every lot photographed ("dipilih dan difoto per lot");
+- the lot named on the final invoice;
+- halal certificates available for every lot.
+
+These records make the promises true, and give hotels and larger kitchens the food-safety records they ask for.
+
+### What it does
+
+**Lot codes and photos (Belanja subuh)**
+- Every purchase gets a lot code when it is logged: `L-` and the delivery date, then its number that day (for example `L-261128-07`). The database assigns it, so two people logging at once cannot get the same code. Leftover and waste entries get none.
+- The time it was logged is kept as the purchase time. The supplier field suggests names already used, so the same supplier is always written the same way. That matters because documents are matched by supplier name.
+- The camera button on each purchase takes or picks a photo. It is reduced in the browser to about 250 KB and stored publicly; a thumbnail appears next to the entry.
+- Purchases logged before this update get lot codes from the migration, numbered by the time they were logged.
+
+**On the product page**
+- "Foto lot pagi ini" shows today's lot photo of that product, with the lot code and the time.
+- For seafood it says the lot was bought at the Muara Baru auction; for other products, that it was received from the supplier.
+
+**On orders**
+- When a product has one lot for the delivery date, each order line shows it.
+- With several lots, the route sheet (and the order page) asks which lot was packed, with supplier and time beside each code. The choice is checked: only a lot of that product for that delivery date is accepted.
+- When the order leaves ("Dalam pengiriman") or is delivered, every line whose product has exactly one lot gets that lot written on it. A lot logged later cannot change what the invoice says.
+
+**Temperatures**
+- The route sheet has fields for the core temperature at packing and at dispatch for each order. Values run from −30 to 15 °C; comma or point both work.
+- The printed route sheet and the invoice show them.
+
+**Supplier documents (new back-office page: Dokumen pemasok)**
+- **Upload:** a certificate as a PDF, JPG, PNG or WebP, up to 2 MB, with:
+  - its supplier, written as on Belanja subuh;
+  - its type (halal, NKV, other);
+  - its number and validity.
+  
+  The file type is checked from its contents, not its name.
+- **On invoices:** the faktur, and the invoice opened from a restaurant's statement link, has a **Ketertelusuran** box. It shows the temperatures and links the documents of the suppliers of the lots in that order, valid on the delivery date.
+  - A restaurant opens them without signing in, through a signed link valid for 60 days that cannot be altered.
+  - In production the link redirects to a five-minute address in private storage.
+- **Expiry warnings:** documents that have expired or end within 30 days are flagged on the dashboard and in the morning brief.
+
+**Storage**
+- Lot photos and documents are kept in Supabase Storage: bucket `lot-photos` is public, bucket `documents` is private. `schema.sql` creates both.
+- In demo mode they are kept in memory, and the demo has a photographed kakap lot this morning.
+- At about 250 KB per photo and 15 lots a day, the free plan's 1 GB lasts about nine months. After that, remove old photos or move to the Pro plan.
+- **The nightly backup covers the records but not the files.** The database backup covers the records (lot codes, documents table) but not the files in storage. Keep the suppliers' original certificate files.
+
+### Fixes found while testing
+
+- **Quotation page:** after a customer accepted a quotation, the confirmation disappeared at once. The server refresh that follows the action re-rendered the page as "accepted" without the message. The page now keeps the same component in both states, so the confirmation stays, and a later visit shows "Penawaran ini sudah diterima oleh …". The earlier test had passed only by timing.
+- **Buying-log label:** the supplier field's label changed from "Pemasok / lot" to "Pemasok", because lot codes are now automatic. An older browser test was updated to match.
+
+### Tests
+
+- **SQL suite, section 33:**
+  - lot codes are numbered per date, leftovers get none, and a deleted number is not reused;
+  - lots are filled in on dispatch, and not before;
+  - a line is left open when its product has two lots;
+  - the temperature range;
+  - the document type and file-type rules.
+- **Rules test: 113 checks** (11 new), the same rules on the demo data layer, plus:
+  - lot choice validation;
+  - which documents an invoice links (valid ones, supplier name in any case);
+  - the expiry list;
+  - recognising files from their first bytes;
+  - the size limit before decoding.
+- **Main browser suite: 172 of 172** (9 new checks). They cover:
+  - the product page lot photo;
+  - two lots logged with codes, one photographed;
+  - two documents uploaded and a disguised file refused;
+  - the dashboard expiry warning;
+  - the lot chosen on the route sheet, with temperatures;
+  - the invoice naming the lot, the temperatures and only the right supplier's certificate;
+  - the certificate opened without signing in;
+  - a tampered link refused.
+- **Every other suite passes:** SQL, backups, search (38), Midtrans (28), WhatsApp (19).
+- **Upgrade path:** checked on a copy of the previous schema with existing purchases, migration 019, `schema.sql` (twice) and `seed.sql`. Existing purchases got their lot codes and new ones continued the numbering.
+- **Screenshots:** `docs/screenshots/84-product-lot-photo-mobile.png` to `88-invoice-trace-desktop.png`.
+
+### Owner setup
+
+1. Run `supabase/migrations/019_lot_records.sql`, then `supabase/schema.sql`. In the Supabase dashboard, Storage should now show the buckets `lot-photos` and `documents`.
+2. In **Dokumen pemasok**, upload each chicken supplier's halal certificate and NKV, with their validity, using the supplier names you write on Belanja subuh.
+3. At the auction, log each purchase as now and photograph the lot.
+4. At packing, choose the lot where the route sheet asks, and write the two temperatures.
+5. The site's three promises (lots photographed, lots on invoices, halal certificates per lot) are now backed by the system, as long as these steps are done every day. If photos will not be taken for every lot, soften "dipilih dan difoto per lot" on the shop page.
+

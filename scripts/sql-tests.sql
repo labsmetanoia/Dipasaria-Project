@@ -632,5 +632,36 @@ begin
   perform _expect_error($q$update settings set target_margin_retail = 90 where id = 1$q$, 'settings_target_margin_range');
   perform _expect_error($q$update settings set target_margin_business = -1 where id = 1$q$, 'settings_target_margin_range');
 
+  -- 33. Lot records: codes numbered per delivery date, lots filled in when the order leaves, temperatures, documents
+  insert into purchases (id, delivery_date, product_id, kind, qty, unit, total_cost, supplier) values
+    ('pu_t1', jakarta_now()::date + 20, 'p_salmon', 'purchase', 5, 'pack', 350000, 'Pemasok Uji'),
+    ('pu_t2', jakarta_now()::date + 20, 'p_dada', 'purchase', 8, 'pack', 320000, 'RPHU Uji'),
+    ('pu_t3', jakarta_now()::date + 20, 'p_dada', 'leftover', 1, 'pack', 0, '');
+  if (select lot_code from purchases where id = 'pu_t1') <> 'L-' || to_char(jakarta_now()::date + 20, 'YYMMDD') || '-01'
+     or (select lot_code from purchases where id = 'pu_t2') <> 'L-' || to_char(jakarta_now()::date + 20, 'YYMMDD') || '-02' then
+    raise exception 'lot codes numbered per date: %', (select string_agg(lot_code, ',') from purchases where id in ('pu_t1', 'pu_t2'));
+  end if;
+  if (select lot_code from purchases where id = 'pu_t3') is not null then raise exception 'leftovers get no lot code'; end if;
+  if (select bought_at from purchases where id = 'pu_t1') is null then raise exception 'purchase time recorded'; end if;
+  delete from purchases where id = 'pu_t1';
+  insert into purchases (id, delivery_date, product_id, kind, qty, unit, total_cost, supplier) values ('pu_t4', jakarta_now()::date + 20, 'p_salmon', 'purchase', 2, 'pack', 140000, 'Pemasok Uji');
+  if (select lot_code from purchases where id = 'pu_t4') <> 'L-' || to_char(jakarta_now()::date + 20, 'YYMMDD') || '-03' then raise exception 'a deleted lot number is not reused'; end if;
+  -- an order for that date: salmon has one lot (filled in), chicken gets a second lot (left to choose)
+  oid := place_order(jsonb_build_object('customer_name', 'Ibu Lot', 'phone', '081277770099', 'address', 'Jl. Uji Lot', 'area_id', 'a_selatan',
+    'delivery_date', _date(), 'slot_id', 's_sore', 'payment_method', 'qris', 'lines', jsonb_build_array(jsonb_build_object('variant_id', 'v_salmon', 'qty', 2), jsonb_build_object('variant_id', 'v_dada', 'qty', 2))));
+  update orders set delivery_date = jakarta_now()::date + 20 where id = oid;
+  insert into purchases (id, delivery_date, product_id, kind, qty, unit, total_cost, supplier) values ('pu_t5', jakarta_now()::date + 20, 'p_dada', 'purchase', 4, 'pack', 170000, 'RPHU Lain');
+  perform set_order_status(oid, 'confirmed', null);
+  if exists (select 1 from order_items where order_id = oid and lot_code is not null) then raise exception 'lots are filled in only when the order leaves'; end if;
+  perform set_order_status(oid, 'delivering', null);
+  if (select lot_code from order_items where order_id = oid and variant_id = 'v_salmon') is distinct from (select lot_code from purchases where id = 'pu_t4') then raise exception 'the only lot is filled in on dispatch'; end if;
+  if (select lot_code from order_items where order_id = oid and variant_id = 'v_dada') is not null then raise exception 'with two lots the line is left for a choice'; end if;
+  -- temperatures and documents
+  update orders set temp_packed = 2.5, temp_dispatch = 3 where id = oid;
+  perform _expect_error(format($q$update orders set temp_packed = 40 where id = '%s'$q$, oid), 'orders_temps_range');
+  insert into supplier_documents (id, supplier, kind, number, valid_until, file_path, mime) values ('sd_t1', 'RPHU Uji', 'halal', 'ID00410000123', jakarta_now()::date + 300, 'rphu-uji/x.pdf', 'application/pdf');
+  perform _expect_error($q$insert into supplier_documents (supplier, kind, file_path, mime) values ('RPHU Uji', 'halal', 'x.exe', 'application/x-msdownload')$q$, 'supplier_documents_mime_check');
+  perform _expect_error($q$insert into supplier_documents (supplier, kind, file_path, mime) values ('RPHU Uji', 'passport', 'x.pdf', 'application/pdf')$q$, 'supplier_documents_kind_check');
+
   raise notice 'all assertions passed';
 end $$;

@@ -292,6 +292,43 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
   check(busOnly && Pc.cardRows(allP2, cats, [busOnly.id], "retail").total === 0 && Pc.cardRows(allP2, cats, [busOnly.id], "business").total === 1, "restaurant-only sizes appear on the restaurant card only");
   check((await repo.listPurchases({ date: dpToday })).some((p) => p.note === "Contoh data demo"), "demo mode has this morning's purchases to price from");
 
+
+  // ---------- lot records ----------
+  const L = await jiti.import("../src/lib/lots.ts");
+  check(L.lotCode("2026-11-29", 7) === "L-261129-07", "a lot code is the delivery date and the purchase's number that day");
+  const lotDay = addDays(nowJakarta().date, 25);
+  const pA = (await repo.addPurchase({ delivery_date: lotDay, product_id: "p_salmon", kind: "purchase", qty: 4, unit: "pack", total_cost: 280000, supplier: "Pemasok Uji", note: "" })).data;
+  const pB = (await repo.addPurchase({ delivery_date: lotDay, product_id: "p_dada", kind: "purchase", qty: 6, unit: "pack", total_cost: 240000, supplier: "RPHU Uji", note: "" })).data;
+  const pW = (await repo.addPurchase({ delivery_date: lotDay, product_id: "p_dada", kind: "waste", qty: 1, unit: "pack", total_cost: 0, supplier: "", note: "" })).data;
+  check(pA.lot_code === L.lotCode(lotDay, 1) && pB.lot_code === L.lotCode(lotDay, 2) && !pW.lot_code && Boolean(pA.bought_at), "the demo data layer numbers lots per date like the database, and waste gets none");
+  await repo.updateSettings({ max_days_ahead: 30 });
+  const lotOrder = (await repo.placeOrder({ lines: [{ product_id: "p_salmon", variant_id: "v_salmon", qty: 1, prep_option_id: null }, { product_id: "p_dada", variant_id: "v_dada", qty: 2, prep_option_id: null }], customer_name: "Ibu Lot", phone: "081377770099", address: "Jl. Uji Lot", area_id: "a_selatan", delivery_date: lotDay, slot_id: "s_pagi", payment_method: "qris" }, null)).data;
+  await repo.updateSettings({ max_days_ahead: 6 });
+  const pB2 = (await repo.addPurchase({ delivery_date: lotDay, product_id: "p_dada", kind: "purchase", qty: 3, unit: "pack", total_cost: 130000, supplier: "RPHU Lain", note: "" })).data;
+  const dayBuys = await repo.listPurchases({ date: lotDay });
+  const salmonItem = lotOrder.items.find((i) => i.variant_id === "v_salmon"), dadaItem = lotOrder.items.find((i) => i.variant_id === "v_dada");
+  const il1 = L.itemLot(salmonItem, lotDay, dayBuys), il2 = L.itemLot(dadaItem, lotDay, dayBuys);
+  check(il1.code === pA.lot_code && !il1.ambiguous && il2.code === null && il2.ambiguous && il2.choices.length === 2, "a line with one lot that day shows it; with two, the packer chooses");
+  check(/bukan pembelian produk tersebut/.test((await repo.setItemLot(lotOrder.id, dadaItem.id, pA.lot_code)).error || ""), "a line can only take a lot of its own product and date");
+  await repo.setItemLot(lotOrder.id, dadaItem.id, pB2.lot_code);
+  await repo.updateOrderStatus(lotOrder.id, "confirmed");
+  await repo.updateOrderStatus(lotOrder.id, "delivering");
+  const shipped = await repo.getOrder(lotOrder.id);
+  check(shipped.items.find((i) => i.variant_id === "v_salmon").lot_code === pA.lot_code && shipped.items.find((i) => i.variant_id === "v_dada").lot_code === pB2.lot_code, "on dispatch the only lot is written on the line, and a chosen lot stays");
+  check(/−30 dan 15/.test((await repo.setOrderTemps(lotOrder.id, 40, null)).error || "") && (await repo.setOrderTemps(lotOrder.id, 2.5, 3.1)).data.temp_packed === 2.5, "core temperatures are kept between −30 and 15 °C");
+  const docs = [
+    { id: "d1", supplier: "RPHU Lain", kind: "halal", number: "X", valid_until: addDays(lotDay, 10), file_path: "a", file_name: "a.pdf", mime: "application/pdf", created_at: "" },
+    { id: "d2", supplier: "rphu lain ", kind: "nkv", number: "", valid_until: addDays(lotDay, -1), file_path: "b", file_name: "b.pdf", mime: "application/pdf", created_at: "" },
+    { id: "d3", supplier: "Pemasok Uji", kind: "other", number: "", valid_until: null, file_path: "c", file_name: "c.pdf", mime: "application/pdf", created_at: "" },
+  ];
+  const tr = L.orderTrace(shipped, dayBuys.concat([pB2]), docs);
+  check(tr.docs.map((d) => d.id).sort().join() === "d1,d3", "the invoice links documents of the lots' suppliers that are valid on the delivery date (names match regardless of case)");
+  const ex = L.expiringDocs(docs, addDays(lotDay, 0), 30);
+  check(ex.length === 2 && ex[0].id === "d2" && ex[0].expired && !ex[1].expired, "documents expired or ending within 30 days are listed, oldest first");
+  check(L.sniffMime(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])) === "application/pdf" && L.sniffMime(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])) === "image/jpeg" && L.sniffMime(new Uint8Array([0x4d, 0x5a, 0x90, 0x00])) === null, "uploads are recognised from their first bytes; anything else is refused");
+  check(L.fromDataUrl("data:application/pdf;base64," + Buffer.alloc(3000).toString("base64"), 1000) === null && L.fromDataUrl("data:image/jpeg;base64,/9j/", 1000) !== null, "uploads over the size limit are refused before decoding");
+  check((await repo.lotPhotos(nowJakarta().date)).some((l) => l.product_id === "p_kakap" && /^L-\d{6}-01$/.test(l.lot_code)), "demo mode has a photographed lot this morning");
+
   // ---------- morning brief ----------
   const B = await jiti.import("../src/lib/brief.ts");
   const briefDate = giftDate;

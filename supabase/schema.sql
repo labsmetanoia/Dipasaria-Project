@@ -532,6 +532,27 @@ create table if not exists purchases (
 );
 create index if not exists purchases_date_idx on purchases(delivery_date);
 
+-- Lot records: every purchase gets a lot code (L-YYMMDD-NN, numbered per delivery date), the time it was bought and
+-- an optional photo (stored in Supabase Storage; photo_path is the object, photo_url the public address).
+alter table purchases add column if not exists lot_code text;
+alter table purchases add column if not exists bought_at timestamptz;
+alter table purchases add column if not exists photo_url text;
+alter table purchases add column if not exists photo_path text;
+create unique index if not exists purchases_lot_code_key on purchases(lot_code) where lot_code is not null;
+create or replace function assign_lot_code() returns trigger language plpgsql as $$
+declare n int;
+begin
+  if new.kind <> 'purchase' or new.lot_code is not null then return new; end if;
+  perform pg_advisory_xact_lock(hashtext('lot:' || new.delivery_date::text));
+  select coalesce(max(substring(lot_code from '-(\d+)$')::int), 0) + 1 into n from purchases
+   where delivery_date = new.delivery_date and lot_code is not null;
+  new.lot_code := 'L-' || to_char(new.delivery_date, 'YYMMDD') || '-' || lpad(n::text, 2, '0');
+  new.bought_at := coalesce(new.bought_at, now());
+  return new;
+end $$;
+drop trigger if exists purchases_lot_code on purchases;
+create trigger purchases_lot_code before insert on purchases for each row execute function assign_lot_code();
+
 -- ---------- restaurant receivables ----------
 -- Money received from a restaurant against its tempo invoices (one transfer can settle several orders).
 create table if not exists account_payments (
@@ -616,6 +637,39 @@ alter table business_accounts add column if not exists tax_address text;
 -- Daily pricing: the gross margin each price list aims for (Harga hari ini suggests prices from the morning's cost)
 alter table settings add column if not exists target_margin_retail numeric not null default 20;
 alter table settings add column if not exists target_margin_business numeric not null default 12;
+-- Lot on each order line (chosen at packing when a product has several lots that day; filled in automatically when it
+-- has one, at the latest when the order leaves). Core temperature at packing and at dispatch, per order.
+alter table order_items add column if not exists lot_code text;
+alter table orders add column if not exists temp_packed numeric;
+alter table orders add column if not exists temp_dispatch numeric;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'orders_temps_range') then
+    alter table orders add constraint orders_temps_range check ((temp_packed is null or temp_packed between -30 and 15) and (temp_dispatch is null or temp_dispatch between -30 and 15));
+  end if;
+end $$;
+
+-- Supplier documents (halal and NKV certificates, others) with their validity, shown on invoices for lots bought from
+-- that supplier. The file is in Supabase Storage (private bucket "documents"); supplier matches the buying log's name.
+create table if not exists supplier_documents (
+  id text primary key default new_id('sd'),
+  supplier text not null check (length(trim(supplier)) between 2 and 80),
+  kind text not null check (kind in ('halal', 'nkv', 'other')),
+  number text not null default '',
+  valid_until date,
+  file_path text not null,
+  file_name text not null default '',
+  mime text not null check (mime in ('application/pdf', 'image/jpeg', 'image/png', 'image/webp')),
+  created_at timestamptz not null default now()
+);
+create index if not exists supplier_documents_supplier_idx on supplier_documents(lower(supplier));
+-- File storage for lot photos (public) and supplier documents (private, opened through short-lived signed links).
+-- Only on Supabase, where the storage schema exists; a plain PostgreSQL test database skips this.
+do $$ begin
+  if exists (select 1 from information_schema.tables where table_schema = 'storage' and table_name = 'buckets') then
+    insert into storage.buckets (id, name, public) values ('lot-photos', 'lot-photos', true) on conflict (id) do nothing;
+    insert into storage.buckets (id, name, public) values ('documents', 'documents', false) on conflict (id) do nothing;
+  end if;
+end $$;
 alter table settings add column if not exists npwp text;
 alter table settings add column if not exists legal_name text;
 
@@ -729,7 +783,7 @@ create index if not exists customer_sessions_expires_idx on customer_sessions(ex
 do $$
 declare t text;
 begin
-  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes']) loop
+  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents']) loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists admin_all on %I', t);
     execute format('create policy admin_all on %I for all to authenticated using (is_admin()) with check (is_admin())', t);
@@ -1060,6 +1114,21 @@ begin
   if o.payment_method = 'terms' and o.account_id is not null then perform allocate_account_credit(o.account_id); end if;
 end $$;
 
+-- Fill in each order line's lot when its product has exactly one lot for the delivery date (called when the order
+-- leaves or is delivered, so a lot logged later cannot change what the invoice says).
+create or replace function freeze_order_lots(p_order_id text)
+returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update order_items i set lot_code = x.lot_code
+    from (select oi.id, min(p.lot_code) as lot_code
+            from order_items oi join orders o on o.id = oi.order_id
+            join purchases p on p.product_id = oi.product_id and p.unit = oi.unit and p.delivery_date = o.delivery_date and p.kind = 'purchase' and p.lot_code is not null
+           where oi.order_id = p_order_id and oi.lot_code is null
+           group by oi.id having count(*) = 1) x
+   where i.id = x.id;
+end $$;
+
 -- ---------- status changes ----------
 -- Orders move forward only: new → confirmed → packing → delivering → completed (steps may be skipped).
 -- Cancelling is allowed until dispatch; it returns stock and promo usage, and money already received becomes refund_due.
@@ -1105,6 +1174,7 @@ begin
          history = history || jsonb_strip_nulls(jsonb_build_object('status', p_status, 'at', now(), 'note', p_note))
    where id = p_order_id;
   if p_status = 'cancelled' and o.payment_method = 'terms' and o.account_id is not null then perform allocate_account_credit(o.account_id); end if;
+  if p_status in ('delivering', 'completed') then perform freeze_order_lots(p_order_id); end if;
 end $$;
 
 create or replace function set_payment_status(p_order_id text, p_status text)
@@ -1330,6 +1400,7 @@ begin
            || case when o.payment_method = 'cod' and p_cod is not null and p_cod >= v_total and o.payment_status <> 'paid'
                    then jsonb_build_array(jsonb_build_object('status', 'paid', 'at', now(), 'note', 'Tunai saat diantar')) else '[]'::jsonb end
    where id = p_order_id;
+  perform freeze_order_lots(p_order_id);
 end $$;
 
 -- ---------- freshness-guarantee claims ----------

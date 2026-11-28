@@ -224,6 +224,8 @@ export interface OrderItem {
   unit_cost: number;
   line_total_est: number;
   line_total_final: number | null;
+  /** the lot this line was packed from (set at packing, or filled in when the order leaves) */
+  lot_code?: string | null;
 }
 
 export interface StatusEvent {
@@ -281,6 +283,9 @@ export interface Order {
   recipient_phone?: string | null;
   /** seasonal pre-order the order was placed under */
   campaign_id?: string | null;
+  /** core temperature (°C) at packing and at dispatch */
+  temp_packed?: number | null;
+  temp_dispatch?: number | null;
   customer_note: string;
   internal_note: string;
   created_at: string;
@@ -613,6 +618,24 @@ export interface Purchase {
   total_cost: number;
   supplier: string;
   note: string;
+  created_at: string;
+  /** lot records: code (L-YYMMDD-NN, purchases only), when it was bought, and an optional photo */
+  lot_code?: string | null;
+  bought_at?: string | null;
+  photo_url?: string | null;
+  photo_path?: string | null;
+}
+
+/** A supplier's certificate (halal, NKV or other) with its validity; the file is in private storage. */
+export interface SupplierDocument {
+  id: string;
+  supplier: string;
+  kind: "halal" | "nkv" | "other";
+  number: string;
+  valid_until: string | null;
+  file_path: string;
+  file_name: string;
+  mime: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
   created_at: string;
 }
 

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/data";
 import { InvoiceDoc } from "@/components/finance/InvoiceDoc";
+import { invoiceTrace } from "@/lib/trace";
 import { PrintButton } from "@/components/admin/PrintButton";
 
 export const metadata = { title: "Faktur" };
@@ -25,7 +26,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         <Link href={`/admin/pesanan/${order.id}`} className="text-sm font-semibold text-ocean-900">← {order.code}</Link>
         <PrintButton />
       </div>
-      <div className="border border-line"><InvoiceDoc order={order} account={account} settings={settings} settled={settled} /></div>
+      <div className="border border-line"><InvoiceDoc order={order} account={account} settings={settings} settled={settled} trace={await invoiceTrace(order, repo)} /></div>
     </div>
   );
 }

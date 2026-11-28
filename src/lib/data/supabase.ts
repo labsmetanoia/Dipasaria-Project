@@ -3,6 +3,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
+  SupplierDocument,
   Quotation,
   Refund,
   Campaign,
@@ -161,6 +162,7 @@ function mapItem(r: Row): OrderItem {
     unit_cost: num(r.unit_cost),
     line_total_est: num(r.line_total_est),
     line_total_final: numOrNull(r.line_total_final),
+    lot_code: (r.lot_code as string | null) ?? null,
   };
 }
 
@@ -196,6 +198,8 @@ function mapOrder(r: Row): Order {
     delivered_at: (r.delivered_at as string | null) ?? null,
     delivery_note: (r.delivery_note as string | null) ?? null,
     cod_collected: numOrNull(r.cod_collected),
+    temp_packed: numOrNull(r.temp_packed),
+    temp_dispatch: numOrNull(r.temp_dispatch),
     due_date: r.due_date ? String(r.due_date).slice(0, 10) : null,
     client_ref: (r.client_ref as string | null) ?? null,
     gift_message: (r.gift_message as string | null) ?? null,
@@ -958,6 +962,55 @@ export const supabaseRepo: Repo = {
     return (data as Row[]).map(mapPurchase);
   },
 
+  async setPurchasePhoto(id, url, path) {
+    const { data, error } = await sb().from("purchases").update({ photo_url: url, photo_path: path }).eq("id", id).eq("kind", "purchase").select("*").maybeSingle();
+    if (error) return fail(msg(error));
+    return data ? ok(mapPurchase(data as Row)) : fail("Catatan pembelian tidak ditemukan.");
+  },
+  async lotPhotos(date) {
+    const { data, error } = await sb().from("purchases").select("product_id, lot_code, photo_url, bought_at").eq("delivery_date", date).eq("kind", "purchase").not("photo_url", "is", null).order("bought_at");
+    if (error) throw error;
+    return (data as Row[]).filter((r) => r.lot_code).map((r) => ({ product_id: String(r.product_id), lot_code: String(r.lot_code), photo_url: String(r.photo_url), bought_at: (r.bought_at as string | null) ?? null }));
+  },
+  async setItemLot(orderId, itemId, code) {
+    const o = await fetchOrder(orderId);
+    const it = o?.items.find((x) => x.id === itemId);
+    if (!o || !it) return fail("Pesanan tidak ditemukan.");
+    if (code !== null) {
+      const { data, error } = await sb().from("purchases").select("id").eq("lot_code", code).eq("product_id", it.product_id).eq("unit", it.unit).eq("delivery_date", o.delivery_date).eq("kind", "purchase").maybeSingle();
+      if (error) return fail(msg(error));
+      if (!data) return fail("Lot ini bukan pembelian produk tersebut untuk tanggal kirim pesanan.");
+    }
+    const { error } = await sb().from("order_items").update({ lot_code: code }).eq("id", itemId).eq("order_id", orderId);
+    if (error) return fail(msg(error));
+    return ok((await fetchOrder(orderId))!);
+  },
+  async setOrderTemps(orderId, packed, dispatch) {
+    const { error } = await sb().from("orders").update({ temp_packed: packed, temp_dispatch: dispatch }).eq("id", orderId);
+    if (error) return fail((error as { code?: string }).code === "23514" ? "Suhu harus antara −30 dan 15 °C." : msg(error));
+    const o = await fetchOrder(orderId);
+    return o ? ok(o) : fail("Pesanan tidak ditemukan.");
+  },
+  async listSupplierDocuments() {
+    const { data, error } = await sb().from("supplier_documents").select("*").order("supplier").order("valid_until", { ascending: false, nullsFirst: true });
+    if (error) throw error;
+    return (data as Row[]).map(mapDocument);
+  },
+  async getSupplierDocument(id) {
+    const { data, error } = await sb().from("supplier_documents").select("*").eq("id", id).maybeSingle();
+    if (error) throw error;
+    return data ? mapDocument(data as Row) : null;
+  },
+  async addSupplierDocument(d) {
+    const { data, error } = await sb().from("supplier_documents").insert({ ...d, supplier: d.supplier.trim(), id: newId("sd") }).select("*").single();
+    return error ? fail(msg(error)) : ok(mapDocument(data as Row));
+  },
+  async deleteSupplierDocument(id) {
+    const { data, error } = await sb().from("supplier_documents").delete().eq("id", id).select("*").maybeSingle();
+    if (error) return fail(msg(error));
+    return data ? ok(mapDocument(data as Row)) : fail("Dokumen tidak ditemukan.");
+  },
+
   async listReceivables(filter) {
     // Two years of tempo history is plenty for statements and stays small (a few hundred rows per restaurant).
     const since = addDays(nowJakarta().date, -730);
@@ -1208,5 +1261,14 @@ function mapPurchase(r: Row): Purchase {
   return {
     id: String(r.id), delivery_date: String(r.delivery_date).slice(0, 10), product_id: String(r.product_id), kind: r.kind as Purchase["kind"],
     qty: num(r.qty), unit: String(r.unit), total_cost: num(r.total_cost), supplier: String(r.supplier ?? ""), note: String(r.note ?? ""), created_at: String(r.created_at),
+    lot_code: (r.lot_code as string | null) ?? null, bought_at: (r.bought_at as string | null) ?? null, photo_url: (r.photo_url as string | null) ?? null, photo_path: (r.photo_path as string | null) ?? null,
+  };
+}
+
+function mapDocument(r: Row): SupplierDocument {
+  return {
+    id: String(r.id), supplier: String(r.supplier), kind: r.kind as SupplierDocument["kind"], number: String(r.number ?? ""),
+    valid_until: r.valid_until ? String(r.valid_until).slice(0, 10) : null, file_path: String(r.file_path), file_name: String(r.file_name ?? ""),
+    mime: r.mime as SupplierDocument["mime"], created_at: String(r.created_at),
   };
 }

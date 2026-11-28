@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { getRepo } from "@/lib/data";
 import { verifyStatementToken } from "@/lib/statementLink";
 import { InvoiceDoc } from "@/components/finance/InvoiceDoc";
+import { invoiceTrace } from "@/lib/trace";
 import { PrintButton } from "@/components/admin/PrintButton";
 
 export const metadata: Metadata = { title: "Faktur", robots: { index: false, follow: false } };
@@ -24,7 +25,7 @@ export default async function PublicInvoicePage({ params }: { params: Promise<{ 
   return (
     <main className="min-h-screen bg-sand-50 px-4 py-6 print:bg-white print:p-0">
       <div className="no-print mx-auto mb-3 flex max-w-3xl items-center justify-between"><Link href={`/tagihan/${token}`} className="text-sm font-semibold text-ocean-900">← Rekening koran</Link><PrintButton /></div>
-      <InvoiceDoc order={order} account={account} settings={settings} settled={settled} />
+      <InvoiceDoc order={order} account={account} settings={settings} settled={settled} trace={await invoiceTrace(order, repo)} />
     </main>
   );
 }

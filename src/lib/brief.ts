@@ -9,6 +9,7 @@ import { buildLedger } from "./receivables";
 import { dayCost } from "./daycost";
 import { campaignState, campaignSummary, dayRange } from "./campaigns";
 import { RECENT_DAYS, contractAlerts } from "./dailyPrice";
+import { expiringDocs } from "./lots";
 
 /** Telegram accepts 4096 characters per message; the brief stays well under it. */
 const MAX_CHARS = 3500;
@@ -99,6 +100,8 @@ export async function buildBrief(repo: Repo, date: string, now: Date = new Date(
   if (overdue.length) attention.push(`Piutang lewat jatuh tempo ${juta(overdue.reduce((s, x) => s + x.l.overdue, 0))}: ${overdue.slice(0, 3).map((x) => x.a.business_name).join(", ")}`);
   const lowContracts = contractAlerts(await repo.listContractPrices(), accounts, await repo.getProducts({ includeCost: true }), await repo.listPurchases({ from: addDays(jnow.date, -(RECENT_DAYS - 1)), to: jnow.date }), settings, jnow.date);
   if (lowContracts.length) attention.push(`${lowContracts.length} harga kontrak di bawah target margin: ${lowContracts.slice(0, 2).map((a) => `${a.account_name} ${a.product_name} ${a.margin.toFixed(1).replace(".", ",")}%`).join("; ")}`);
+  const docsDue = expiringDocs(await repo.listSupplierDocuments(), jnow.date, 30);
+  if (docsDue.length) attention.push(`${docsDue.length} dokumen pemasok ${docsDue.some((d) => d.expired) ? "kedaluwarsa atau " : ""}segera berakhir: ${docsDue.slice(0, 2).map((d) => `${d.supplier} (${formatDate(d.valid_until!, "short")})`).join(", ")}`);
   if (wa.length) attention.push(`${wa.length} pesan WhatsApp menunggu dikirim manual`);
   if (errors.length) attention.push(`${errors.length} jenis error belum ditangani (lihat Sistem)`);
   out.push("", attention.length ? "Perlu perhatian:" : "Tidak ada yang perlu ditindaklanjuti.");
