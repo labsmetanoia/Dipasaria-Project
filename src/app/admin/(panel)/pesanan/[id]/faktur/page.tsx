@@ -10,7 +10,7 @@ export const metadata = { title: "Faktur" };
 export const dynamic = "force-dynamic";
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  await requireAdmin("orders");
   const { id } = await params;
   const repo = await getRepo();
   const order = await repo.getOrder(id);

@@ -11,7 +11,7 @@ export const metadata = { title: "Piutang restoran" };
 export const dynamic = "force-dynamic";
 
 export default async function AccountReceivablesPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  await requireAdmin("finance");
   const { id } = await params;
   const repo = await getRepo();
   const account = await repo.getAccount(id);

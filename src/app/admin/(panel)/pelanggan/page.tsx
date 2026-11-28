@@ -5,7 +5,7 @@ import Link from "next/link";
 import { formatDateTime } from "@/lib/format";
 
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("customers");
   const { id } = await searchParams;
   const repo = await getRepo();
   const [accounts, slots, settings, customers] = await Promise.all([repo.listAccounts(), repo.getSlots(), repo.getSettings(), repo.listCustomers(200)]);

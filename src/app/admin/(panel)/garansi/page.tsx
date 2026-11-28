@@ -11,7 +11,7 @@ const REASON: Record<Claim["reason"], string> = { not_fresh: "Kurang segar / ber
 const STATUS: Record<Claim["status"], string> = { open: "Menunggu keputusan", replace: "Diganti", refund: "Dana dikembalikan", declined: "Ditolak" };
 
 export default async function ClaimsPage() {
-  await requireAdmin();
+  await requireAdmin("payments");
   const repo = await getRepo();
   const today = nowJakarta().date;
   const [claims, sales] = await Promise.all([repo.listClaims({ limit: 200 }), repo.salesReport(addDays(today, -30), today)]);

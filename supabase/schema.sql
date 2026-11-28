@@ -735,6 +735,47 @@ create table if not exists admins (
   created_at timestamptz not null default now()
 );
 
+-- Staff (packer, driver, finance) sign in with a one-time code sent to their WhatsApp number, like households, but
+-- through their own tables and functions: a staff code never opens a customer session or the other way round. The
+-- owner keeps the email login (admins). Sessions last 12 hours; deactivating a member ends their sessions.
+create table if not exists staff (
+  id text primary key default new_id('st'),
+  name text not null check (length(trim(name)) between 2 and 60),
+  phone text not null unique,
+  role text not null check (role in ('finance', 'packer', 'driver')),
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  last_login_at timestamptz
+);
+create table if not exists staff_login_codes (
+  phone text primary key,
+  code_hash text not null,
+  expires_at timestamptz not null,
+  attempts int not null default 0,
+  created_at timestamptz not null default now()
+);
+create table if not exists staff_sessions (
+  token_hash text primary key,
+  staff_id text not null references staff(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+create index if not exists staff_sessions_staff_idx on staff_sessions(staff_id);
+
+-- Who changed what: prices, payments, weights, refunds, cancellations, settings and the team. Written by the
+-- back-office actions; read by the owner on Aktivitas.
+create table if not exists activity_log (
+  id text primary key default new_id('al'),
+  at timestamptz not null default now(),
+  actor_id text not null,
+  actor_name text not null,
+  role text not null,
+  action text not null,
+  target text not null default '',
+  detail jsonb not null default '{}'::jsonb
+);
+create index if not exists activity_log_at_idx on activity_log(at desc);
+
 -- ---------- row level security ----------
 -- Everything is denied to anon. Authenticated users listed in admins may read and write
 -- through the Supabase client; the Next.js server uses the service role (bypasses RLS)
@@ -783,7 +824,7 @@ create index if not exists customer_sessions_expires_idx on customer_sessions(ex
 do $$
 declare t text;
 begin
-  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents']) loop
+  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents','staff','staff_login_codes','staff_sessions','activity_log']) loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists admin_all on %I', t);
     execute format('create policy admin_all on %I for all to authenticated using (is_admin()) with check (is_admin())', t);
@@ -1756,6 +1797,49 @@ begin
   insert into customer_sessions (token_hash, customer_id, expires_at) values (p_token_hash, cid, now() + interval '90 days');
   delete from customer_sessions where expires_at < now();
   return 'ok:' || cid;
+end $$;
+
+-- ---------- staff sign-in ----------
+-- A code is stored only for an active staff member's number; for any other number nothing is stored and the caller
+-- answers the same way, so the form does not reveal who is on the team.
+create or replace function staff_request_code(p_phone text, p_code_hash text)
+returns boolean
+language plpgsql security definer set search_path = public as $$
+declare v_phone text := normalize_phone(p_phone);
+begin
+  if v_phone !~ '^62[0-9]{8,13}$' then raise exception 'Nomor WhatsApp tidak valid.'; end if;
+  if not exists (select 1 from staff where phone = v_phone and active) then return false; end if;
+  if exists (select 1 from staff_login_codes where phone = v_phone and created_at > now() - interval '60 seconds') then
+    raise exception 'Kode baru saja dikirim. Tunggu satu menit sebelum meminta lagi.';
+  end if;
+  insert into staff_login_codes (phone, code_hash, expires_at, attempts, created_at)
+  values (v_phone, p_code_hash, now() + interval '10 minutes', 0, now())
+  on conflict (phone) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at, created_at = now(),
+    attempts = case when staff_login_codes.created_at > now() - interval '15 minutes' then staff_login_codes.attempts else 0 end;
+  delete from staff_login_codes where expires_at < now() - interval '1 day';
+  return true;
+end $$;
+
+-- Returns 'ok:<staff id>' (12-hour session created), or 'wrong', 'expired', 'locked' (5 wrong tries).
+create or replace function staff_login(p_phone text, p_code_hash text, p_token_hash text)
+returns text
+language plpgsql security definer set search_path = public as $$
+declare v_phone text := normalize_phone(p_phone); c staff_login_codes%rowtype; sid text;
+begin
+  select * into c from staff_login_codes where phone = v_phone for update;
+  if not found or c.expires_at < now() then return 'expired'; end if;
+  if c.attempts >= 5 then return 'locked'; end if;
+  if c.code_hash <> p_code_hash then
+    update staff_login_codes set attempts = attempts + 1 where phone = v_phone;
+    return case when c.attempts + 1 >= 5 then 'locked' else 'wrong' end;
+  end if;
+  delete from staff_login_codes where phone = v_phone;
+  select id into sid from staff where phone = v_phone and active;
+  if sid is null then return 'expired'; end if;
+  update staff set last_login_at = now() where id = sid;
+  insert into staff_sessions (token_hash, staff_id, expires_at) values (p_token_hash, sid, now() + interval '12 hours');
+  delete from staff_sessions where expires_at < now();
+  return 'ok:' || sid;
 end $$;
 
 -- ---------- reporting ----------

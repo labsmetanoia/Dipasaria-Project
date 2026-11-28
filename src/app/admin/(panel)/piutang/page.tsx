@@ -9,7 +9,7 @@ export const metadata = { title: "Piutang" };
 export const dynamic = "force-dynamic";
 
 export default async function ReceivablesPage() {
-  await requireAdmin();
+  await requireAdmin("finance");
   const repo = await getRepo();
   const today = nowJakarta().date;
   const [accounts, data, settings] = await Promise.all([repo.listAccounts(), repo.listReceivables(), repo.getSettings()]);

@@ -341,6 +341,29 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
   const quiet = await B.buildBrief(repo, "2030-01-01");
   check(/Tidak ada pengiriman hari ini\./.test(quiet.text) && !/Belanja subuh/.test(quiet.text), "a day without deliveries says so and lists no buying");
 
+  // ---------- staff roles ----------
+  const Ro = await jiti.import("../src/lib/roles.ts");
+  check(Ro.can("owner", null) && !Ro.can("finance", null) && !Ro.can("packer", null) && !Ro.can("driver", null), "a page or action without a capability is owner-only");
+  check(Ro.can("driver", "delivery") && !Ro.can("driver", "orders") && !Ro.can("driver", "dashboard") && Ro.homeFor("driver") === "/admin/rute", "a driver has the route sheet only, and lands on it");
+  check(Ro.can("packer", "weigh") && Ro.can("packer", "packing") && !Ro.can("packer", "payments") && !Ro.can("packer", "finance") && !Ro.can("packer", "catalogue"), "a packer weighs and packs but does not touch payments, receivables or prices");
+  check(Ro.can("finance", "payments") && Ro.can("finance", "finance") && !Ro.can("finance", "catalogue") && !Ro.can("finance", "weigh"), "finance handles money but does not change prices or weights");
+  check(Ro.sectionCap("/admin") === "dashboard" && Ro.sectionCap("/admin/pesanan/o_1/faktur") === "orders" && Ro.sectionCap("/admin/harga/kartu") === "catalogue" && Ro.sectionCap("/admin/tim") === null && Ro.sectionCap("/admin/pesananx") === "dashboard", "the menu maps sections by whole path segments");
+  check(Ro.staffError({ name: "B", phone: "6281200000001", role: "packer" }) !== null && Ro.staffError({ name: "Budi", phone: "0812", role: "packer" }) !== null && Ro.staffError({ name: "Budi", phone: "6281200000001", role: "owner" }) !== null && Ro.staffError({ name: "Budi", phone: "6281200000001", role: "driver" }) === null, "team members need a name, a valid number and a staff role (never owner)");
+  const stranger = await repo.staffRequestCode("081299990001", "h");
+  check(stranger.ok && stranger.data === false, "the demo team gives no code to a number that is not on it");
+  const added = await repo.saveStaff({ name: "Uji Kurir", phone: "081299990002", role: "driver", active: true });
+  check(added.ok && added.data.phone === "6281299990002", "a team member is saved with the number normalised");
+  check(!(await repo.saveStaff({ name: "Lain", phone: "6281299990002", role: "packer", active: true })).ok, "two members cannot share a number");
+  check((await repo.staffRequestCode("081299990002", "hc")).data === true, "an active member gets a code");
+  check((await repo.staffLogin("081299990002", "hc", "tk-1")).status === "ok" && (await repo.getStaffBySession("tk-1"))?.role === "driver", "the code opens a session for that member");
+  await repo.saveStaff({ id: added.data.id, name: "Uji Kurir", phone: "6281299990002", role: "packer", active: true });
+  check((await repo.getStaffBySession("tk-1")) === null, "changing a member's role ends their session");
+  await repo.saveStaff({ id: added.data.id, name: "Uji Kurir", phone: "6281299990002", role: "packer", active: false });
+  check((await repo.staffRequestCode("081299990002", "hd")).data === false, "an inactive member gets no code");
+  await repo.logActivity({ actor_id: "owner:demo", actor_name: "Pemilik", role: "owner", action: "settings.update", target: "Pengaturan", detail: { cutoff_time: ["20:00", "19:00"] } });
+  const acts = await repo.listActivity({ action: "settings.update", limit: 5 });
+  check(acts.length >= 1 && acts[0].detail.cutoff_time[1] === "19:00" && /^al/.test(acts[0].id), "the activity log keeps who changed what, newest first");
+
   console.log(fails ? `\n${fails} FAILURES` : `\nALL RULES CHECKS PASSED (${oks})`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

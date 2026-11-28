@@ -663,5 +663,33 @@ begin
   perform _expect_error($q$insert into supplier_documents (supplier, kind, file_path, mime) values ('RPHU Uji', 'halal', 'x.exe', 'application/x-msdownload')$q$, 'supplier_documents_mime_check');
   perform _expect_error($q$insert into supplier_documents (supplier, kind, file_path, mime) values ('RPHU Uji', 'passport', 'x.pdf', 'application/pdf')$q$, 'supplier_documents_kind_check');
 
+
+  -- staff sign-in: codes only for active members, separate from household logins; the activity log keeps rows
+  insert into staff (id, name, phone, role) values ('st_t1', 'Budi Uji', '6281277770200', 'packer'), ('st_t2', 'Joko Uji', '6281277770201', 'driver');
+  update staff set active = false where id = 'st_t2';
+  if staff_request_code('081277770999', 'h-x') then raise exception 'a stranger gets no staff code'; end if;
+  if exists (select 1 from staff_login_codes where phone = '6281277770999') then raise exception 'nothing stored for a stranger'; end if;
+  if staff_request_code('081277770201', 'h-y') then raise exception 'an inactive member gets no code'; end if;
+  if not staff_request_code('0812 7777 0200', 'h-a') then raise exception 'an active member gets a code'; end if;
+  perform _expect_error($q$select staff_request_code('081277770200', 'h-b')$q$, 'Tunggu satu menit');
+  if customer_login('081277770200', 'h-a', 'ctok') <> 'expired' then raise exception 'a staff code does not open a customer session'; end if;
+  if staff_login('081277770200', 'nope', 'stok1') <> 'wrong' then raise exception 'wrong staff code'; end if;
+  if staff_login('081277770200', 'h-a', 'stok1') <> 'ok:st_t1' then raise exception 'right staff code signs in'; end if;
+  if (select expires_at from staff_sessions where token_hash = 'stok1') > now() + interval '12 hours 1 minute' then raise exception 'staff sessions last 12 hours'; end if;
+  if (select last_login_at from staff where id = 'st_t1') is null then raise exception 'last login recorded'; end if;
+  if staff_login('081277770200', 'h-a', 'stok2') <> 'expired' then raise exception 'a staff code works once'; end if;
+  update staff_login_codes set created_at = now() - interval '2 minutes' where phone = '6281277770200';
+  perform staff_request_code('081277770200', 'h-c');
+  update staff_login_codes set created_at = now() - interval '2 minutes' where phone = '6281277770200';
+  for i in 1..4 loop perform staff_login('081277770200', 'bad', 'x'); end loop;
+  if staff_login('081277770200', 'bad', 'x') <> 'locked' then raise exception 'five wrong staff codes lock'; end if;
+  if staff_login('081277770200', 'h-c', 'stok3') <> 'locked' then raise exception 'a locked code stays locked'; end if;
+  perform _expect_error($q$insert into staff (name, phone, role) values ('Sari', '6281277770200', 'finance')$q$, 'staff_phone_key');
+  perform _expect_error($q$insert into staff (name, phone, role) values ('Sari', '6281277770202', 'owner')$q$, 'staff_role_check');
+  delete from staff where id = 'st_t1';
+  if exists (select 1 from staff_sessions where token_hash = 'stok1') then raise exception 'removing a member removes the sessions'; end if;
+  insert into activity_log (actor_id, actor_name, role, action, target, detail) values ('owner:demo', 'Pemilik', 'owner', 'prices.daily', '3 ukuran', '{"changes": []}');
+  if (select id from activity_log where action = 'prices.daily') !~ '^al' then raise exception 'activity ids'; end if;
+
   raise notice 'all assertions passed';
 end $$;

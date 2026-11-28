@@ -4,7 +4,7 @@ import { getRepo } from "@/lib/data";
 import { ProductForm } from "@/components/admin/ProductForm";
 
 export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  await requireAdmin("catalogue");
   const { id } = await params;
   const repo = await getRepo();
   const [products, categories, campaigns] = await Promise.all([repo.getProducts({ includeInactive: true, includeCost: true }), repo.getCategories(), repo.getCampaigns({ includeInactive: true })]);

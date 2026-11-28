@@ -1017,3 +1017,81 @@ These records make the promises true, and give hotels and larger kitchens the fo
 4. At packing, choose the lot where the route sheet asks, and write the two temperatures.
 5. The site's three promises (lots photographed, lots on invoices, halal certificates per lot) are now backed by the system, as long as these steps are done every day. If photos will not be taken for every lot, soften "dipilih dan difoto per lot" on the shop page.
 
+
+## 19. Implemented after approval: staff logins and the activity log
+
+Item D1 of `docs/strategic-assessment-2.md`: staff roles, the driver's view and the cleaning partner's sheet.
+
+**Purpose:** until now there was one back-office login. Anyone who packed, drove or chased payments either used the owner's password or did not use the system. That meant:
+- a driver could see margins and change prices;
+- nobody could tell who had changed what;
+- a password shared with one person who leaves has to be changed for everyone.
+
+### Who can do what
+
+| Role | Sign-in | Can | Cannot |
+|---|---|---|---|
+| Pemilik (owner) | Email and password (Supabase Auth, `admins` table), as before | Everything, plus Tim, Aktivitas, Pengaturan, Sistem | — |
+| Keuangan (finance) | WhatsApp code | Dashboard with sales and margin, orders, payment status, cancelling, refunds, guarantee claims, receivables, contract prices, statements, quotations, reports, customers and business accounts, WhatsApp queue | Prices and products, weighing, Belanja subuh, settings, the team |
+| Pengemas (packer) | WhatsApp code | Dashboard (without money), orders, weighing, internal notes, Belanja subuh with the buying log and lot photos, lots and temperatures, supplier documents, the route sheet and delivery | Payments, cancelling, refunds, receivables, reports, prices, costs and margins, settings |
+| Kurir (driver) | WhatsApp code | The route sheet: addresses, contacts, delivered or failed, cash collected | Everything else, including lot and temperature inputs |
+
+- Every back-office page calls `requireAdmin(cap)` and every server action calls `guard(cap)` with the capability it needs (`src/lib/roles.ts`). A page or action that names none is owner-only, so anything added later is closed to staff until it is given a capability on purpose.
+- A page a role may not open sends the member to their start page (the dashboard, or the route sheet for a driver). The menu shows only what the role may open.
+- Hiding a button is a convenience, not the protection. The browser test presses the owner's cancel button with a packer's session; the server refuses it and the order stays open.
+- Inside pages:
+  - the order page hides payment controls, cancel, costs and margin from a packer, and weighing from finance;
+  - the dashboard hides sales, margin, receivables, the morning brief and error counts from a packer;
+  - Belanja subuh hides sales and margin from a packer (the purchase costs they log stay visible);
+  - only the owner can send the brief or run standing orders by hand;
+  - a driver's route card has no lot or temperature inputs.
+
+### Staff sign-in
+
+- On the login page, the "Tim (WhatsApp)" tab asks for the number, sends a 6-digit code to it and signs in for 12 hours.
+- It reuses the household-login channel (the WhatsApp authentication template) with its own tables (`staff`, `staff_login_codes`, `staff_sessions`) and SQL functions (`staff_request_code`, `staff_login`). Codes are hashed with a different prefix, so a household code can never open the back-office.
+- The same limits as household logins: one code a minute, 10 minutes valid, locked after 5 wrong tries, plus the per-number and per-device rate limits.
+- For a number that is not on the team, nothing is stored and the answer is the same as for a real member, so the form does not reveal who works at Dipasaria.
+- Saving a member (a new role, a new number, or deactivation) ends their sessions at once. Removing a member removes their sessions.
+- Logging out ends both kinds of session.
+
+### Tim and Aktivitas (owner only)
+
+- **Tim:** add a member (name, WhatsApp number, role), change them, deactivate or reactivate them. It shows when each last signed in and what each role can do.
+- **Aktivitas:** every change to these, with who made it, their role, the record and the before and after values:
+  - order status, cancellations, weighing, payment status, payment deadlines, refunds, delivered and failed deliveries, lots and temperatures, guarantee decisions;
+  - variant prices and costs (each changed field), Harga hari ini (every size changed in one save), products, availability, promos, seasonal pre-orders;
+  - settings (each changed field), delivery areas and slots;
+  - business accounts, access codes, credit limits and terms, restaurant payments, contract prices, quotations;
+  - purchases, supplier documents, the team.
+- It can be filtered by day range and by person. Writing the log never blocks the change itself: a failure is reported to monitoring.
+
+### Prep sheet for the cleaning partner
+
+- When a delivery date has prep notes, Belanja subuh shows a link to open or send by WhatsApp. It is a read-only page with the products, quantities, number of orders and prep notes (cleaned, filleted, portioned and so on), with no customer names, addresses or prices.
+- The link is signed with `SESSION_SECRET` and works until the end of the day after the delivery date. A forged link gives 404.
+
+### Not done, and why
+
+- **Two-step login for the owner:** left out on purpose. It depends on Supabase Auth's multi-factor setup, which cannot be tested here without a live project. A mistake there would lock the owner out of their own back-office. It is a dashboard setting in Supabase (Authentication, Multi-Factor) and can be added later with a short code change. Staff codes already prove that the person holds the phone.
+- **Per-member permissions** (for example a packer who may also change prices): roles are fixed. Three roles cover how a business this size works, and fixed roles are easier to check. The owner can give a trusted person the owner login instead.
+
+### Tests
+
+- **SQL suite, section 34:**
+  - a stranger or an inactive member gets no code and nothing is stored;
+  - one code a minute;
+  - a staff code does not open a customer session;
+  - wrong, right and reused codes;
+  - lock after five wrong tries;
+  - the 12-hour session and last-login time;
+  - unique numbers and no "owner" role in the table;
+  - removing a member removes their sessions;
+  - activity ids.
+- **Rules test:** 127 checks (14 new). They cover:
+  - owner-only without a capability;
+  - each role's capabilities;
+  - the menu's section map;
+  - member validation;
+  - the demo team: stranger, duplicate number, sign-in, role change ending the session, deactivation;
+  - the activity log.

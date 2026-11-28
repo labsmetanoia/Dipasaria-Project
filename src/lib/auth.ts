@@ -1,11 +1,14 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { createHmac, timingSafeEqual } from "crypto";
+import { cache } from "react";
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { getRepo, isSupabaseConfigured } from "./data";
-import type { BusinessAccount } from "./types";
+import type { BusinessAccount, StaffMember } from "./types";
+import { can, homeFor, type Cap, type Role } from "./roles";
 
 export const BIZ_COOKIE = "dp_biz";
 export const ADMIN_COOKIE = "dp_admin";
+export const STAFF_COOKIE = "dp_staff";
 const NINETY_DAYS = 90 * 24 * 3600;
 
 const KNOWN_DEFAULTS = new Set(["", "dev-secret-change-me", "change-me-to-a-long-random-string"]);
@@ -35,12 +38,20 @@ export async function getCurrentAccount(): Promise<BusinessAccount | null> {
   return account ? { ...account, access_code: null, notes: "" } : null;
 }
 
-/** Use at the top of every back-office page: layouts alone do not protect pages in the App Router. */
-export async function requireAdmin(): Promise<void> {
-  if (!(await isAdmin())) {
-    const { redirect } = await import("next/navigation");
-    redirect("/admin/login");
-  }
+/** Who is signed in to the back-office: the owner (email login) or a team member (WhatsApp code). */
+export interface Principal { id: string; name: string; role: Role }
+
+/**
+ * Use at the top of every back-office page (layouts alone do not protect pages in the App Router), with the capability
+ * the page needs. Without a capability the page is owner-only. Signed out: to the login; without the capability: to
+ * the member's own start page.
+ */
+export async function requireAdmin(cap?: Cap): Promise<Principal> {
+  const p = await getPrincipal();
+  const { redirect } = await import("next/navigation");
+  if (!p) return redirect("/admin/login");
+  if (!can(p.role, cap ?? null)) return redirect(homeFor(p.role));
+  return p;
 }
 
 const ADMIN_TTL = 12 * 3600; // demo-mode admin session lifetime, seconds
@@ -66,7 +77,20 @@ export async function clearBusinessSession() {
 // Supabase mode: Supabase Auth (email + password) and membership of the admins table.
 // Demo mode: a single password from DEMO_ADMIN_PASSWORD, signed into a cookie.
 
+/** Any back-office user (owner or team member) is signed in. Capabilities are checked by requireAdmin and guard. */
 export async function isAdmin(): Promise<boolean> {
+  return Boolean(await getPrincipal());
+}
+
+/** Memoised per request (the layout, the page and its parts all ask). */
+export const getPrincipal = cache(async (): Promise<Principal | null> => {
+  const owner = await ownerSession();
+  if (owner) return owner;
+  const m = await getStaffMember();
+  return m ? { id: m.id, name: m.name, role: m.role } : null;
+});
+
+async function ownerSession(): Promise<Principal | null> {
   const jar = await cookies();
   if (isSupabaseConfigured()) {
     const { createServerClient } = await import("@supabase/ssr");
@@ -74,18 +98,18 @@ export async function isAdmin(): Promise<boolean> {
       cookies: { getAll: () => jar.getAll(), setAll: () => undefined },
     });
     const { data } = await supabase.auth.getUser();
-    if (!data.user) return false;
+    if (!data.user) return null;
     const { createClient } = await import("@supabase/supabase-js");
     const service = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
-    const { data: row } = await service.from("admins").select("user_id").eq("user_id", data.user.id).maybeSingle();
-    return Boolean(row);
+    const { data: row } = await service.from("admins").select("user_id, label").eq("user_id", data.user.id).maybeSingle();
+    return row ? { id: `owner:${data.user.id}`, name: String((row as { label?: string }).label || data.user.email || "Pemilik"), role: "owner" } : null;
   }
   const v = jar.get(ADMIN_COOKIE)?.value;
-  if (!v) return false;
+  if (!v) return null;
   const [exp, mac] = v.split(".");
-  if (!exp || !mac || Number(exp) < Date.now() / 1000) return false;
+  if (!exp || !mac || Number(exp) < Date.now() / 1000) return null;
   const expected = sign(`admin:${exp}`);
-  return mac.length === expected.length && timingSafeEqual(Buffer.from(mac), Buffer.from(expected));
+  return mac.length === expected.length && timingSafeEqual(Buffer.from(mac), Buffer.from(expected)) ? { id: "owner:demo", name: "Pemilik", role: "owner" } : null;
 }
 
 export async function adminLogin(email: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -100,7 +124,7 @@ export async function adminLogin(email: string, password: string): Promise<{ ok:
     });
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { ok: false, error: "Email atau kata sandi salah." };
-    if (!(await isAdmin())) {
+    if (!(await ownerSession())) {
       await supabase.auth.signOut();
       return { ok: false, error: "Akun ini belum terdaftar sebagai admin." };
     }
@@ -128,4 +152,37 @@ export async function adminLogout() {
     await supabase.auth.signOut();
   }
   jar.delete(ADMIN_COOKIE);
+  await clearStaffSession();
+}
+
+// ---------- Team member session ----------
+// A one-time code on the member's WhatsApp number (the same channel as household logins, with its own hash prefix and
+// tables, so a household code never opens the back-office). 12-hour sessions; the database only sees hashes.
+const STAFF_TTL = 12 * 3600;
+export const staffCodeHash = (phone: string, code: string) => createHmac("sha256", secret()).update(`staff:${phone}:${code}`).digest("hex");
+const staffTokenHash = (token: string) => createHash("sha256").update(`staff:${token}`).digest("hex");
+export const newStaffCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0");
+
+export async function getStaffMember(): Promise<StaffMember | null> {
+  const token = (await cookies()).get(STAFF_COOKIE)?.value;
+  if (!token || token.length > 100) return null;
+  return (await getRepo()).getStaffBySession(staffTokenHash(token));
+}
+
+/** Checks the code; on success the session cookie is set. */
+export async function staffSignIn(phone: string, code: string): Promise<{ ok: true; role: Role } | { ok: false; error: string }> {
+  const repo = await getRepo();
+  const token = randomBytes(32).toString("base64url");
+  const r = await repo.staffLogin(phone, staffCodeHash(phone, code), staffTokenHash(token));
+  if (r.status !== "ok") return { ok: false, error: r.status === "locked" ? "Terlalu banyak kode salah. Minta kode baru." : r.status === "expired" ? "Kode kedaluwarsa. Minta kode baru." : "Kode salah." };
+  (await cookies()).set(STAFF_COOKIE, token, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/", maxAge: STAFF_TTL });
+  const m = await repo.getStaffBySession(staffTokenHash(token));
+  return { ok: true, role: m?.role ?? "driver" };
+}
+
+export async function clearStaffSession() {
+  const jar = await cookies();
+  const token = jar.get(STAFF_COOKIE)?.value;
+  if (token) await (await getRepo()).endStaffSession(staffTokenHash(token)).catch(() => undefined);
+  jar.delete(STAFF_COOKIE);
 }

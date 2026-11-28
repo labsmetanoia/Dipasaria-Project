@@ -12,7 +12,7 @@ export const metadata = { title: "Daftar harga" };
 export const dynamic = "force-dynamic";
 
 export default async function PriceListPage({ searchParams }: { searchParams: Promise<{ v?: string; ids?: string; note?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("catalogue");
   const sp = await searchParams;
   const version = sp.v === "business" ? "business" : "retail";
   const repo = await getRepo();

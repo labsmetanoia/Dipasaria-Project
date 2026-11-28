@@ -10,7 +10,7 @@ import { StandingRunner } from "@/components/admin/StandingRunner";
 import { StandingStatusToggle } from "@/components/admin/StandingStatusToggle";
 
 export default async function StandingOrdersAdminPage() {
-  await requireAdmin();
+  const me = await requireAdmin("customers");
   const repo = await getRepo();
   const [list, accounts, products, slots, settings, runs, customers] = await Promise.all([repo.listStandingOrders(), repo.listAccounts(), repo.getProducts().then(everyday), repo.getSlots(), repo.getSettings(), repo.listStandingRuns({ limit: 30 }), repo.listCustomers(1000)]);
   // who a standing order belongs to: a restaurant, or a household with a weekly box
@@ -48,7 +48,7 @@ export default async function StandingOrdersAdminPage() {
         <div className="card p-4"><p className="text-xs text-mute">Nilai rutin per minggu (perkiraan)</p><p className="text-2xl font-bold">{rupiah(weekly, { compact: true })}</p></div>
         <div className="card p-4"><p className="text-xs text-mute">Kotak mingguan rumah tangga</p><p className="text-2xl font-bold">{boxes.filter((s) => s.status === "active").length} <span className="text-sm font-normal text-mute">aktif · {rupiah(boxWeekly, { compact: true })}/minggu</span></p>{boxes.some((s) => s.paused_reason === "unpaid") && <p className="text-[11px] text-gold-ink">{boxes.filter((s) => s.paused_reason === "unpaid").length} dijeda karena tidak dibayar</p>}{boxes.filter((s) => isDue(s, second)).length > 0 && <p className="text-[11px] text-mute">{boxes.filter((s) => isDue(s, second)).length} dibuat malam ini untuk {formatDate(second, "short")}</p>}{boxOrders.length > 0 && <p className="text-[11px] text-mute">{boxOrders.length} kotak terakhir: {boxPaid} lunas · {boxSkipped} dilewati · {boxLapsed} tidak dibayar</p>}</div>
       </div>
-      <StandingRunner defaultDate={first} />
+      {me.role === "owner" && <StandingRunner defaultDate={first} />}
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="bg-sand-100 text-left text-xs text-mute"><tr><th className="px-4 py-2">Pelanggan</th><th className="px-4 py-2">Jadwal</th><th className="px-4 py-2">Produk</th><th className="px-4 py-2 text-right">Per kirim</th><th className="px-4 py-2">Berikutnya</th><th className="px-4 py-2">Status</th></tr></thead>

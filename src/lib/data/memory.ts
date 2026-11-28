@@ -37,6 +37,7 @@ import type {
   Variant,
 } from "../types";
 import type { Repo, Result, SalesRow } from "./repo";
+import type { ActivityEntry, StaffMember } from "../types";
 import { seedAccounts, seedAreas, seedCampaigns, seedCategories, seedProducts, seedPromos, seedSettings, seedSlots } from "./seed";
 import { availableDates, lineTotal, quote, segmentOf, slotsForSegment, unitPrice } from "../pricing";
 import { addDays, isValidPhone, jam, jamRange, normalizePhone, nowJakarta } from "../format";
@@ -308,6 +309,17 @@ g.__dpMem.ratings ??= [];
 const ratings = g.__dpMem.ratings;
 g.__dpMem.alerts ??= [];
 g.__dpMem.purchases ??= [];
+// Team, staff sign-in and the activity log (demo: three example members to try the roles; codes appear on screen).
+const gs = globalThis as typeof globalThis & { __dpStaff?: { staff: StaffMember[]; codes: Map<string, { hash: string; expires: number; attempts: number; created: number }>; sessions: Map<string, { staff_id: string; expires: number }>; activity: ActivityEntry[] } };
+gs.__dpStaff ??= {
+  staff: [
+    { id: "st_demo_finance", name: "Sari", phone: "6281200000011", role: "finance", active: true, created_at: new Date().toISOString(), last_login_at: null },
+    { id: "st_demo_packer", name: "Budi", phone: "6281200000012", role: "packer", active: true, created_at: new Date().toISOString(), last_login_at: null },
+    { id: "st_demo_driver", name: "Joko", phone: "6281200000013", role: "driver", active: true, created_at: new Date().toISOString(), last_login_at: null },
+  ],
+  codes: new Map(), sessions: new Map(), activity: [],
+};
+const team = gs.__dpStaff;
 const supplierDocs: SupplierDocument[] = ((globalThis as typeof globalThis & { __dpDocs?: SupplierDocument[] }).__dpDocs ??= []);
 // Demo buying log: this morning's and an earlier auction, so Harga hari ini has costs to work from in demo mode.
 if (!g.__dpMem.purchasesSeeded) {
@@ -1374,6 +1386,63 @@ export const memoryRepo: Repo = {
   async listOrdersPastPayBy() {
     const now = Date.now();
     return clone(getStore().orders.filter((o) => o.pay_by && Date.parse(o.pay_by) < now && o.payment_status === "unpaid" && (o.status === "new" || o.status === "confirmed")));
+  },
+
+  async listStaff() {
+    return clone([...team.staff].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name)));
+  },
+  async saveStaff(input) {
+    const phone = normalizePhone(input.phone);
+    const name = input.name.trim();
+    if (name.length < 2 || name.length > 60) return fail("Nama 2 sampai 60 karakter.");
+    if (!/^62\d{8,13}$/.test(phone)) return fail("Nomor WhatsApp tidak valid.");
+    if (team.staff.some((x) => x.phone === phone && x.id !== input.id)) return fail("Nomor ini sudah dipakai anggota tim lain.");
+    let row = input.id ? team.staff.find((x) => x.id === input.id) : undefined;
+    if (input.id && !row) return fail("Anggota tim tidak ditemukan.");
+    if (!row) { row = { id: newId("st"), name, phone, role: input.role, active: input.active, created_at: new Date().toISOString(), last_login_at: null }; team.staff.push(row); }
+    else Object.assign(row, { name, phone, role: input.role, active: input.active });
+    // a role change or deactivation takes effect at once: the member signs in again
+    for (const [k, v] of team.sessions) if (v.staff_id === row.id) team.sessions.delete(k);
+    return ok(clone(row));
+  },
+  async staffRequestCode(phone, codeHash) {
+    const p = normalizePhone(phone);
+    if (!/^62\d{8,13}$/.test(p)) return fail("Nomor WhatsApp tidak valid.");
+    if (!team.staff.some((x) => x.phone === p && x.active)) return ok(false);
+    const cur = team.codes.get(p);
+    if (cur && Date.now() - cur.created < 60_000) return fail("Kode baru saja dikirim. Tunggu satu menit sebelum meminta lagi.");
+    team.codes.set(p, { hash: codeHash, expires: Date.now() + 600_000, attempts: cur && Date.now() - cur.created < 900_000 ? cur.attempts : 0, created: Date.now() });
+    return ok(true);
+  },
+  async staffLogin(phone, codeHash, tokenHash) {
+    const p = normalizePhone(phone);
+    const c = team.codes.get(p);
+    if (!c || c.expires < Date.now()) return { status: "expired" };
+    if (c.attempts >= 5) return { status: "locked" };
+    if (c.hash !== codeHash) { c.attempts++; return { status: c.attempts >= 5 ? "locked" : "wrong" }; }
+    team.codes.delete(p);
+    const m = team.staff.find((x) => x.phone === p && x.active);
+    if (!m) return { status: "expired" };
+    m.last_login_at = new Date().toISOString();
+    team.sessions.set(tokenHash, { staff_id: m.id, expires: Date.now() + 12 * 3600_000 });
+    return { status: "ok", staffId: m.id };
+  },
+  async getStaffBySession(tokenHash) {
+    const s = team.sessions.get(tokenHash);
+    if (!s || s.expires < Date.now()) return null;
+    const m = team.staff.find((x) => x.id === s.staff_id && x.active);
+    return m ? clone(m) : null;
+  },
+  async endStaffSession(tokenHash) {
+    team.sessions.delete(tokenHash);
+  },
+  async logActivity(e) {
+    team.activity.unshift({ ...clone(e), id: newId("al"), at: new Date().toISOString() });
+    if (team.activity.length > 5000) team.activity.length = 5000;
+  },
+  async listActivity(filter) {
+    const rows = team.activity.filter((a) => (!filter?.actorId || a.actor_id === filter.actorId) && (!filter?.action || a.action === filter.action) && (!filter?.from || a.at >= filter.from));
+    return clone(rows.slice(0, filter?.limit ?? 200));
   },
 
   async listReceivables(filter) {

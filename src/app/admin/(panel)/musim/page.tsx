@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 const STATE = { upcoming: ["Belum dibuka", "tide"], open: ["Menerima pesanan", "success"], closed: ["Pesanan ditutup", "warn"], over: ["Selesai", "neutral"] } as const;
 
 export default async function CampaignsPage() {
-  await requireAdmin();
+  await requireAdmin("catalogue");
   const repo = await getRepo();
   const [campaigns, products, settings] = await Promise.all([repo.getCampaigns({ includeInactive: true }), repo.getProducts({ includeInactive: true }), repo.getSettings()]);
   const now = nowJakarta();

@@ -9,7 +9,7 @@ import { docHref } from "@/lib/docLink";
 export const dynamic = "force-dynamic";
 
 export default async function DocumentsPage() {
-  await requireAdmin();
+  await requireAdmin("packing");
   const repo = await getRepo();
   const today = nowJakarta().date;
   const [docs, buys] = await Promise.all([repo.listSupplierDocuments(), repo.listPurchases({ from: addDays(today, -60), to: today })]);

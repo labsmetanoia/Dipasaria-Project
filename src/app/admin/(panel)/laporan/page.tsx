@@ -8,7 +8,7 @@ import { SITE_URL } from "@/lib/config";
 import { addDays, formatDate, nowJakarta, rupiah } from "@/lib/format";
 
 export default async function ReportPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("finance");
   const sp = await searchParams;
   const today = nowJakarta().date;
   const from = sp.from && /^\d{4}-\d{2}-\d{2}$/.test(sp.from) ? sp.from : addDays(today, -13);

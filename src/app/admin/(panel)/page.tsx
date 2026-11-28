@@ -13,9 +13,12 @@ import { BriefCard } from "@/components/admin/BriefCard";
 import { STATUS_LABEL } from "@/lib/config";
 import { RECENT_DAYS, contractAlerts } from "@/lib/dailyPrice";
 import { expiringDocs } from "@/lib/lots";
+import { can } from "@/lib/roles";
 
 export default async function AdminHome({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  await requireAdmin();
+  // Packers see the day's work; money (sales, margin, receivables, the brief) is for the owner and finance.
+  const me = await requireAdmin("dashboard");
+  const money = can(me.role, "finance");
   await expireIfDue("wait"); // unpaid orders past their deadline must not reach the buying list or the route
   const { date: dp } = await searchParams;
   const date = pickDate(dp);
@@ -43,31 +46,31 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         <div><p className="eyebrow">Ringkasan harian</p><h1 className="text-2xl text-ocean-900">Pengiriman</h1></div>
         <DateSelector date={date} />
       </div>
-      {docsDue.length > 0 && <Link href="/admin/dokumen" className="block bg-coral-50 px-4 py-3 text-sm font-semibold text-gold-ink">{docsDue.length} dokumen pemasok kedaluwarsa atau berakhir dalam 30 hari. Lihat Dokumen pemasok →</Link>}
-      {lowContracts.length > 0 && <Link href="/admin/harga" className="block bg-coral-50 px-4 py-3 text-sm font-semibold text-gold-ink">{lowContracts.length} harga kontrak restoran di bawah target margin ({lowContracts.slice(0, 2).map((a) => `${a.account_name}: ${a.product_name}`).join(", ")}). Lihat Harga hari ini →</Link>}
-      {openClaims.length > 0 && <Link href="/admin/garansi" className="block bg-coral-50 px-4 py-3 text-sm font-semibold text-gold-ink">{openClaims.length} laporan garansi menunggu keputusan →</Link>}
-      <BriefCard date={date} text={brief.text} attention={brief.attention} configured={Boolean(process.env.ALERT_WEBHOOK_URL)} />
-      {lowRatings.length > 0 && <Link href="/admin/laporan#penilaian-pelanggan" className="block bg-coral-50 px-4 py-3 text-sm font-semibold text-gold-ink">{lowRatings.length} penilaian rendah (1–2 bintang) dalam 7 hari terakhir →</Link>}
-      {overdueTotal > 0 && <Link href="/admin/piutang" className="block bg-coral-50 px-4 py-3 text-sm font-semibold text-gold-ink">Piutang lewat jatuh tempo {rupiah(overdueTotal)} dari {overdueAccounts.length} restoran →</Link>}
-      {errors.length > 0 && <Link href="/admin/sistem" className="block bg-coral-50 px-4 py-3 text-sm font-semibold text-gold-ink">{errors.length} jenis error belum ditangani ({errors.reduce((s, e) => s + e.count, 0)} kejadian). Lihat Sistem →</Link>}
+      {can(me.role, "packing") && docsDue.length > 0 && <Link href="/admin/dokumen" className="block bg-coral-50 px-4 py-3 text-sm font-semibold text-gold-ink">{docsDue.length} dokumen pemasok kedaluwarsa atau berakhir dalam 30 hari. Lihat Dokumen pemasok →</Link>}
+      {can(me.role, "catalogue") && lowContracts.length > 0 && <Link href="/admin/harga" className="block bg-coral-50 px-4 py-3 text-sm font-semibold text-gold-ink">{lowContracts.length} harga kontrak restoran di bawah target margin ({lowContracts.slice(0, 2).map((a) => `${a.account_name}: ${a.product_name}`).join(", ")}). Lihat Harga hari ini →</Link>}
+      {can(me.role, "payments") && openClaims.length > 0 && <Link href="/admin/garansi" className="block bg-coral-50 px-4 py-3 text-sm font-semibold text-gold-ink">{openClaims.length} laporan garansi menunggu keputusan →</Link>}
+      {money && <BriefCard date={date} text={brief.text} attention={brief.attention} configured={Boolean(process.env.ALERT_WEBHOOK_URL)} canSend={me.role === "owner"} />}
+      {money && lowRatings.length > 0 && <Link href="/admin/laporan#penilaian-pelanggan" className="block bg-coral-50 px-4 py-3 text-sm font-semibold text-gold-ink">{lowRatings.length} penilaian rendah (1–2 bintang) dalam 7 hari terakhir →</Link>}
+      {money && overdueTotal > 0 && <Link href="/admin/piutang" className="block bg-coral-50 px-4 py-3 text-sm font-semibold text-gold-ink">Piutang lewat jatuh tempo {rupiah(overdueTotal)} dari {overdueAccounts.length} restoran →</Link>}
+      {me.role === "owner" && errors.length > 0 && <Link href="/admin/sistem" className="block bg-coral-50 px-4 py-3 text-sm font-semibold text-gold-ink">{errors.length} jenis error belum ditangani ({errors.reduce((s, e) => s + e.count, 0)} kejadian). Lihat Sistem →</Link>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Pesanan" value={summary.orders_total} sub={`${summary.orders_business} bisnis · ${summary.orders_retail} rumah tangga`} />
-        <Stat label="Penjualan" value={rupiah(summary.sales, { compact: true })} sub={summary.to_weigh ? `${summary.to_weigh} belum ditimbang (perkiraan)` : "angka akhir"} />
-        <Stat label="Laba kotor (perkiraan)" value={`${summary.margin_pct.toFixed(1)}%`} sub={rupiah(summary.est_gross_profit, { compact: true })} tone={marginTone} />
+        {money && <Stat label="Penjualan" value={rupiah(summary.sales, { compact: true })} sub={summary.to_weigh ? `${summary.to_weigh} belum ditimbang (perkiraan)` : "angka akhir"} />}
+        {money && <Stat label="Laba kotor (perkiraan)" value={`${summary.margin_pct.toFixed(1)}%`} sub={rupiah(summary.est_gross_profit, { compact: true })} tone={marginTone} />}
         <Stat label="Nonseafood" value={`${summary.non_seafood_share_pct.toFixed(0)}%`} sub="target Gate B: 15–25%" tone={summary.non_seafood_share_pct >= 15 ? "good" : "neutral"} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <ActionCard title="Perlu dikonfirmasi" count={toConfirm.length} href={`/admin/pesanan?date=${date}&status=new`} tone="coral">
-          {toConfirm.slice(0, 4).map((o) => <Row key={o.id} o={o} />)}
+          {toConfirm.slice(0, 4).map((o) => <Row key={o.id} o={o} money={money} />)}
         </ActionCard>
         <ActionCard title="Perlu ditimbang" count={toWeigh.length} href={`/admin/pesanan?date=${date}&weigh=1`} tone="warn" icon={<Scale className="h-4 w-4" />}>
-          {toWeigh.slice(0, 4).map((o) => <Row key={o.id} o={o} />)}
+          {toWeigh.slice(0, 4).map((o) => <Row key={o.id} o={o} money={money} />)}
         </ActionCard>
-        <ActionCard title="Belum lunas" count={orders.filter((o) => o.payment_status !== "paid" && o.status !== "cancelled").length} href={`/admin/pesanan?date=${date}&unpaid=1`} tone="neutral" sub={`${rupiah(summary.unpaid_amount, { compact: true })}${awaiting.length ? ` · ${awaiting.length} menunggu pengecekan bank` : ""}`}>
-          {awaiting.slice(0, 4).map((o) => <Row key={o.id} o={o} />)}
-        </ActionCard>
+        {can(me.role, "payments") && <ActionCard title="Belum lunas" count={orders.filter((o) => o.payment_status !== "paid" && o.status !== "cancelled").length} href={`/admin/pesanan?date=${date}&unpaid=1`} tone="neutral" sub={`${rupiah(summary.unpaid_amount, { compact: true })}${awaiting.length ? ` · ${awaiting.length} menunggu pengecekan bank` : ""}`}>
+          {awaiting.slice(0, 4).map((o) => <Row key={o.id} o={o} money={money} />)}
+        </ActionCard>}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -83,7 +86,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
             <Link href={`/admin/rute?date=${date}`} className="btn-secondary justify-between">Rute dan pengemasan <ArrowRight className="h-4 w-4" /></Link>
           </div>
         </div>
-        <div className="card p-5">
+        {can(me.role, "customers") && <div className="card p-5">
           <div className="flex items-center justify-between"><h2 className="text-ocean-900">Pendaftaran akun bisnis</h2><Link href="/admin/pelanggan" className="text-sm font-semibold text-tide-600">Semua</Link></div>
           {pendingAccounts.length === 0 ? <p className="mt-3 text-sm text-mute">Tidak ada pendaftaran yang menunggu persetujuan.</p> : (
             <ul className="mt-3 divide-y divide-line text-sm">
@@ -95,7 +98,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
               ))}
             </ul>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   );
@@ -115,12 +118,12 @@ function ActionCard({ title, count, href, tone, children, sub, icon }: { title: 
   );
 }
 
-function Row({ o }: { o: { id: string; code: string; customer_name: string; total_est: number; total_final: number | null; status: "new" | "confirmed" | "packing" | "delivering" | "completed" | "cancelled"; payment_status: import("@/lib/types").PaymentStatus } }) {
+function Row({ o, money }: { money: boolean; o: { id: string; code: string; customer_name: string; total_est: number; total_final: number | null; status: "new" | "confirmed" | "packing" | "delivering" | "completed" | "cancelled"; payment_status: import("@/lib/types").PaymentStatus } }) {
   return (
     <li className="py-2 text-sm">
       <Link href={`/admin/pesanan/${o.id}`} className="flex items-center justify-between gap-2">
         <span className="min-w-0"><span className="block truncate font-medium">{o.customer_name}</span><span className="text-xs text-mute">{o.code}</span></span>
-        <span className="flex items-center gap-2"><span className="font-semibold">{rupiah(o.total_final ?? o.total_est, { compact: true })}</span><StatusBadge status={o.status} /><PaymentBadge status={o.payment_status} /></span>
+        <span className="flex items-center gap-2">{money && <span className="font-semibold">{rupiah(o.total_final ?? o.total_est, { compact: true })}</span>}<StatusBadge status={o.status} /><PaymentBadge status={o.payment_status} /></span>
       </Link>
     </li>
   );

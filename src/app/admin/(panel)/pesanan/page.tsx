@@ -13,7 +13,7 @@ import type { OrderStatus } from "@/lib/types";
 const STATUSES: OrderStatus[] = ["new", "confirmed", "packing", "delivering", "completed", "cancelled"];
 
 export default async function OrdersAdmin({ searchParams }: { searchParams: Promise<{ date?: string; status?: string; q?: string; weigh?: string; unpaid?: string; all?: string }> }) {
-  await requireAdmin();
+  await requireAdmin("orders");
   await expireIfDue("wait"); // unpaid orders past their deadline must not reach the buying list or the route
   const sp = await searchParams;
   const date = pickDate(sp.date);

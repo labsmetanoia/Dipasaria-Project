@@ -12,7 +12,7 @@ import { UNIT_LABEL } from "@/lib/config";
 export const dynamic = "force-dynamic";
 
 export default async function DailyPricePage() {
-  await requireAdmin();
+  await requireAdmin("catalogue");
   const repo = await getRepo();
   const today = nowJakarta().date;
   const [products, categories, settings, purchases, contracts, accounts] = await Promise.all([

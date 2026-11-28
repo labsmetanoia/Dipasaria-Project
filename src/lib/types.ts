@@ -686,3 +686,28 @@ export interface Quotation {
   accepted_name: string | null;
   created_at: string;
 }
+
+/** Back-office team members other than the owner; they sign in with a WhatsApp code. */
+export type StaffRole = "finance" | "packer" | "driver";
+export interface StaffMember {
+  id: string;
+  name: string;
+  phone: string;
+  role: StaffRole;
+  active: boolean;
+  created_at: string;
+  last_login_at: string | null;
+}
+export type StaffLoginResult = { status: "ok"; staffId: string } | { status: "wrong" | "expired" | "locked" };
+
+/** One back-office change: who, what, on which record, with the before and after values where they matter. */
+export interface ActivityEntry {
+  id: string;
+  at: string;
+  actor_id: string;
+  actor_name: string;
+  role: string;
+  action: string;
+  target: string;
+  detail: Record<string, unknown>;
+}

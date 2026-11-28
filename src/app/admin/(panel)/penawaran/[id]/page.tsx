@@ -15,7 +15,7 @@ import { RECENT_DAYS, recentCosts } from "@/lib/dailyPrice";
 export const dynamic = "force-dynamic";
 
 export default async function QuotePage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  await requireAdmin("finance");
   const { id } = await params;
   const repo = await getRepo();
   const [quote, accounts, products, settings] = await Promise.all([repo.getQuote(id), repo.listAccounts(), repo.getProducts({ includeCost: true }).then(everyday), repo.getSettings()]);

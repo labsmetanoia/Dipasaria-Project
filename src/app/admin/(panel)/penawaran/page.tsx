@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const TONE = { draft: "neutral", sent: "tide", accepted: "success", declined: "neutral", expired: "warn" } as const;
 
 export default async function QuotesPage() {
-  await requireAdmin();
+  await requireAdmin("finance");
   const quotes = await (await getRepo()).listQuotes();
   const today = nowJakarta().date;
   return (

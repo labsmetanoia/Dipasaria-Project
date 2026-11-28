@@ -3,7 +3,7 @@ import { getRepo } from "@/lib/data";
 import { ProductsTable } from "@/components/admin/ProductsTable";
 
 export default async function ProductsAdmin() {
-  await requireAdmin();
+  await requireAdmin("catalogue");
   const repo = await getRepo();
   const [products, categories, waiting] = await Promise.all([repo.getProducts({ includeInactive: true, includeCost: true }), repo.getCategories(), repo.stockAlertCounts()]);
   return (

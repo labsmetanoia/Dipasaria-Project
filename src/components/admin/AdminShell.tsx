@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ClipboardList, ShoppingBasket, Route, Package, Users, Tag, Settings, BarChart3, LogOut, ExternalLink, Repeat, Activity, MessageCircle, ShieldCheck, Wallet, CalendarHeart, FileSignature, TrendingUp, FileCheck2 } from "lucide-react";
+import { LayoutDashboard, ClipboardList, ShoppingBasket, Route, Package, Users, Tag, Settings, BarChart3, LogOut, ExternalLink, Repeat, Activity, MessageCircle, ShieldCheck, Wallet, CalendarHeart, FileSignature, TrendingUp, FileCheck2, UsersRound, History } from "lucide-react";
 import { Logo, LogoMark } from "@/components/Logo";
 import { adminLogoutAction } from "@/actions/admin";
+import { ROLE_LABEL, can, sectionCap, type Role } from "@/lib/roles";
 
-const NAV = [
+const ALL_NAV = [
   { href: "/admin", label: "Ringkasan", Icon: LayoutDashboard, exact: true },
   { href: "/admin/pesanan", label: "Pesanan", Icon: ClipboardList },
   { href: "/admin/rutin", label: "Pesanan rutin", Icon: Repeat },
@@ -14,7 +15,7 @@ const NAV = [
   { href: "/admin/harga", label: "Harga hari ini", Icon: TrendingUp },
   { href: "/admin/produk", label: "Produk dan stok", Icon: Package },
   { href: "/admin/garansi", label: "Garansi", Icon: ShieldCheck },
-  { href: "/admin/dokumen", label: "Dokumen pemasok", Icon: FileCheck2 },
+  { href: "/admin/dokumen", label: "Dokumen pemasok", Icon: FileCheck2, UsersRound, History },
   { href: "/admin/whatsapp", label: "Pesan WA", Icon: MessageCircle },
   { href: "/admin/pelanggan", label: "Pelanggan", Icon: Users },
   { href: "/admin/piutang", label: "Piutang", Icon: Wallet },
@@ -22,13 +23,18 @@ const NAV = [
   { href: "/admin/penawaran", label: "Penawaran harga", Icon: FileSignature },
   { href: "/admin/promo", label: "Promo", Icon: Tag },
   { href: "/admin/laporan", label: "Laporan", Icon: BarChart3 },
+  { href: "/admin/tim", label: "Tim", Icon: UsersRound },
+  { href: "/admin/aktivitas", label: "Aktivitas", Icon: History },
   { href: "/admin/pengaturan", label: "Pengaturan", Icon: Settings },
   { href: "/admin/sistem", label: "Sistem", Icon: Activity },
 ];
-const MOBILE = ["/admin", "/admin/pesanan", "/admin/belanja-subuh", "/admin/rute", "/admin/produk"];
+const MOBILE_PREFERRED = ["/admin", "/admin/pesanan", "/admin/belanja-subuh", "/admin/rute", "/admin/produk", "/admin/piutang", "/admin/garansi", "/admin/whatsapp"];
 
-export function AdminShell({ children, demo }: { children: React.ReactNode; demo: boolean }) {
+export function AdminShell({ children, demo, user }: { children: React.ReactNode; demo: boolean; user: { name: string; role: Role } }) {
   const pathname = usePathname();
+  // only the sections this role may open (each page checks again on the server)
+  const NAV = ALL_NAV.filter((n) => can(user.role, sectionCap(n.href)));
+  const MOBILE = MOBILE_PREFERRED.filter((h) => NAV.some((n) => n.href === h)).slice(0, 5);
   const active = (href: string, exact?: boolean) => (exact ? pathname === href : pathname.startsWith(href));
   return (
     <div className="flex min-h-screen bg-sand-50">
@@ -40,6 +46,7 @@ export function AdminShell({ children, demo }: { children: React.ReactNode; demo
           ))}
         </nav>
         <div className="space-y-1 border-t border-line p-3">
+          <p className="px-3 py-1 text-xs text-mute" data-signed-in>Masuk sebagai <b className="text-ink">{user.name}</b> · {ROLE_LABEL[user.role]}</p>
           <Link href="/belanja" target="_blank" className="flex items-center gap-3 px-3 py-2 text-sm text-ink/70 hover:bg-sand-100"><ExternalLink className="h-4 w-4" />Lihat toko</Link>
           <form action={adminLogoutAction}><button className="flex w-full items-center gap-3 px-3 py-2 text-sm text-ink/70 hover:bg-sand-100"><LogOut className="h-4 w-4" />Keluar</button></form>
         </div>
@@ -52,11 +59,12 @@ export function AdminShell({ children, demo }: { children: React.ReactNode; demo
             {NAV.filter((n) => !MOBILE.includes(n.href)).map(({ href, label, Icon }) => (
               <Link key={href} href={href} aria-label={label} className={`rounded-lg p-2 ${active(href) ? "bg-ocean-900 text-white" : "text-ink/60"}`}><Icon className="h-4 w-4" /></Link>
             ))}
+            <form action={adminLogoutAction}><button aria-label={`Keluar (${user.name})`} className="rounded-lg p-2 text-ink/60"><LogOut className="h-4 w-4" /></button></form>
           </div>
         </header>
         <main className="flex-1 px-4 py-5 pb-24 md:px-8 md:py-8 md:pb-10">{children}</main>
         <nav aria-label="Menu cepat" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-safe backdrop-blur md:hidden">
-          <ul className="grid grid-cols-5">
+          <ul className="grid" style={{ gridTemplateColumns: `repeat(${Math.max(MOBILE.length, 1)}, minmax(0, 1fr))` }}>
             {NAV.filter((n) => MOBILE.includes(n.href)).map(({ href, label, Icon, exact }) => (
               <li key={href}><Link href={href} className={`flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium ${active(href, exact) ? "text-ocean-900" : "text-mute"}`}><Icon className="h-5 w-5" />{label}</Link></li>
             ))}

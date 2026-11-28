@@ -3,7 +3,7 @@ import { getRepo } from "@/lib/data";
 import { ProductForm } from "@/components/admin/ProductForm";
 
 export default async function NewProductPage() {
-  await requireAdmin();
+  await requireAdmin("catalogue");
   const repo = await getRepo();
   const [categories, campaigns] = await Promise.all([repo.getCategories(), repo.getCampaigns({ includeInactive: true })]);
   return (

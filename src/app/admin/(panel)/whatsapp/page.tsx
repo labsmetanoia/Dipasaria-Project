@@ -6,7 +6,7 @@ import { WaList } from "@/components/admin/WaList";
 export const metadata = { title: "Pesan WhatsApp" };
 
 export default async function WhatsAppPage() {
-  await requireAdmin();
+  await requireAdmin("messages");
   const repo = await getRepo();
   const api = waApiEnabled();
   const [todo, recent] = await Promise.all([repo.listWaRecent(100, ["manual", "failed", "queued", "sending"]), repo.listWaRecent(40, ["sent"])]);

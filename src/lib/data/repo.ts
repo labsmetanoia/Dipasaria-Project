@@ -19,6 +19,10 @@ import type {
   Claim,
   ClaimReason,
   Purchase,
+  ActivityEntry,
+  StaffLoginResult,
+  StaffMember,
+  StaffRole,
   Customer,
   CustomerAddress,
   CustomerLoginResult,
@@ -277,6 +281,20 @@ export interface Repo {
   // Customer retention
   /** Non-cancelled orders with a delivery date on or after `since`, reduced to customer, date and amount. */
   listOrderFacts(since: string): Promise<OrderFact[]>;
+
+  // Staff logins (codes and session tokens arrive already hashed) and the activity log
+  listStaff(): Promise<StaffMember[]>;
+  /** Create (no id) or update; deactivating ends the member's sessions. Phone numbers are unique. */
+  saveStaff(s: { id?: string; name: string; phone: string; role: StaffRole; active: boolean }): Promise<Result<StaffMember>>;
+  /** Stores a code only for an active member's number; returns false (and stores nothing) for any other number. */
+  staffRequestCode(phone: string, codeHash: string): Promise<Result<boolean>>;
+  staffLogin(phone: string, codeHash: string, tokenHash: string): Promise<StaffLoginResult>;
+  /** The active member of a session that has not expired. */
+  getStaffBySession(tokenHash: string): Promise<StaffMember | null>;
+  endStaffSession(tokenHash: string): Promise<void>;
+  logActivity(e: Omit<ActivityEntry, "id" | "at">): Promise<void>;
+  /** Newest first. */
+  listActivity(filter?: { actorId?: string; action?: string; from?: string; limit?: number }): Promise<ActivityEntry[]>;
 
   // Visit funnel (anonymous daily counters; no visitor id is stored)
   trackEvent(event: FunnelEvent, productId?: string): Promise<void>;

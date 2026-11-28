@@ -3,7 +3,8 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { isAdmin } from "@/lib/auth";
+import { getPrincipal } from "@/lib/auth";
+import { can } from "@/lib/roles";
 import { getRepo } from "@/lib/data";
 import { SITE_URL } from "@/lib/config";
 import { formatDate, nowJakarta, rupiah } from "@/lib/format";
@@ -17,7 +18,8 @@ const font = (f: string) => readFile(path.join(process.cwd(), "src/assets/fonts"
 const cut = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 
 export async function GET(req: Request) {
-  if (!(await isAdmin())) return new Response("Unauthorized", { status: 401 });
+  const me = await getPrincipal();
+  if (!me || !can(me.role, "catalogue")) return new Response("Unauthorized", { status: 401 });
   const q = new URL(req.url).searchParams;
   const version: CardVersion = q.get("v") === "business" ? "business" : "retail";
   const format: CardFormat = q.get("f") === "post" ? "post" : "story";

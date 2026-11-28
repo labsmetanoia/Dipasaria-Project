@@ -1130,6 +1130,140 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await anonDoc.close();
   await a.screenshot({ path: `${OUT}/88-invoice-trace-desktop.png`, fullPage: true });
 
+  // ---------- Staff logins: roles, WhatsApp codes, refused pages and actions, activity log ----------
+  const lotOrderUrl = await (async () => { await a.goto(BASE + "/admin/pesanan?all=1&q=" + lotCode, { waitUntil: "networkidle" }); await a.getByRole("link", { name: lotCode }).first().click(); await a.waitForURL(/\/admin\/pesanan\/o_/, { timeout: 15000 }); return a.url(); })();
+  await a.goto(BASE + "/admin/tim", { waitUntil: "networkidle" });
+  await a.getByRole("button", { name: "Tambah anggota" }).click();
+  const tf = a.locator("[data-team-form]");
+  await tf.getByLabel("Nama").fill("Rina Pengemas");
+  await tf.getByLabel("Nomor WhatsApp").fill("0812 9999 0101");
+  await tf.getByLabel("Peran").selectOption("packer");
+  await tf.getByRole("button", { name: "Simpan" }).click();
+  await a.locator('[data-staff-row="6281299990101"]').waitFor({ timeout: 10000 });
+  check(true, "the owner adds a packer on Tim");
+  await a.screenshot({ path: `${OUT}/89-admin-team-desktop.png`, fullPage: true });
+  const staffLogin = async (phone) => {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    const pg = await ctx.newPage();
+    await pg.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
+    await pg.getByRole("tab", { name: "Tim (WhatsApp)" }).click();
+    await pg.getByLabel("Nomor WhatsApp").fill(phone);
+    await pg.getByRole("button", { name: "Kirim kode" }).click();
+    await pg.locator("[data-demo-code] b").waitFor({ timeout: 10000 });
+    const c = (await pg.locator("[data-demo-code] b").textContent()).trim();
+    await pg.getByLabel("Kode dari WhatsApp").fill(c);
+    await pg.getByRole("button", { name: "Masuk", exact: true }).click();
+    return { ctx, pg };
+  };
+  const navLabels = async (pg) => (await pg.locator('nav[aria-label="Menu pengelola"] a').allTextContents()).map((t) => t.trim());
+  // a number that is not on the team: the same answer, no code
+  {
+    const ctx = await browser.newContext();
+    const pg = await ctx.newPage();
+    await pg.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
+    await pg.getByRole("tab", { name: "Tim (WhatsApp)" }).click();
+    await pg.getByLabel("Nomor WhatsApp").fill("081299990999");
+    await pg.getByRole("button", { name: "Kirim kode" }).click();
+    await pg.getByText(/Bila nomor \+6281299990999 terdaftar sebagai tim/).waitFor({ timeout: 10000 });
+    check((await pg.locator("[data-demo-code]").count()) === 0, "a number that is not on the team gets the same answer and no code");
+    await ctx.close();
+  }
+  // packer
+  const pk = await staffLogin("081299990101");
+  await pk.pg.waitForURL(/\/admin$/, { timeout: 15000 });
+  await pk.pg.waitForSelector("text=Ringkasan harian");
+  const pkNav = await navLabels(pk.pg);
+  check(pkNav.includes("Belanja subuh") && pkNav.includes("Rute dan pengemasan") && pkNav.includes("Dokumen pemasok") && !pkNav.includes("Piutang") && !pkNav.includes("Harga hari ini") && !pkNav.includes("Pengaturan") && !pkNav.includes("Tim") && !pkNav.includes("Garansi"), "a packer's menu has packing, not money, prices or settings: " + pkNav.join(", "));
+  check((await pk.pg.getByText("Masuk sebagai Rina Pengemas").count()) + (await pk.pg.locator("[data-signed-in]").getByText("Rina Pengemas").count()) >= 1 && (await pk.pg.getByText("Laba kotor (perkiraan)").count()) === 0 && (await pk.pg.getByText("Ringkasan pagi").count()) === 0, "a packer's dashboard shows who is signed in and no sales, margin or brief");
+  await pk.pg.screenshot({ path: `${OUT}/90-admin-packer-dashboard-desktop.png`, fullPage: true });
+  for (const path of ["/admin/piutang", "/admin/harga", "/admin/pengaturan", "/admin/tim", "/admin/aktivitas", "/admin/laporan"]) {
+    await pk.pg.goto(BASE + path, { waitUntil: "networkidle" });
+    check(new URL(pk.pg.url()).pathname === "/admin", `a packer opening ${path} is sent back to the dashboard`);
+  }
+  check((await pk.ctx.request.get(BASE + "/admin/harga/kartu")).status() === 401, "a packer cannot download the price card");
+  await pk.pg.goto(lotOrderUrl, { waitUntil: "networkidle" });
+  check((await pk.pg.getByRole("button", { name: "Batalkan", exact: true }).count()) === 0 && (await pk.pg.getByRole("button", { name: "Tandai lunas" }).count()) === 0 && (await pk.pg.getByText(/· modal Rp/).count()) === 0 && (await pk.pg.getByText("Perkiraan laba kotor").count()) === 0, "on an order a packer sees no cancel, payment controls or costs");
+  await pk.pg.locator("[data-lot-panel]").getByLabel("Suhu saat dikemas (°C)").fill("1,5");
+  await pk.pg.locator("[data-lot-panel] [data-temps]").getByRole("button", { name: "Simpan" }).click();
+  await pk.pg.locator("[data-lot-panel] [data-temps]").getByText("Tersimpan").waitFor({ timeout: 10000 });
+  check(true, "a packer records the packing temperature");
+  // an action the page hides is refused on the server too: the owner's cancel button, pressed with the packer's session
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+    const pg = await ctx.newPage();
+    await pg.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
+    await pg.getByLabel("Email").fill("owner@example.com");
+    await pg.getByLabel("Kata sandi").fill("dipasaria");
+    await pg.getByRole("button", { name: "Masuk" }).click();
+    await pg.waitForURL(/\/admin$/, { timeout: 15000 });
+    await pg.goto(lotOrderUrl, { waitUntil: "networkidle" });
+    const cancelBtn = pg.getByRole("button", { name: "Batalkan", exact: true });
+    const canCancel = (await cancelBtn.count()) === 1;
+    const staffCookie = (await pk.ctx.cookies()).find((c) => c.name === "dp_staff");
+    await ctx.clearCookies();
+    await ctx.addCookies([staffCookie]);
+    pg.on("dialog", (dl) => dl.accept());
+    if (canCancel) { await cancelBtn.click(); await pg.waitForTimeout(2500); }
+    await a.goto(lotOrderUrl, { waitUntil: "networkidle" });
+    check(canCancel && (await a.getByRole("button", { name: "Batalkan", exact: true }).count()) === 1, "a cancel sent with a packer's session is refused by the server (the order stays open)");
+    await ctx.close();
+  }
+  // driver (demo team): the route sheet only
+  const dr = await staffLogin("081200000013");
+  await dr.pg.waitForURL(/\/admin\/rute$/, { timeout: 15000 });
+  const drNav = await navLabels(dr.pg);
+  check(drNav.length === 1 && drNav[0] === "Rute dan pengemasan", "a driver signs in to the route sheet and sees nothing else: " + drNav.join(", "));
+  for (const path of ["/admin", "/admin/pesanan", "/admin/belanja-subuh"]) {
+    await dr.pg.goto(BASE + path, { waitUntil: "networkidle" });
+    check(new URL(dr.pg.url()).pathname === "/admin/rute", `a driver opening ${path} is sent to the route sheet`);
+  }
+  await dr.pg.goto(BASE + "/admin/rute?date=" + lotDate, { waitUntil: "networkidle" });
+  const drCard = dr.pg.locator("div.card", { hasText: lotCode }).first();
+  check((await drCard.count()) === 1 && (await drCard.getByLabel("Suhu saat dikemas (°C)").count()) === 0 && (await drCard.locator("select").count()) === 0 && (await drCard.getByRole("button", { name: /Terkirim|Diterima/ }).count()) + (await drCard.locator("button").count()) > 0, "a driver's route card has delivery buttons but no lot or temperature inputs");
+  await dr.pg.setViewportSize({ width: 390, height: 844 });
+  await dr.pg.screenshot({ path: `${OUT}/91-admin-driver-route-mobile.png` });
+  await dr.ctx.close();
+  // finance (demo team)
+  const fi = await staffLogin("081200000011");
+  await fi.pg.waitForURL(/\/admin$/, { timeout: 15000 });
+  const fiNav = await navLabels(fi.pg);
+  check(fiNav.includes("Piutang") && fiNav.includes("Laporan") && fiNav.includes("Garansi") && !fiNav.includes("Harga hari ini") && !fiNav.includes("Produk dan stok") && !fiNav.includes("Belanja subuh"), "finance sees receivables, reports and claims, not prices or packing: " + fiNav.join(", "));
+  await fi.pg.goto(BASE + "/admin/produk", { waitUntil: "networkidle" });
+  check(new URL(fi.pg.url()).pathname === "/admin", "finance cannot open products and prices");
+  await fi.ctx.close();
+  // deactivating ends the session at once
+  await a.goto(BASE + "/admin/tim", { waitUntil: "networkidle" });
+  a.once("dialog", (dl) => dl.accept());
+  await a.locator('[data-staff-row="6281299990101"]').getByRole("button", { name: "Nonaktifkan" }).click();
+  await a.getByText("Rina Pengemas dinonaktifkan.").waitFor({ timeout: 10000 });
+  await pk.pg.goto(BASE + "/admin/rute", { waitUntil: "networkidle" });
+  check(pk.pg.url().endsWith("/admin/login"), "a deactivated member is signed out at once");
+  await pk.ctx.close();
+  // the activity log names who changed what
+  await a.goto(BASE + "/admin/aktivitas?days=1", { waitUntil: "networkidle" });
+  const actRows = a.locator("[data-activity-row]");
+  check((await a.locator('[data-activity-row="order.weigh"]').count()) >= 1 && (await a.locator('[data-activity-row="staff.save"]').count()) >= 2 && (await a.locator('[data-activity-row="prices.daily"]').count()) >= 1, "Aktivitas lists weighing, daily prices and team changes");
+  check((await a.locator('[data-activity-row="order.temps"]', { hasText: "Rina Pengemas" }).count()) === 1, "Aktivitas names the packer who recorded the temperature");
+  check((await actRows.count()) >= 5, "activity rows today: " + (await actRows.count()));
+  await a.screenshot({ path: `${OUT}/92-admin-activity-desktop.png`, fullPage: true });
+  // the cleaning partner's prep sheet: a signed link with products and prep notes, no customers
+  {
+    const anon = await browser.newContext();
+    check((await anon.request.get(BASE + "/persiapan/" + lotDate + ".AAAAAAAAAAAAAAAAAAAAAAAA")).status() === 404, "a forged prep-sheet link is refused");
+    let found = null;
+    for (const dt of [lotDate, odate]) {
+      await a.goto(BASE + "/admin/belanja-subuh?date=" + dt, { waitUntil: "networkidle" });
+      if (await a.locator("[data-prep-link]").count()) { found = await a.locator("[data-prep-link]").getByRole("link", { name: "Buka" }).getAttribute("href"); break; }
+    }
+    if (found) {
+      const pg = await anon.newPage();
+      await pg.goto(BASE + found, { waitUntil: "networkidle" });
+      check((await pg.locator("[data-prep-sheet] tbody tr").count()) >= 1 && (await pg.getByText("Ibu Rina Uji").count()) === 0 && (await pg.getByText(/Rp/).count()) === 0, "the prep sheet opens without signing in and shows products and prep, no customers or prices");
+      await pg.screenshot({ path: `${OUT}/93-prep-sheet-mobile.png`, fullPage: true });
+    } else check(false, "a delivery date with prep notes shows the prep-sheet link on Belanja subuh");
+    await anon.close();
+  }
+
   // 9) Rate limit: a script guessing logins from one device is stopped (on top of the per-phone lockout)
   const rl = await browser.newContext();
   const r = await rl.newPage();

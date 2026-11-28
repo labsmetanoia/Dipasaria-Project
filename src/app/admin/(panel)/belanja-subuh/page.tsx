@@ -4,6 +4,9 @@ import { getRepo } from "@/lib/data";
 import { pickDate } from "@/lib/ops";
 import { DateSelector } from "@/components/admin/DateSelector";
 import { PrintButton } from "@/components/admin/PrintButton";
+import { can } from "@/lib/roles";
+import { prepHref } from "@/lib/prepLink";
+import { SITE_URL } from "@/lib/config";
 import { CheckRow } from "@/components/admin/Checklist";
 import { Empty } from "@/components/ui";
 import { addDays, formatDate, nowJakarta, rupiah } from "@/lib/format";
@@ -20,7 +23,8 @@ const GROUPS: Array<{ key: StorageClass; title: string; hint: string }> = [
 ];
 
 export default async function BuyingListPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  await requireAdmin();
+  const me = await requireAdmin("packing");
+  const money = can(me.role, "finance"); // sales and margin are for the owner and finance
   await expireIfDue("wait"); // unpaid orders past their deadline must not reach the buying list or the route
   const { date: dp } = await searchParams;
   const date = pickDate(dp);
@@ -42,6 +46,16 @@ export default async function BuyingListPage({ searchParams }: { searchParams: P
         <div><p className="eyebrow">Belanja subuh</p><h1 className="text-2xl text-ocean-900">Daftar belanja · {formatDate(date, "weekday")}</h1><p className="text-xs text-mute">Cadangan ikan segar {settings.catch_weight_buffer_pct}% untuk memilih ekor yang pas dan susut pembersihan.</p></div>
         <div className="flex gap-2"><DateSelector date={date} /><PrintButton /></div>
       </div>
+      {lines.some((l) => l.prep_notes.length > 0) && (() => {
+        const url = `${SITE_URL}${prepHref(date)}`;
+        return (
+          <p className="no-print flex flex-wrap items-center gap-2 bg-sand-50 px-4 py-2.5 text-sm" data-prep-link>
+            <span>Lembar persiapan untuk mitra pembersih ({lines.filter((l) => l.prep_notes.length > 0).length} produk, tanpa data pelanggan):</span>
+            <a href={prepHref(date)} target="_blank" rel="noreferrer" className="font-semibold text-ocean-900 underline">Buka</a>
+            <a href={`https://wa.me/?text=${encodeURIComponent(`Lembar persiapan Dipasaria untuk ${formatDate(date, "weekday")}: ${url}`)}`} target="_blank" rel="noreferrer" className="font-semibold text-ocean-900 underline">Kirim lewat WhatsApp</a>
+          </p>
+        );
+      })()}
       {curated.length > 0 && (
         <section className="card space-y-4 p-4 text-sm">
           <div><h2 className="text-ocean-900">Kotak pilihan pedagang</h2><p className="text-xs text-mute">Tulis isi minggu ini setelah melihat lelang. Pelanggan melihatnya di halaman produk dan di kotak mingguan mereka; pengemas melihatnya di lembar rute.</p></div>
@@ -78,10 +92,10 @@ export default async function BuyingListPage({ searchParams }: { searchParams: P
           <h2 className="text-ocean-900">Modal dan susut hari ini</h2>
           <p className="text-xs text-mute">Catat pembelian di setiap baris di atas. Produk yang belum dicatat memakai harga modal di Produk dan stok.</p>
           <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <div><dt className="text-xs text-mute">Penjualan produk (setelah diskon)</dt><dd className="text-lg font-bold">{rupiah(net)}</dd></div>
+            {money && <div><dt className="text-xs text-mute">Penjualan produk (setelah diskon)</dt><dd className="text-lg font-bold">{rupiah(net)}</dd></div>}
             <div><dt className="text-xs text-mute">Dibayar di lelang/pemasok</dt><dd className="text-lg font-bold">{rupiah(paid)}</dd></div>
             <div><dt className="text-xs text-mute">Modal (aktual + perkiraan)</dt><dd className="text-lg font-bold">{rupiah(Math.round(actualCost))}</dd></div>
-            <div><dt className="text-xs text-mute">Margin kotor</dt><dd className={`text-lg font-bold ${net && (net - actualCost) / net < 0.1 ? "text-gold-ink" : ""}`}>{rupiah(Math.round(net - actualCost))}{net ? ` · ${(((net - actualCost) / net) * 100).toFixed(1).replace(".", ",")}%` : ""}</dd></div>
+            {money && <div><dt className="text-xs text-mute">Margin kotor</dt><dd className={`text-lg font-bold ${net && (net - actualCost) / net < 0.1 ? "text-gold-ink" : ""}`}>{rupiah(Math.round(net - actualCost))}{net ? ` · ${(((net - actualCost) / net) * 100).toFixed(1).replace(".", ",")}%` : ""}</dd></div>}
           </dl>
           {shrink.length > 0 && (
             <table className="mt-3 w-full text-xs">

@@ -3,6 +3,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
+  StaffMember,
   SupplierDocument,
   Quotation,
   Refund,
@@ -1011,6 +1012,59 @@ export const supabaseRepo: Repo = {
     return data ? ok(mapDocument(data as Row)) : fail("Dokumen tidak ditemukan.");
   },
 
+  async listStaff() {
+    const { data, error } = await sb().from("staff").select("*").order("active", { ascending: false }).order("name");
+    if (error) throw error;
+    return (data as Row[]).map(mapStaff);
+  },
+  async saveStaff(input) {
+    const phone = normalizePhone(input.phone);
+    const row = { name: input.name.trim(), phone, role: input.role, active: input.active };
+    const q = input.id
+      ? sb().from("staff").update(row).eq("id", input.id).select("*").maybeSingle()
+      : sb().from("staff").insert({ ...row, id: newId("st") }).select("*").single();
+    const { data, error } = await q;
+    if (error) return fail((error as { code?: string }).code === "23505" ? "Nomor ini sudah dipakai anggota tim lain." : (error as { code?: string }).code === "23514" ? "Nama 2 sampai 60 karakter." : msg(error));
+    if (!data) return fail("Anggota tim tidak ditemukan.");
+    const m = mapStaff(data as Row);
+    // a role change or deactivation takes effect at once: the member signs in again
+    await sb().from("staff_sessions").delete().eq("staff_id", m.id);
+    return ok(m);
+  },
+  async staffRequestCode(phone, codeHash) {
+    const { data, error } = await sb().rpc("staff_request_code", { p_phone: phone, p_code_hash: codeHash });
+    return error ? fail(msg(error)) : ok(Boolean(data));
+  },
+  async staffLogin(phone, codeHash, tokenHash) {
+    const { data, error } = await sb().rpc("staff_login", { p_phone: phone, p_code_hash: codeHash, p_token_hash: tokenHash });
+    if (error) throw new Error(msg(error));
+    const s = String(data);
+    return s.startsWith("ok:") ? { status: "ok", staffId: s.slice(3) } : { status: s as "wrong" | "expired" | "locked" };
+  },
+  async getStaffBySession(tokenHash) {
+    const { data, error } = await sb().from("staff_sessions").select("expires_at, staff(*)").eq("token_hash", tokenHash).maybeSingle();
+    if (error) throw error;
+    if (!data || Date.parse(String((data as Row).expires_at)) < Date.now()) return null;
+    const m = (data as Row).staff as Row | null;
+    return m && m.active ? mapStaff(m) : null;
+  },
+  async endStaffSession(tokenHash) {
+    await sb().from("staff_sessions").delete().eq("token_hash", tokenHash);
+  },
+  async logActivity(e) {
+    const { error } = await sb().from("activity_log").insert({ ...e, id: newId("al") });
+    if (error) throw error;
+  },
+  async listActivity(filter) {
+    let q = sb().from("activity_log").select("*").order("at", { ascending: false }).limit(filter?.limit ?? 200);
+    if (filter?.actorId) q = q.eq("actor_id", filter.actorId);
+    if (filter?.action) q = q.eq("action", filter.action);
+    if (filter?.from) q = q.gte("at", filter.from);
+    const { data, error } = await q;
+    if (error) throw error;
+    return (data as Row[]).map((r) => ({ id: String(r.id), at: String(r.at), actor_id: String(r.actor_id), actor_name: String(r.actor_name), role: String(r.role), action: String(r.action), target: String(r.target ?? ""), detail: (r.detail as Record<string, unknown>) ?? {} }));
+  },
+
   async listReceivables(filter) {
     // Two years of tempo history is plenty for statements and stays small (a few hundred rows per restaurant).
     const since = addDays(nowJakarta().date, -730);
@@ -1263,6 +1317,10 @@ function mapPurchase(r: Row): Purchase {
     qty: num(r.qty), unit: String(r.unit), total_cost: num(r.total_cost), supplier: String(r.supplier ?? ""), note: String(r.note ?? ""), created_at: String(r.created_at),
     lot_code: (r.lot_code as string | null) ?? null, bought_at: (r.bought_at as string | null) ?? null, photo_url: (r.photo_url as string | null) ?? null, photo_path: (r.photo_path as string | null) ?? null,
   };
+}
+
+function mapStaff(r: Row): StaffMember {
+  return { id: String(r.id), name: String(r.name), phone: String(r.phone), role: r.role as StaffMember["role"], active: Boolean(r.active), created_at: String(r.created_at), last_login_at: (r.last_login_at as string | null) ?? null };
 }
 
 function mapDocument(r: Row): SupplierDocument {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, Loader2, MessageCircle, Scale, XCircle, ExternalLink, Save } from "lucide-react";
 import type { Order, Payment, Settings, WaMessage } from "@/lib/types";
 import { WaList } from "./WaList";
+import { can, type Role } from "@/lib/roles";
 import { setOrderStatusAction, setPaymentStatusAction, weighOrderAction, updateInternalNoteAction, setOrderPayByAction, syncPaymentsAction } from "@/actions/admin";
 import { useRouter } from "next/navigation";
 import { msgFinalInvoice, msgOrderConfirmed, msgOutForDelivery, waTo } from "@/lib/wa";
@@ -14,7 +15,7 @@ import { FLOW, nextStatuses, parseWeight, paymentChangeError, safeMapsUrl, weigh
 
 const PAY_LABEL: Record<Payment["status"], string> = { pending: "menunggu", paid: "dibayar", expired: "kedaluwarsa", failed: "gagal", cancelled: "dibatalkan" };
 
-export function OrderAdmin({ order: initial, settings, accountTerms, payments = [], wa = [], waApi = false, claimsOpen = 0, rating = null }: { order: Order; settings: Settings; accountTerms?: string; payments?: Payment[]; wa?: WaMessage[]; waApi?: boolean; claimsOpen?: number; rating?: { stars: number; comment: string } | null }) {
+export function OrderAdmin({ order: initial, settings, accountTerms, payments = [], wa = [], waApi = false, claimsOpen = 0, rating = null, role = "owner" }: { role?: Role; order: Order; settings: Settings; accountTerms?: string; payments?: Payment[]; wa?: WaMessage[]; waApi?: boolean; claimsOpen?: number; rating?: { stars: number; comment: string } | null }) {
   const [order, setOrder] = useState(initial);
   // a refresh after a change elsewhere on the page (refund recorded, payment synced) brings the new order in
   useEffect(() => { setOrder(initial); }, [initial]);
@@ -25,9 +26,11 @@ export function OrderAdmin({ order: initial, settings, accountTerms, payments = 
   const router = useRouter();
   const allowed = nextStatuses(order);
   const next = FLOW.slice(FLOW.indexOf(order.status) + 1).find((s) => allowed.includes(s));
-  const canCancel = allowed.includes("cancelled");
+  // what this role may change (the server checks again); costs and margins are for the owner and finance
+  const mayPay = can(role, "payments"), mayWeigh = can(role, "weigh"), money = can(role, "finance");
+  const canCancel = allowed.includes("cancelled") && mayPay;
   const needsWeigh = order.has_catch_weight && order.total_final === null;
-  const weighBlocked = weighError(order);
+  const weighBlocked = mayWeigh ? weighError(order) : "Penimbangan dilakukan oleh pengemas atau pemilik.";
   const saveWeights = () => {
     const entries = Object.entries(weights).map(([item_id, v]) => ({ item_id, qty_final: parseWeight(v) }));
     if (entries.some((e) => e.qty_final === null)) { setErr("Isi berat setiap produk yang ditimbang dalam kg, misalnya 1,25."); return; }
@@ -85,7 +88,7 @@ export function OrderAdmin({ order: initial, settings, accountTerms, payments = 
             <tbody className="divide-y divide-line">
               {order.items.map((i) => (
                 <tr key={i.id}>
-                  <td className="py-2"><p className="font-medium">{i.product_name} <span className="text-mute">{i.variant_label}</span></p><p className="flex flex-wrap items-center gap-1 text-xs text-mute">{i.prep_label && <span className="bg-warn-50 px-1.5 py-0.5 font-semibold text-warn-600">{i.prep_label}</span>}<StorageBadge storage={i.storage_class} /> {rupiah(i.unit_price)}/{UNIT_LABEL[i.unit]} · modal {rupiah(i.unit_cost)}</p></td>
+                  <td className="py-2"><p className="font-medium">{i.product_name} <span className="text-mute">{i.variant_label}</span></p><p className="flex flex-wrap items-center gap-1 text-xs text-mute">{i.prep_label && <span className="bg-warn-50 px-1.5 py-0.5 font-semibold text-warn-600">{i.prep_label}</span>}<StorageBadge storage={i.storage_class} /> {rupiah(i.unit_price)}/{UNIT_LABEL[i.unit]}{money ? ` · modal ${rupiah(i.unit_cost)}` : ""}</p></td>
                   <td className="py-2 text-right">{i.qty_ordered} {UNIT_LABEL[i.unit]}</td>
                   {order.has_catch_weight && (
                     <td className="py-2 text-right">
@@ -111,7 +114,7 @@ export function OrderAdmin({ order: initial, settings, accountTerms, payments = 
             {order.discount > 0 && <div className="flex justify-between text-success-600"><dt>Promo {order.promo_code}</dt><dd>−{rupiah(order.discount)}</dd></div>}
             <div className="flex justify-between"><dt className="text-mute">Ongkos kirim</dt><dd>{order.delivery_fee ? rupiah(order.delivery_fee) : "Gratis"}</dd></div>
             <div className="flex justify-between text-base"><dt className="font-semibold">Total</dt><dd className="font-display text-xl font-semibold text-ocean-900">{rupiah(order.total_final ?? order.total_est)}</dd></div>
-            <div className="flex justify-between text-xs text-mute"><dt>Perkiraan laba kotor</dt><dd>{rupiah(order.items.reduce((s, i) => s + (i.line_total_final ?? i.line_total_est) - i.unit_cost * (i.qty_final ?? i.qty_ordered), 0) - order.discount)}</dd></div>
+            {money && <div className="flex justify-between text-xs text-mute"><dt>Perkiraan laba kotor</dt><dd>{rupiah(order.items.reduce((s, i) => s + (i.line_total_final ?? i.line_total_est) - i.unit_cost * (i.qty_final ?? i.qty_ordered), 0) - order.discount)}</dd></div>}
           </dl>
         </div>
 
@@ -137,13 +140,13 @@ export function OrderAdmin({ order: initial, settings, accountTerms, payments = 
             <p className="mt-1 text-sm">{PAYMENT_LABEL[order.payment_method]} · <PaymentBadge status={order.payment_status} /></p>
             {order.payment_method === "terms" && order.due_date && <p className="mt-1 text-xs text-mute">Jatuh tempo {formatDate(order.due_date, "long")}{order.account_id ? <> · <Link href={`/admin/piutang/${order.account_id}`} className="font-semibold text-ocean-900">Piutang restoran</Link></> : null}</p>}
             <p className="mt-1 text-xs"><Link href={`/admin/pesanan/${order.id}/faktur`} className="font-semibold text-ocean-900">Faktur (cetak / PDF)</Link></p>
-            <div className="mt-3 flex flex-wrap gap-2">
+            {mayPay && <div className="mt-3 flex flex-wrap gap-2">
               {order.payment_status !== "paid" && paymentChangeError(order, "paid") === null && <button disabled={pending} onClick={() => run(() => setPaymentStatusAction(order.id, "paid"))} className="btn-primary"><Check className="h-4 w-4" /> Tandai lunas</button>}
               {order.payment_status !== "paid" && order.status !== "cancelled" && paymentChangeError(order, "paid") && <p className="text-xs text-mute">{paymentChangeError(order, "paid")}</p>}
               {order.payment_status === "paid" && order.status !== "cancelled" && <button disabled={pending} onClick={() => run(() => setPaymentStatusAction(order.id, "unpaid"))} className="btn-secondary">Batalkan status lunas</button>}
               {order.payment_status === "refund_due" && <button disabled={pending} onClick={() => { if (confirm("Dana sudah dikembalikan ke pelanggan?")) run(() => setPaymentStatusAction(order.id, "void")); }} className="btn-primary"><Check className="h-4 w-4" /> Dana sudah dikembalikan</button>}
-            </div>
-            {order.pay_by && order.payment_status === "unpaid" && order.status !== "cancelled" && (
+            </div>}
+            {mayPay && order.pay_by && order.payment_status === "unpaid" && order.status !== "cancelled" && (
               <div className="mt-3 bg-warn-50 px-3 py-2.5 text-sm text-warn-600">
                 <p>Dibatalkan otomatis <b>{formatDateTime(order.pay_by)} WIB</b> bila belum dibayar. Stok dan slot pengiriman lalu dilepas.</p>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -155,7 +158,7 @@ export function OrderAdmin({ order: initial, settings, accountTerms, payments = 
             )}
             {payments.length > 0 && (
               <div className="mt-3 border-t border-line pt-3">
-                <div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-wider text-mute">Pembayaran otomatis</p>{payments.some((p) => p.status === "pending") && <button disabled={pending} onClick={() => { run(() => syncPaymentsAction(order.id)); router.refresh(); }} className="text-xs font-semibold text-gold-ink">Cek status pembayaran</button>}</div>
+                <div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-wider text-mute">Pembayaran otomatis</p>{mayPay && payments.some((p) => p.status === "pending") && <button disabled={pending} onClick={() => { run(() => syncPaymentsAction(order.id)); router.refresh(); }} className="text-xs font-semibold text-gold-ink">Cek status pembayaran</button>}</div>
                 <ul className="mt-1.5 space-y-1 text-xs">
                   {payments.map((p) => (
                     <li key={p.id} className="flex flex-wrap justify-between gap-2"><span className="font-mono">{p.id}<span className="ml-1 font-sans text-mute">{p.method === "va" ? `VA ${String(p.va_bank ?? "").toUpperCase()}` : "QRIS"}</span></span><span>{rupiah(p.amount_paid ?? p.amount)} · <b className={p.status === "paid" ? "text-success-600" : p.status === "pending" ? "text-warn-600" : "text-mute"}>{PAY_LABEL[p.status]}</b>{p.paid_at ? ` ${formatDateTime(p.paid_at)}` : ""}{p.provider === "mock" ? " · demo" : ""}</span></li>
