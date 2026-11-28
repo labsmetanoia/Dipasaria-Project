@@ -1069,7 +1069,12 @@ Item D1 of `docs/strategic-assessment-2.md`: staff roles, the driver's view and 
 ### Prep sheet for the cleaning partner
 
 - When a delivery date has prep notes, Belanja subuh shows a link to open or send by WhatsApp. It is a read-only page with the products, quantities, number of orders and prep notes (cleaned, filleted, portioned and so on), with no customer names, addresses or prices.
+- Each prep line is named by order code, never by customer.
 - The link is signed with `SESSION_SECRET` and works until the end of the day after the delivery date. A forged link gives 404.
+
+### Fix found while testing
+
+- **Customer names on the prep sheet:** the first version reused the buying list's prep notes, which start with the customer's name ("Ibu Rina: Fillet 2 kg"). The browser test checks that no customer name appears on the sheet, and it failed. The sheet is now built from the orders and names each line by order code only (the code is on the packing label, so the partner and the packer still match them). Belanja subuh, which only the team sees, keeps the names.
 
 ### Not done, and why
 
