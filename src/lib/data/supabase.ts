@@ -1062,9 +1062,9 @@ export const supabaseRepo: Repo = {
     return { browsers: new Set(rows.map((r) => r.endpoint)).size, phones: new Set(rows.filter((r) => r.phone).map((r) => r.phone)).size };
   },
   async waStatusesSince(since) {
-    const { data, error } = await sb().from("wa_messages").select("status").gte("created_at", since).limit(50000);
+    const { data, error } = await sb().from("wa_messages").select("status, provider_id").gte("created_at", since).limit(50000);
     if (error) throw error;
-    return data as Array<{ status: WaMessage["status"] }>;
+    return data as Array<{ status: WaMessage["status"]; provider_id: string | null }>;
   },
 
   async listStaff() {

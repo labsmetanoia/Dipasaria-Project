@@ -1208,3 +1208,32 @@ App notifications (web push) carry the same updates for free to customers who sw
   - key validation;
   - the monthly estimate;
   - links on the demo data layer.
+- **Main browser suite: 211 of 211** (12 new checks). The suite runs a stand-in push service on port 4030 (`PUSH_TEST_ORIGIN`) and holds the browser's keys, so it decrypts what the shop sends. The checks:
+  - the tracking page offers notifications;
+  - a browser links to an order with its code and phone;
+  - a foreign endpoint, the wrong phone, a phone link without a session, and a cross-site request are each refused;
+  - when the owner sends the order out, the notification arrives encrypted (aes128gcm), VAPID-signed, with the right title, the order code and the tracking path;
+  - every linked browser is tried;
+  - Pesan WA lists the update as "Notifikasi aplikasi" with nothing left to send by WhatsApp;
+  - the month's counts show the saving, and the browser the push service called gone is removed;
+  - a browser can switch off;
+  - with "notification only" chosen in Pengaturan for the delivered message and no browser left, the message is skipped and nothing is sent.
+
+  Every earlier WhatsApp check still passes with notifications enabled: no customer in those journeys has them on, so "notification first" falls back to WhatsApp each time.
+- **Every other suite passes:** SQL, backups, search (38), Midtrans (28), WhatsApp (19).
+- **Upgrade path:** checked on a copy of the previous schema with an existing outbox row, migration 021, `schema.sql`, `seed.sql` and `schema.sql` again. The status rule includes "pushed" and the settings defaults are in place.
+- **Screenshots:** `docs/screenshots/94-tracking-push-optin-mobile.png` to `96-admin-settings-channels-desktop.png`.
+
+### Fixes found while testing
+
+- **Skipped messages were invisible:** a message skipped because the customer had no notifications was recorded but not listed on Pesan WA. The "recent" list now includes skipped messages with their reason.
+- **Messages sent by hand counted as paid:** the first monthly estimate counted a message the owner sent through wa.me and then marked as sent as if the paid API had sent it. It is now counted with the manual ones, and the browser test checks that the automatic WhatsApp count stays at zero without the API.
+- **Headless browser permission:** headless Chromium reports notifications as blocked even when the test grants them. The test sets the "not asked yet" state a phone shows, so the button can be checked. Real Chrome is not affected.
+
+### Owner setup
+
+1. Run `supabase/migrations/021_notification_channels.sql`, then `supabase/schema.sql`.
+2. Run `npx web-push generate-vapid-keys` once. In Vercel, set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (`mailto:` and the shop's email), then redeploy. Keep the keys: new ones would make every customer switch notifications on again. Sistem should show "Notifikasi aplikasi" as Baik.
+3. In Pengaturan, check the channel per message. The defaults are a sensible start.
+4. Tell customers in the order confirmation chat or on the packing slip: "Nyalakan notifikasi di halaman pesanan agar kabar pengiriman tidak perlu lewat WhatsApp." The saving grows with the share of customers who do.
+5. After a month, compare WhatsApp sent and notifications on Pesan WA against Meta's invoice, and correct the cost per message in Pengaturan if needed.

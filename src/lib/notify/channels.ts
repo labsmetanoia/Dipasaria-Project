@@ -80,9 +80,11 @@ export function keysValid(p256dh: unknown, auth: unknown): boolean {
 }
 
 /** Monthly estimate for Pesan WA: messages by channel and what WhatsApp cost or would have cost. */
-export function channelStats(rows: Array<{ status: string }>, costPerMessage: number) {
-  const wa = rows.filter((r) => r.status === "sent").length;
+export function channelStats(rows: Array<{ status: string; provider_id?: string | null }>, costPerMessage: number) {
+  // a message the owner sent by hand (wa.me, then "Tandai terkirim") went through the app, not the paid API
+  const byHand = (r: { status: string; provider_id?: string | null }) => r.status === "manual" || (r.status === "sent" && r.provider_id === "manual");
+  const wa = rows.filter((r) => r.status === "sent" && !byHand(r)).length;
   const pushed = rows.filter((r) => r.status === "pushed").length;
-  const manual = rows.filter((r) => r.status === "manual").length;
+  const manual = rows.filter(byHand).length;
   return { wa, pushed, manual, waCost: wa * costPerMessage, saved: pushed * costPerMessage };
 }

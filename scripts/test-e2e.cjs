@@ -1305,7 +1305,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     const pushedRow = a.locator("li", { hasText: "Dalam pengiriman" }).filter({ hasText: lotCode }).first();
     check((await pushedRow.getByText("Notifikasi aplikasi").count()) === 1 && (await a.locator("li", { hasText: "Dalam pengiriman" }).filter({ hasText: lotCode }).getByText("Kirim manual").count()) === 0, "Pesan WA shows the update as sent by app notification, with nothing to send by WhatsApp");
     const stats = await a.locator("[data-channel-stats]").innerText();
-    check(/Lewat notifikasi aplikasi\s*\n?\s*[1-9]/.test(stats) && /hemat Rp/.test(stats) && /Perangkat dengan notifikasi\s*\n?\s*1\b/.test(stats), "the month's count shows messages saved, and the browser the push service called gone is removed: " + stats.replace(/\n/g, " | "));
+    check(/Lewat notifikasi aplikasi\s*\n?\s*[1-9]/.test(stats) && /hemat Rp/.test(stats) && /Perangkat dengan notifikasi\s*\n?\s*1\b/.test(stats) && /WhatsApp otomatis bulan ini\s*\n?\s*0\b/.test(stats), "the month's count shows messages saved, and the browser the push service called gone is removed: " + stats.replace(/\n/g, " | "));
     await a.screenshot({ path: `${OUT}/95-admin-messages-channels-desktop.png`, fullPage: true });
     // the owner chooses "notification only" for the delivered message; a customer without notifications gets nothing
     check((await call({ endpoint: s1.json.endpoint }, "DELETE")) === 200, "a browser can switch its notifications off");

@@ -307,7 +307,7 @@ export interface Repo {
   markPushOk(ids: string[]): Promise<void>;
   countPushSubscriptions(): Promise<{ browsers: number; phones: number }>;
   /** Outbox messages since a moment, reduced to their status (for the monthly estimate). */
-  waStatusesSince(since: string): Promise<Array<{ status: WaMessage["status"] }>>;
+  waStatusesSince(since: string): Promise<Array<{ status: WaMessage["status"]; provider_id: string | null }>>;
 
   // Visit funnel (anonymous daily counters; no visitor id is stored)
   trackEvent(event: FunnelEvent, productId?: string): Promise<void>;

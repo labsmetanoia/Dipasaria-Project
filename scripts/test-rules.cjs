@@ -373,8 +373,8 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
   check(!Ch.endpointAllowed("http://fcm.googleapis.com/x") && !Ch.endpointAllowed("https://fcm.googleapis.com.evil.io/x") && !Ch.endpointAllowed("https://169.254.169.254/latest") && !Ch.endpointAllowed("https://fcm.googleapis.com:8443/x") && !Ch.endpointAllowed("javascript:alert(1)"), "anything else is refused (no plain http, look-alike hosts, internal addresses or other ports)");
   check(Ch.endpointAllowed("http://127.0.0.1:4030/sub/1", "http://127.0.0.1:4030") && !Ch.endpointAllowed("http://127.0.0.1:4031/sub/1", "http://127.0.0.1:4030"), "a test push service is accepted only at the configured origin");
   check(Ch.keysValid("B".repeat(87), "a".repeat(22)) && !Ch.keysValid("B".repeat(20), "a".repeat(22)) && !Ch.keysValid("B".repeat(87), "a a"), "browser keys are checked for length and characters");
-  const cs = Ch.channelStats([{ status: "sent" }, { status: "sent" }, { status: "pushed" }, { status: "manual" }, { status: "skipped" }], 396);
-  check(cs.wa === 2 && cs.pushed === 1 && cs.manual === 1 && cs.waCost === 792 && cs.saved === 396, "the monthly estimate counts WhatsApp sent, notifications and what they saved");
+  const cs = Ch.channelStats([{ status: "sent", provider_id: "wamid.1" }, { status: "sent", provider_id: "wamid.2" }, { status: "sent", provider_id: "manual" }, { status: "pushed" }, { status: "manual" }, { status: "skipped" }], 396);
+  check(cs.wa === 2 && cs.pushed === 1 && cs.manual === 2 && cs.waCost === 792 && cs.saved === 396, "the monthly estimate counts API WhatsApp (not those sent by hand), notifications and what they saved");
   // demo data layer: browsers linked to an order and to a phone, one row per browser, removal
   await repo.savePushSubscription({ endpoint: "https://fcm.googleapis.com/fcm/send/t1", p256dh: "B".repeat(87), auth: "a".repeat(22), order_id: "o_push", phone: null });
   await repo.savePushSubscription({ endpoint: "https://fcm.googleapis.com/fcm/send/t1", p256dh: "B".repeat(87), auth: "a".repeat(22), order_id: null, phone: "0812 9999 7001" });

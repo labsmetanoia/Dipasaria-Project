@@ -1414,7 +1414,7 @@ export const memoryRepo: Repo = {
     return { browsers: new Set(pushSubs.map((r) => r.endpoint)).size, phones: new Set(pushSubs.filter((r) => r.phone).map((r) => r.phone)).size };
   },
   async waStatusesSince(since) {
-    return wa.filter((m) => m.created_at >= since).map((m) => ({ status: m.status }));
+    return wa.filter((m) => m.created_at >= since).map((m) => ({ status: m.status, provider_id: m.provider_id }));
   },
 
   async listStaff() {

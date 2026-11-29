@@ -23,9 +23,9 @@ export default async function WhatsAppPage() {
         {api ? "WhatsApp Cloud API aktif: pesan dikirim otomatis. Yang gagal tampil di bawah untuk dikirim ulang atau dikirim manual." : "WhatsApp Cloud API belum diatur. Pesan otomatis tetap disiapkan di sini: ketuk “Kirim via WhatsApp”, lalu tekan kirim di WhatsApp. Lihat README untuk mengaktifkan pengiriman otomatis."}
       </p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-channel-stats>
-        <div className="card p-3"><p className="text-xs text-mute">WhatsApp terkirim bulan ini</p><p className="text-xl font-bold">{st.wa}</p><p className="text-xs text-mute">perkiraan {rupiah(st.waCost)}</p></div>
+        <div className="card p-3"><p className="text-xs text-mute">WhatsApp otomatis bulan ini</p><p className="text-xl font-bold">{st.wa}</p><p className="text-xs text-mute">perkiraan {rupiah(st.waCost)}</p></div>
         <div className="card p-3"><p className="text-xs text-mute">Lewat notifikasi aplikasi</p><p className="text-xl font-bold">{st.pushed}</p><p className="text-xs text-success-600">hemat {rupiah(st.saved)}</p></div>
-        <div className="card p-3"><p className="text-xs text-mute">Dikirim manual (wa.me)</p><p className="text-xl font-bold">{st.manual}</p><p className="text-xs text-mute">tanpa biaya API</p></div>
+        <div className="card p-3"><p className="text-xs text-mute">Manual lewat wa.me (dikirim atau menunggu)</p><p className="text-xl font-bold">{st.manual}</p><p className="text-xs text-mute">tanpa biaya API</p></div>
         <div className="card p-3"><p className="text-xs text-mute">Perangkat dengan notifikasi</p><p className="text-xl font-bold">{subs.browsers}</p><p className="text-xs text-mute">{pushEnabled() ? `${subs.phones} akun pelanggan` : "notifikasi belum aktif"}</p></div>
       </div>
       <p className="text-xs text-mute">Perkiraan memakai Rp{settings.wa_cost_idr.toLocaleString("id-ID")} per pesan WhatsApp (ubah di Pengaturan). Saluran tiap jenis pesan diatur di Pengaturan.</p>
