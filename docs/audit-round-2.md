@@ -1440,3 +1440,32 @@ While building the batch function I found five server functions callable with th
   - row checks (normalised number, default and own card, dd/mm/yyyy, every problem listed, duplicates);
   - scheduling by daily limit and slot room, with requested days kept and overflow flagged;
   - on the demo data layer: one bad row creates nothing, a good batch creates its orders, a retry adds nothing.
+- **Main browser suite: 229 of 229** (10 new checks):
+  - a company signs in and opens the gift page from its account;
+  - a five-row list with one area we do not serve is flagged, and nothing can be sent;
+  - once fixed, the five deliveries spread over three days at two a day, each priced with its delivery fee;
+  - the batch is sent by transfer;
+  - the report lists every recipient with its day and status (0/5 arrived);
+  - the CSV has one row per recipient with the card text and the recipient's number;
+  - the shop lists the batch and marks all five orders paid at once;
+  - each recipient's order is a paid gift from the company, packed without a price note;
+  - another company gets "not found" for the batch and its report, and so does a visitor who is not signed in.
+- **Every other suite passes:** SQL, backups, search (38), Midtrans (28), WhatsApp (19).
+- **Upgrade path:** checked on a copy of the previous schema with migrations 022 and 023, then `schema.sql`, `seed.sql` and `schema.sql`. One `place_order` remains (the old two-argument version is dropped), `place_gift_batch` exists, the seed adds the gift box, and the staff functions are refused to `anon`.
+- **Screenshots:** `docs/screenshots/98-company-gift-batch-desktop.png` and `99-company-gift-report-desktop.png`.
+
+### Fix found while testing
+
+The link to the gift page on the company's account page was missing in the first build. My edit had been skipped, and the browser test caught it.
+
+### Owner setup
+
+1. Run `supabase/migrations/022_function_lockdown.sql` (security fix, now), then `023_gift_batches.sql`, then `supabase/schema.sql` and `supabase/seed.sql`.
+2. In **Pre-order musiman**:
+   - check the **Hadiah Lebaran** dates against the official calendar;
+   - set the box contents and prices, and add a photo (Produk dan stok → Kotak Hadiah Lebaran);
+   - set the stock to the number of boxes you can pack;
+   - switch the campaign on by early January.
+3. Tell your business customers in early January: "Kirim hadiah Lebaran ke banyak alamat sekaligus dari akun bisnis Anda". Companies that are not customers yet can register as a business account, or email their list and you create the batch on **Hadiah perusahaan**.
+4. For transfer batches, press **Tandai semua lunas** when the transfer arrives.
+5. Set the daily limit with the packing team: the form defaults to 40 a day.
