@@ -705,5 +705,17 @@ begin
   perform _expect_error($q$insert into wa_messages (id, kind, dedupe, phone, template, body, status) values ('wa_push_t2', 'restock', 'y', '6281200000001', 't', 'b', 'carrier-pigeon')$q$, 'wa_messages_status_check');
   perform _expect_error($q$update settings set wa_cost_idr = -1$q$, 'settings_wa_cost_range');
 
+
+  -- no server function can be called with the public anon key or a signed-in user's token (is_admin() only for policies)
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    select string_agg(p.oid::regprocedure::text, ', ') into v_code
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype
+       and p.proname !~ '^_' -- this file's own test helpers
+       and (has_function_privilege('anon', p.oid, 'execute') or (p.proname <> 'is_admin' and has_function_privilege('authenticated', p.oid, 'execute')));
+    if v_code is not null then raise exception 'functions callable without the service role: %', v_code; end if;
+    if not has_function_privilege('authenticated', 'is_admin()', 'execute') then raise exception 'is_admin() must stay callable for the row-level security policies'; end if;
+  end if;
+
   raise notice 'all assertions passed';
 end $$;

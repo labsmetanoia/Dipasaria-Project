@@ -1325,3 +1325,31 @@ Item N3 of `docs/strategic-assessment-2.md`, recommended as #5.
 2. Optional: set a monthly spend limit in the Anthropic Console. At Rp300–500 per message, 30 restaurant orders a day is about Rp300.000–450.000 a month.
 3. Try it on 10–20 real messages from the past weeks and compare each draft with what was actually ordered. Note what it gets wrong; most fixes are aliases in the product data ("bambangan" for kakap is already there).
 4. Then use it for incoming messages, and check every flagged line before pressing Buat pesanan.
+
+
+## Security fix: database functions callable with the public key (29 November 2026)
+
+**What was wrong**
+- `schema.sql` restricts its SQL functions to the server (the service role) using a hand-written list of function names.
+- Five functions added this month were not on that list:
+  - `staff_request_code` and `staff_login` (section 19);
+  - `record_refund` (section 16);
+  - `accept_quote` (section 16);
+  - `freeze_order_lots` (section 18).
+- On Supabase, any function not restricted can be called through the REST API with the anon key, which every visitor's browser can read.
+
+**Impact**
+- **Staff sign-in:** anyone who knew a team member's WhatsApp number could create a code and a session of their own choosing and sign in to the back-office in that member's role. No secret was needed, because the hashes are computed before they reach those functions.
+- **Refunds:** anyone could record a refund on an order whose id they knew, which marks the order's money as returned.
+- **Quotations:** anyone could accept a quotation by its id, which creates contract prices.
+- **Lots:** anyone could freeze an order's lots early.
+- Order and quotation ids are random, which made the last three hard to exploit but not impossible.
+- The staff sign-in was live only since section 19, a day earlier; the refund and quotation functions since section 16.
+- I found this while preparing the next feature. I have no sign that it was used.
+
+**Fix**
+- `schema.sql` now locks every function in the public schema, found from the database catalogue rather than a list. The only exceptions are trigger functions and `is_admin()`, which the row-level security policies call. A function added later is locked automatically when `schema.sql` is re-run, as it is after every migration.
+- Migration `022_function_lockdown.sql` applies the lock once. It also ends every staff session and pending staff code, because a session created through the open functions cannot be told apart from a real one; team members sign in again.
+- The SQL suite now fails if any server function can be called by `anon`, or by a signed-in user other than through `is_admin()`. Against the previous schema the old functions could be called (checked by hand); against the fixed one all are refused with "permission denied".
+
+**What to do on a live project:** run `supabase/migrations/022_function_lockdown.sql`, then `supabase/schema.sql`. In the Supabase dashboard, check Authentication, then Users, and the `staff` and `refunds` tables for anything unexpected since 16 November.

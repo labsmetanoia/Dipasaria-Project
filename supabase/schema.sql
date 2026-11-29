@@ -1948,19 +1948,30 @@ language sql security definer set search_path = public as $$
    order by o.delivery_date;
 $$;
 
--- Lock the functions down: only the service role (server) may call them.
+-- Lock the functions down: only the service role (server) may call them. Every function in the public schema is
+-- covered (except trigger functions and is_admin(), which the row-level security policies call), so a function added
+-- later cannot be left callable with the public anon key by forgetting a list. Supabase grants EXECUTE to anon and
+-- authenticated by default on new functions; re-running this file (after every migration) takes it back.
 do $$
-declare f text;
+declare f record;
 begin
-  for f in select unnest(array[
-    'place_order(jsonb, text)', 'weigh_order(text, jsonb)', 'set_order_status(text, text, text)', 'set_payment_status(text, text)',
-    'customer_confirm_payment(text, text)', 'apply_account(jsonb)', 'approve_account(text, numeric, text, boolean, text)',
-    'regenerate_access_code(text)', 'business_login(text, text)', 'daily_summary(date)', 'buying_list(date)', 'sales_report(date, date)',
-    'expire_unpaid_orders()', 'record_gateway_payment(text, text, numeric, jsonb)', 'customer_request_code(text, text)', 'customer_login(text, text, text)', 'mark_delivered(text, text, numeric)', 'create_claim(text, text, jsonb, text, text, jsonb, numeric)', 'resolve_claim(text, text, text, numeric)', 'account_exposure(text, text)', 'allocate_account_credit(text)', 'record_account_payment(text, numeric, date, text, text, text)', 'delete_account_payment(text)', 'track_event(text, text)', 'create_rating(text, text, integer, text, jsonb, integer)', 'product_rating_summary()', 'hit_rate_limit(text, integer, integer)', 'log_error(text, text, text, text, text)']) loop
-    execute format('revoke all on function %s from public, anon, authenticated', f);
-    execute format('grant execute on function %s to service_role', f);
+  for f in
+    select p.oid::regprocedure as sig, p.proname
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype
+  loop
+    execute format('revoke all on function %s from public', f.sig);
+    if f.proname = 'is_admin' then continue; end if;
+    begin
+      execute format('revoke all on function %s from anon, authenticated', f.sig);
+      execute format('grant execute on function %s to service_role', f.sig);
+    exception when undefined_object then
+      -- roles anon/authenticated/service_role do not exist outside Supabase (e.g. a plain PostgreSQL test database)
+      null;
+    end;
   end loop;
-exception when undefined_object then
-  -- roles anon/authenticated/service_role do not exist outside Supabase (e.g. local test DB)
-  null;
+  begin
+    execute 'grant execute on function is_admin() to authenticated, service_role';
+  exception when undefined_object then null;
+  end;
 end $$;
