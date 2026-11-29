@@ -412,6 +412,38 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
   const usual = Rd.usualLines([{ items: [{ variant_id: "v_udang_60", product_name: "Udang", variant_label: "60–70", qty_ordered: 3, unit: "kg", prep_label: null }, { variant_id: "v_udang_60", product_name: "Udang", variant_label: "60–70", qty_ordered: 9, unit: "kg", prep_label: null }] }]);
   check(usual.length === 1 && usual[0].includes("biasanya 3 kg"), "a restaurant's usual sizes are listed once, latest first");
 
+  // ---------- corporate gift batches ----------
+  const Gb = await jiti.import("../src/lib/giftBatch.ts");
+  const areasNow = await repo.getAreas();
+  const tsv = Gb.parseSheet("Nama\tNo HP\tAlamat\tWilayah\tKartu\nIbu Ratna\t0812 3456 7890\tJl. Kemang Raya 12\tJakarta Selatan\tSelamat Hari Raya\nBapak Hendra\t08139876543\tApartemen Sudirman Park B-1203\tKelapa Gading\t");
+  check(tsv.headerFound && tsv.rows.length === 2 && tsv.columns.phone === 1 && tsv.columns.card === 4, "a list pasted from Excel or Google Sheets is read by its column names");
+  const semi = Gb.parseSheet('nama;telepon;alamat;wilayah;kartu\n"Ibu Sari; Bagian HR";081211112222;"Jl. Melati 5,\nBlok C";Jakarta Pusat;"Terima kasih atas ""kerja sama"" Anda"');
+  check(semi.rows.length === 1 && semi.rows[0][0] === "Ibu Sari; Bagian HR" && semi.rows[0][2] === "Jl. Melati 5,\nBlok C" && semi.rows[0][4] === 'Terima kasih atas "kerja sama" Anda', "a semicolon CSV with quotes, separators and line breaks inside cells is read correctly");
+  check(!Gb.parseSheet("Ibu A,0812111122,Jl. Mawar No 1,Jakarta Selatan").headerFound && Gb.parseSheet("Ibu A,0812111122,Jl. Mawar No 1,Jakarta Selatan").rows.length === 1, "without a header row the columns are read in the usual order");
+  check(Gb.matchArea("Jakarta Selatan", "", areasNow)?.id === "a_selatan" && Gb.matchArea("kelapa gading", "", areasNow)?.id === "a_utara" && Gb.matchArea("Bandung", "", areasNow) === null && Gb.matchArea("", "Jl. Kemang, Jakarta Selatan", areasNow)?.id === "a_selatan", "areas are matched by name, by a district in brackets, or from the address; unknown ones are not guessed");
+  const rec = Gb.checkRecipients(Gb.parseSheet("nama\ttelepon\talamat\twilayah\tkartu\ttanggal\nIbu Ratna\t0812 3456 7890\tJl. Kemang Raya 12\tJakarta Selatan\t\t\nX\t123\tJl.\tBandung\t\t31/02/x\nIbu Ratna\t0812-3456-7890\tJl. Kemang Raya 12\tJakarta Selatan\tKhusus\t01/12/2026"), areasNow, "Ucapan umum");
+  check(rec[0].errors.length === 0 && rec[0].phone === "6281234567890" && rec[0].card === "Ucapan umum" && rec[2].card === "Khusus" && rec[2].date === "2026-12-01", "a good row is normalised, with the default card unless it has its own, and a day in dd/mm/yyyy");
+  check(rec[1].errors.length >= 4 && rec[1].errors.some((e) => /Bandung/.test(e)) && rec[1].errors.some((e) => /Tanggal/.test(e)), "a bad row lists every problem: name, number, address, area, date");
+  check(rec[2].warnings.some((w) => /baris 1/.test(w)), "the same recipient twice is pointed out");
+  const room = { "2026-12-01|s1": 2, "2026-12-01|s2": 1, "2026-12-02|s1": 5, "2026-12-02|s2": 0 };
+  const people = Array.from({ length: 6 }, (_, i) => ({ row: i + 1, name: "N", phone: "62812", address: "addr", area_id: "a", area_name: "A", card: "", date: i === 5 ? "2026-12-02" : null, note: "", errors: [], warnings: [] }));
+  const sch = Gb.schedule(people, ["2026-12-01", "2026-12-02"], [{ id: "s1" }, { id: "s2" }], room, 3);
+  const byDay = (d) => sch.filter((r) => r.delivery_date === d).length;
+  check(byDay("2026-12-01") === 3 && byDay("2026-12-02") === 3 && sch[5].delivery_date === "2026-12-02" && sch.filter((r) => r.delivery_date === "2026-12-01" && r.slot_id === "s1").length === 2, "deliveries fill the earliest days up to the daily limit and each slot's room; a day asked for is kept");
+  const full = Gb.schedule(people, ["2026-12-01"], [{ id: "s1" }], { "2026-12-01|s1": 2 }, 40);
+  check(full.filter((r) => r.delivery_date).length === 2 && full.filter((r) => r.errors.some((e) => /Tidak ada jadwal|sudah penuh|tidak bisa dipilih/.test(e))).length === 4, "recipients beyond the room left are flagged, not squeezed in");
+  // demo data layer: a batch is all or none, and a retry returns it
+  const gday = availableDates(await repo.getSettings(), nowJakarta())[0];
+  const gOrder = (name, area) => ({ lines: [{ product_id: "p_udang_beku", variant_id: "v_udang_beku", qty: 1, prep_option_id: null }], customer_name: name, phone: "6281200000001", address: "Jl. Hadiah No. 1", area_id: area, delivery_date: gday, slot_id: "s_pagi", payment_method: "transfer", gift: { recipient_phone: "081277770321", message: "Selamat", from: "PT Uji" } });
+  const ordersBefore = (await repo.listOrders({ date: gday })).length;
+  const badB = await repo.placeGiftBatch({ account_id: "ba_bahari", sender_name: "PT Uji", variant_id: "v_udang_beku", prep_option_id: null, payment_method: "transfer", client_ref: "gb:rules-bad", created_by: "uji" }, [gOrder("Ibu A", "a_selatan"), gOrder("Ibu B", "a_tidak_ada")]);
+  check(!badB.ok && /Penerima baris 2/.test(badB.error) && (await repo.listOrders({ date: gday })).length === ordersBefore, "a batch with one bad row creates no orders at all");
+  const goodB = await repo.placeGiftBatch({ account_id: "ba_bahari", sender_name: "PT Uji", variant_id: "v_udang_beku", prep_option_id: null, payment_method: "transfer", client_ref: "gb:rules-ok", created_by: "uji" }, [gOrder("Ibu A", "a_selatan"), gOrder("Ibu B", "a_pusat")]);
+  const again = await repo.placeGiftBatch({ account_id: "ba_bahari", sender_name: "PT Uji", variant_id: "v_udang_beku", prep_option_id: null, payment_method: "transfer", client_ref: "gb:rules-ok", created_by: "uji" }, [gOrder("Ibu A", "a_selatan")]);
+  const gb = goodB.ok ? await repo.getGiftBatch(goodB.data.id) : null;
+  check(goodB.ok && gb.orders.length === 2 && gb.orders.every((o) => o.gift_batch_id === goodB.data.id && o.gift_message === "Selamat" && o.wa_opt_in === false) && gb.batch.total_est === gb.orders.reduce((t, o) => t + o.total_est, 0), "a batch places one gift order per recipient, below the usual minimum, with its total");
+  check(again.ok && again.data.id === goodB.data.id && (await repo.getGiftBatch(goodB.data.id)).orders.length === 2, "a retried batch returns the same batch and adds nothing");
+
   console.log(fails ? `\n${fails} FAILURES` : `\nALL RULES CHECKS PASSED (${oks})`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ClipboardList, ShoppingBasket, Route, Package, Users, Tag, Settings, BarChart3, LogOut, ExternalLink, Repeat, Activity, MessageCircle, ShieldCheck, Wallet, CalendarHeart, FileSignature, TrendingUp, FileCheck2, UsersRound, History, MessageSquareText } from "lucide-react";
+import { LayoutDashboard, ClipboardList, ShoppingBasket, Route, Package, Users, Tag, Settings, BarChart3, LogOut, ExternalLink, Repeat, Activity, MessageCircle, ShieldCheck, Wallet, CalendarHeart, FileSignature, TrendingUp, FileCheck2, UsersRound, History, MessageSquareText, Gift } from "lucide-react";
 import { Logo, LogoMark } from "@/components/Logo";
 import { adminLogoutAction } from "@/actions/admin";
 import { ROLE_LABEL, can, sectionCap, type Role } from "@/lib/roles";
@@ -10,6 +10,7 @@ const ALL_NAV = [
   { href: "/admin", label: "Ringkasan", Icon: LayoutDashboard, exact: true },
   { href: "/admin/pesanan", label: "Pesanan", Icon: ClipboardList },
   { href: "/admin/pesanan/baca", label: "Pesanan dari WA", Icon: MessageSquareText },
+  { href: "/admin/hadiah", label: "Hadiah perusahaan", Icon: Gift },
   { href: "/admin/rutin", label: "Pesanan rutin", Icon: Repeat },
   { href: "/admin/belanja-subuh", label: "Belanja subuh", Icon: ShoppingBasket },
   { href: "/admin/rute", label: "Rute dan pengemasan", Icon: Route },

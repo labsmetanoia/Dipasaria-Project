@@ -1400,6 +1400,85 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     api.close();
   }
 
+  // ---------- Corporate gifts: one gift to many recipients, from the company's account ----------
+  {
+    const co = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const cp = await co.newPage();
+    const bizLogin = async (pg, phone, code) => {
+      await pg.goto(BASE + "/akun", { waitUntil: "networkidle" });
+      await pg.locator("form", { has: pg.getByLabel("Kode akses") }).getByLabel("Nomor WhatsApp").fill(phone);
+      await pg.getByLabel("Kode akses").fill(code);
+      await pg.getByRole("button", { name: "Masuk" }).click();
+      await pg.waitForURL(/\/belanja/, { timeout: 15000 });
+    };
+    await bizLogin(cp, "081200000001", "bhr123");
+    await cp.goto(BASE + "/akun", { waitUntil: "networkidle" });
+    await cp.locator("[data-gift-link]").click();
+    await cp.waitForURL(/\/akun\/hadiah$/, { timeout: 15000 });
+    const form = cp.locator("[data-gift-form]");
+    const giftValue = await form.getByLabel("Hadiah").locator("option", { hasText: "Paket Ikan Bakar" }).first().getAttribute("value");
+    await form.getByLabel("Hadiah").selectOption(giftValue);
+    await form.getByLabel("Nama pengirim di kartu").fill("PT Uji Hadiah");
+    await form.getByLabel(/Ucapan di kartu/).fill("Terima kasih atas kerja sama Anda tahun ini.");
+    await form.getByLabel("Paling banyak per hari").fill("2");
+    const header = "nama\ttelepon\talamat\twilayah\tkartu\tcatatan";
+    const rows = [
+      "Ibu Ratna Hadiah\t0812 7777 0401\tJl. Kemang Raya No. 12\tJakarta Selatan\tSelamat dan sukses selalu\tPagar hitam",
+      "Bapak Hendra Hadiah\t081277770402\tApartemen Sudirman Park B-1203\tJakarta Pusat\t\tTitip lobi",
+      "Ibu Sari Hadiah\t081277770403\tJl. Boulevard Kelapa Gading 5\tKelapa Gading\t\t",
+      "Bapak Joko Hadiah\t081277770404\tJl. Panjang No. 40, Kebon Jeruk\tBandung\t\t",
+      "Ibu Dewi Hadiah\t081277770405\tJl. Fatmawati No. 8\tJakarta Selatan\t\t",
+    ];
+    await form.getByLabel("Daftar penerima").fill([header, ...rows].join("\n"));
+    await form.getByRole("button", { name: "Periksa daftar" }).click();
+    await cp.locator("[data-gift-plan]").waitFor({ timeout: 15000 });
+    const badRows = cp.locator('[data-gift-row="bad"]');
+    check((await badRows.count()) === 1 && /Bandung/.test(await badRows.innerText()) && await cp.getByRole("button", { name: /Kirim hadiah ke/ }).isDisabled(), "the list is checked row by row: an area we do not serve is flagged and nothing can be sent yet");
+    await form.getByLabel("Daftar penerima").fill([header, ...rows.map((r) => r.replace("\tBandung\t", "\tJakarta Barat\t"))].join("\n"));
+    await form.getByRole("button", { name: "Periksa daftar" }).click();
+    await cp.locator('[data-gift-plan] h2', { hasText: "5 penerima siap" }).waitFor({ timeout: 15000 });
+    const planText = await cp.locator("[data-gift-plan]").innerText();
+    const days = new Set([...planText.matchAll(/(\d{1,2} [A-Z][a-z]{2}) · /g)].map((m) => m[1]));
+    check((await cp.locator('[data-gift-row="ok"]').count()) === 5 && days.size === 3 && /Total Rp/.test(planText), "with at most 2 a day, the 5 deliveries are spread over 3 days, each priced with its delivery fee: " + [...days].join(", "));
+    await cp.locator("[data-gift-plan]").getByLabel("Pembayaran").selectOption("transfer");
+    await cp.screenshot({ path: `${OUT}/98-company-gift-batch-desktop.png`, fullPage: true });
+    await cp.getByRole("button", { name: "Kirim hadiah ke 5 penerima" }).click();
+    await cp.locator("[data-gift-placed]").waitFor({ timeout: 20000 });
+    const gbCode = (await cp.locator("[data-gift-placed]").innerText()).match(/GB-\d{6}-[0-9A-Z]{4}/)[0];
+    await cp.getByRole("link", { name: "Lihat kiriman dan laporan" }).click();
+    await cp.waitForURL(/\/akun\/hadiah\/gb_/, { timeout: 15000 });
+    const gbUrl = cp.url();
+    const reportText = await cp.locator("[data-gift-report]").innerText();
+    check((await cp.locator("[data-gift-order]").count()) === 5 && (await cp.locator("[data-gift-arrived]").innerText()) === "0/5" && reportText.includes("Ibu Ratna Hadiah") && reportText.includes("kartu dari PT Uji Hadiah"), "the company sees each recipient with the delivery day and whether it has arrived: " + gbCode);
+    const csv = await co.request.get(gbUrl + "/laporan.csv");
+    const csvText = await csv.text();
+    check(csv.status() === 200 && csvText.split("\r\n").length === 6 && csvText.includes("Selamat dan sukses selalu") && csvText.includes("+6281277770402"), "the delivery report downloads as a spreadsheet with one row per recipient");
+    await cp.screenshot({ path: `${OUT}/99-company-gift-report-desktop.png`, fullPage: true });
+    // each recipient is a gift order without a price note, under the company's account
+    await a.goto(BASE + "/admin/hadiah", { waitUntil: "networkidle" });
+    check((await a.locator("[data-gift-batches]").getByText(gbCode).count()) === 1, "the shop lists the company's gift batch");
+    await a.locator("[data-gift-batches]").getByRole("link", { name: gbCode }).click();
+    await a.waitForURL(/\/admin\/hadiah\/gb_/, { timeout: 15000 });
+    a.once("dialog", (dl) => dl.accept());
+    await a.getByRole("button", { name: "Tandai semua lunas" }).click();
+    await a.getByText("5 pesanan ditandai lunas.").waitFor({ timeout: 15000 });
+    check(true, "one transfer for the whole batch marks all five orders paid at once");
+    await a.locator("[data-gift-order]").first().locator("a").click();
+    await a.waitForURL(/\/admin\/pesanan\/o_/, { timeout: 15000 });
+    const orderText = await a.locator("main").innerText();
+    check(/Hadiah/.test(orderText) && /PT Uji Hadiah/.test(orderText) && /Jangan sertakan nota atau harga/.test(orderText) && /Lunas/.test(orderText), "each recipient's order is a paid gift from the company, packed without a price note");
+    // nobody else sees it
+    const other = await browser.newContext();
+    const op = await other.newPage();
+    await bizLogin(op, "081200000002", "mng456");
+    check((await op.goto(gbUrl)).status() === 404 && (await other.request.get(gbUrl + "/laporan.csv")).status() === 404, "another company cannot open the batch or its report");
+    await other.close();
+    const anonCtx = await browser.newContext();
+    check((await anonCtx.request.get(gbUrl + "/laporan.csv")).status() === 404, "the report is not public");
+    await anonCtx.close();
+    await co.close();
+  }
+
   // 9) Rate limit: a script guessing logins from one device is stopped (on top of the per-phone lockout)
   const rl = await browser.newContext();
   const r = await rl.newPage();

@@ -58,6 +58,7 @@ export const SECTION_CAP: Array<[string, Cap | null]> = [
   ["/admin/musim", "catalogue"],
   ["/admin/promo", "catalogue"],
   ["/admin/garansi", "payments"],
+  ["/admin/hadiah", "customers"],
   ["/admin/whatsapp", "messages"],
   ["/admin/piutang", "finance"],
   ["/admin/penawaran", "finance"],
@@ -123,4 +124,6 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   "staff.save": "Anggota tim",
   "order.read": "Baca pesan WA (pembaca pesanan)",
   "order.from_wa": "Pesanan dari WhatsApp",
+  "gift.batch": "Kiriman hadiah perusahaan",
+  "gift.paid": "Kiriman hadiah lunas",
 };
