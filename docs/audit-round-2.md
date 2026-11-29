@@ -1505,3 +1505,17 @@ Item N8 of `docs/strategic-assessment-2.md`, next by score now that the top six 
   - 100 portions of 150 g at 45% means ordering 33.5 kg;
   - out-of-range yields and portions are refused;
   - the seeded fillet notes give yields between 30% and 70%.
+- **Main browser suite: 234 of 234** (6 new checks):
+  - the restaurant page links to the calculator;
+  - kakap merah 1–2 kg, fillet, 150 g portion: the yield comes from the note (45%), and the costs per usable kilo and per portion match the price on the page;
+  - 100 portions a week means ordering 33,5 kg;
+  - a chef's own yield recalculates;
+  - a visitor sees household prices and a WhatsApp quotation request with the product and weekly kilos;
+  - a signed-in restaurant (RM Padang Sinar Minang, 2% discount) sees its own lower price: Rp123.880 against Rp137.000 per kilo with fillet.
+- **Every other suite passes:** SQL, backups, search (38, the calculator in the sitemap and indexable), Midtrans (28), WhatsApp (19).
+- **Screenshot:** `docs/screenshots/100-yield-calculator-desktop.png`.
+- **A one-off in testing:** one full run reported a React hydration error on a page of the desktop journey. It did not come back in a page-by-page check of every back-office and public page visited, nor in the next full run. The browser suite now records which page a page error comes from, so a repeat can be traced. Separately, the local test database stopped twice during the runs (an environment issue); SQL and backup suites were re-run after restarting it and pass.
+
+### Owner setup
+
+Nothing to configure. To give the calculator yields for more preparations, write "Hasil daging ±NN%" in the preparation's note on Produk dan stok, using figures from your own cutting tests. Share the link with chefs: `/restoran/kalkulator`.
