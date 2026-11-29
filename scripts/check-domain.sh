@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Checks that dipasaria.com is connected end to end: DNS, HTTPS certificate, redirects, the shop itself and its settings.
 # Run it from your own computer (macOS or Linux) after setting the DNS records and deploying:
-#   bash scripts/check-domain.sh SERVER_IP            (or: bash scripts/check-domain.sh SERVER_IP other-domain.com)
-# Each line says ok or what to fix. It only reads; it changes nothing.
+#   own server:                   bash scripts/check-domain.sh SERVER_IP
+#   Netlify, records at registrar: bash scripts/check-domain.sh 75.2.60.5
+#   Netlify DNS (nameservers):     bash scripts/check-domain.sh any
+# (a second argument checks another domain). Each line says ok or what to fix. It only reads; it changes nothing.
 set -uo pipefail
 IP="${1:-}"; DOMAIN="${2:-dipasaria.com}"
-[ -n "$IP" ] || { echo "Usage: bash scripts/check-domain.sh SERVER_IP [domain]"; exit 2; }
+[ -n "$IP" ] || { echo "Usage: bash scripts/check-domain.sh SERVER_IP|75.2.60.5|any [domain]"; exit 2; }
 fails=0
 ok()  { echo "ok    $1"; }
 bad() { echo "FIX   $1"; fails=$((fails + 1)); }
@@ -19,8 +21,9 @@ resolve() { # A records of a name, one per line, via dig or nslookup
 echo "== DNS"
 for name in "$DOMAIN" "www.$DOMAIN"; do
   got="$(resolve "$name" | sort -u | tr '\n' ' ')"
-  if [ "$got" = "$IP " ]; then ok "$name points to $IP"
-  elif [ -z "$got" ]; then bad "$name has no A record yet (add A $([ "$name" = "$DOMAIN" ] && echo @ || echo www) → $IP at the registrar, or wait for it to spread)"
+  if [ -z "$got" ]; then bad "$name does not resolve yet (check its record at the registrar, or wait for it to spread)"
+  elif [ "$IP" = any ] || [ "$name" != "$DOMAIN" -a "$IP" = 75.2.60.5 ]; then ok "$name resolves (${got% })"
+  elif [ "$got" = "$IP " ]; then ok "$name points to $IP"
   else bad "$name points to ${got% } instead of only $IP (remove parking or old A records)"; fi
 done
 

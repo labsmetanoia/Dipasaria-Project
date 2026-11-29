@@ -1,0 +1,16 @@
+# Netlify hosting (free plan, no card): builds the shop from GitHub and serves it at dipasaria.com. Guide: docs/netlify.md.
+# The scheduled jobs are in netlify/functions/. Secrets are set in Netlify (Project configuration → Environment
+# variables), never in this file.
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+  # Production deploys cost 15 of the 300 free monthly credits each. scripts/netlify-ignore.sh builds production only
+  # for main, or for another branch when the latest commit message contains [deploy].
+  ignore = "bash scripts/netlify-ignore.sh"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+  # the end-to-end test browser is not needed to build
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1"

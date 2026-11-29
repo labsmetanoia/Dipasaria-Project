@@ -1,5 +1,8 @@
 # Launching on dipasaria.com: your own server, deployed by GitHub
 
+> **No server and no credit card yet?** Start with the free Netlify setup in [`docs/netlify.md`](netlify.md). This
+> guide is for later, when you move to your own server.
+
 GitHub stays the single place where Dipasaria is developed and deployed. Every push to `main` that passes CI is
 built into a container image, stored in GitHub's own container registry (ghcr.io) and started on your server.
 GitHub also runs the uptime check and the nightly backup.
@@ -153,6 +156,7 @@ You can do this and the first deploy **before merging** anything into `main` (st
 
 | Name | Value |
 |---|---|
+| `DEPLOY_TARGET` | `server` (turns on deploys to your own server) |
 | `SITE_URL` | `https://dipasaria.com` |
 | `NEXT_PUBLIC_SUPABASE_URL` | the Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the Supabase `anon` key (public by design) |

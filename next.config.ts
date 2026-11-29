@@ -24,11 +24,17 @@ const security = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  // browsers remember to use https for a year (ignored over plain http, so local development is unaffected; no
+  // includeSubDomains or preload, so other subdomains stay free)
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
 ];
 
 const nextConfig: NextConfig = {
   // The production image (Dockerfile) builds a self-contained server: only the files the app needs, no dev packages.
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
+  // On Netlify (NETLIFY=true during its build) the visitor's IP for the rate limits comes from the one header Netlify
+  // guarantees and overwrites. A CLIENT_IP_HEADER set explicitly wins.
+  ...(process.env.NETLIFY === "true" ? { env: { CLIENT_IP_HEADER: process.env.CLIENT_IP_HEADER || "x-nf-client-connection-ip" } } : {}),
   reactStrictMode: true,
   poweredByHeader: false,
   // Title, description and canonical address always go in the <head> of the first HTML. By default Next.js sends
