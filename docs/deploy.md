@@ -125,7 +125,7 @@ dig +short www.dipasaria.com
 
 ## 5. Settings in GitHub
 
-First merge this work into `main`: open a pull request from the working branch and merge it. Deploys run only from `main`, and GitHub only starts the Deploy and Uptime workflows once their files are on `main`.
+You can do this and the first deploy **before merging** anything into `main` (step 6 explains how). These settings stay the same after the merge.
 
 **Settings → Secrets and variables → Actions → Variables** (repository variables, not secret):
 
@@ -171,7 +171,27 @@ Optional: under the `production` environment, add yourself as a **required revie
 
 ## 6. First deploy
 
-**Actions → Deploy → Run workflow** (branch `main`). The run:
+**Before the merge (launching from the working branch).** GitHub only shows **Run workflow** for workflows that are
+already on `main`, but pushing a tag whose name starts with `deploy-` runs the deploy for the tagged commit from any
+branch. On your computer, in a copy of the repository:
+
+```bash
+git fetch origin claude/amazing-cori-ggmx09
+```
+
+```bash
+git tag deploy-1 FETCH_HEAD && git push origin deploy-1
+```
+
+Use `deploy-2`, `deploy-3` and so on for later deploys from the branch. (Or ask Claude to push the tag.) If the
+`production` environment has **Deployment branches and tags** set to protected branches only, add the rule `deploy-*`
+for tags, or deploys from a tag are refused.
+
+**After the merge:** every push to `main` that passes CI deploys itself, and **Actions → Deploy → Run workflow** is
+available for deploying by hand. The Uptime check also starts running then: GitHub runs scheduled workflows only from
+`main`.
+
+Either way, the run:
 
 1. checks that every setting above is present;
 2. builds the image (about 5 minutes the first time, faster later thanks to the build cache);
@@ -181,7 +201,12 @@ Optional: under the `production` environment, add yourself as a **required revie
 
 Caddy then requests the certificate for dipasaria.com. This only works once step 3's DNS records point at the server. The run ends by opening `https://dipasaria.com/api/health`. If it fails only because DNS was not ready yet, run it again later.
 
-From then on, **every push to `main` that passes CI deploys itself**.
+**Check the domain** from your computer once the run is green. It checks DNS, the certificate, the redirects and the
+shop, and each line says ok or what to fix:
+
+```bash
+bash scripts/check-domain.sh SERVER_IP
+```
 
 ## 7. Connect the services to the domain
 
@@ -202,7 +227,7 @@ From then on, **every push to `main` that passes CI deploys itself**.
 4. Sign in to the back-office with your owner login; open a restaurant account and place an order.
 5. **The next evening:** after 19.45, check that standing orders ran (**Sistem**, or the cron log below).
 6. **The next morning:** the 02.00 brief arrived (if `ALERT_WEBHOOK_URL` is set), the nightly backup is green under **Actions**, and **Sistem** shows its result.
-7. The **Uptime** workflow runs hourly and is green.
+7. After the merge into `main`: the **Uptime** workflow runs hourly and is green.
 
 ## Day to day
 

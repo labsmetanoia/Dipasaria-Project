@@ -36,15 +36,17 @@ services:
     restart: unless-stopped
     depends_on: [app]
     environment:
-      TZ: Asia/Jakarta
+      # Jakarta time (UTC+7, no daylight saving) written as a POSIX rule, so no time-zone package is needed
+      TZ: WIB-7
       CRON_SECRET: ${CRON_SECRET:?CRON_SECRET must be in .env}
     volumes:
       - ./crontab:/crontab.tpl:ro
-    # the secret is put into the crontab when the container starts (busybox cron does not pass the environment on)
+    # Only BusyBox, built into the image: nothing is downloaded at start, so the jobs keep running even when a package
+    # mirror is down. The secret is put into the crontab at start (BusyBox cron does not pass the environment on).
     command: >-
-      sh -c "apk add --no-cache curl tzdata >/dev/null &&
-             sed \"s|__CRON_SECRET__|$$CRON_SECRET|g\" /crontab.tpl > /etc/crontabs/root &&
-             chmod 600 /etc/crontabs/root && exec crond -f -l 6"
+      sh -c "sed \"s|__CRON_SECRET__|$$CRON_SECRET|g\" /crontab.tpl > /etc/crontabs/root &&
+             chmod 600 /etc/crontabs/root && echo cron ready && date &&
+             exec crond -f -l 6"
     logging: { driver: json-file, options: { max-size: "5m", max-file: "3" } }
 
 volumes:

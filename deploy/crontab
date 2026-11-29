@@ -1,8 +1,9 @@
-# Scheduled jobs, Jakarta time (TZ=Asia/Jakarta in docker-compose.yml). Output goes to the container log:
-#   docker compose logs cron
+# Scheduled jobs, Jakarta time (TZ in docker-compose.yml). They use BusyBox wget, built into the Alpine image, so the
+# container needs nothing downloaded to start. Each run writes one line to the log: the job name, then the app's answer
+# or the HTTP error of a failed call (wrong secret, app down). See it with:  docker compose logs cron
 # 19:45  standing orders and weekly boxes for tomorrow (before the 20:00 cut-off)
-45 19 * * * curl -fsS -m 600 -H "Authorization: Bearer __CRON_SECRET__" http://app:3000/api/cron/standing-orders > /proc/1/fd/1 2>&1
+45 19 * * * { echo -n "standing-orders: "; wget -q -O - -T 600 --header "Authorization: Bearer __CRON_SECRET__" http://app:3000/api/cron/standing-orders; echo; } > /proc/1/fd/1 2>&1
 # 02:00  morning brief to the alert chat
-0 2 * * * curl -fsS -m 300 -H "Authorization: Bearer __CRON_SECRET__" http://app:3000/api/cron/morning-brief > /proc/1/fd/1 2>&1
+0 2 * * * { echo -n "morning-brief: "; wget -q -O - -T 300 --header "Authorization: Bearer __CRON_SECRET__" http://app:3000/api/cron/morning-brief; echo; } > /proc/1/fd/1 2>&1
 # every 10 minutes: cancel unpaid orders past their deadline, check open QR codes, send pending WhatsApp messages
-*/10 * * * * curl -fsS -m 120 -H "Authorization: Bearer __CRON_SECRET__" http://app:3000/api/cron/expire-unpaid > /proc/1/fd/1 2>&1
+*/10 * * * * { echo -n "expire-unpaid: "; wget -q -O - -T 120 --header "Authorization: Bearer __CRON_SECRET__" http://app:3000/api/cron/expire-unpaid; echo; } > /proc/1/fd/1 2>&1

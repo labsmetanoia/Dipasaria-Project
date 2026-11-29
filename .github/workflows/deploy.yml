@@ -1,5 +1,6 @@
 # Deploys the shop to your own server after CI passes on main (or by hand, for a chosen commit: Actions → Deploy →
-# Run workflow). Builds the production image, pushes it to GitHub's container registry (ghcr.io), copies deploy/ to
+# Run workflow), or when a tag starting with deploy- is pushed: that deploys the tagged commit from any branch, which
+# is how the site can go live before this workflow is on main (GitHub only offers Run workflow for files on main). Builds the production image, pushes it to GitHub's container registry (ghcr.io), copies deploy/ to
 # the server, writes the server's .env from the PRODUCTION_ENV secret, restarts the containers and checks the site.
 #
 # Repository → Settings → Environments → "production" (see docs/deploy.md):
@@ -12,6 +13,8 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  push:
+    tags: ["deploy-*"]
   workflow_dispatch:
     inputs:
       ref:
@@ -29,9 +32,9 @@ concurrency:
 
 jobs:
   deploy:
-    # only a CI run that passed, on a push to main (not a pull request), or a manual run
+    # only a CI run that passed, on a push to main (not a pull request), a deploy- tag, or a manual run
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -39,7 +42,7 @@ jobs:
       name: production
       url: ${{ vars.SITE_URL }}
     env:
-      REF: ${{ github.event_name == 'workflow_dispatch' && (inputs.ref || 'main') || github.event.workflow_run.head_sha }}
+      REF: ${{ github.event_name == 'workflow_dispatch' && (inputs.ref || 'main') || github.event_name == 'push' && github.sha || github.event.workflow_run.head_sha }}
     steps:
       - uses: actions/checkout@v6
         with:
