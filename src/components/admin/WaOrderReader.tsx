@@ -11,7 +11,7 @@ import { PAYMENT_LABEL, UNIT_LABEL } from "@/lib/config";
 import { MAX_MESSAGE, type Draft } from "@/lib/orderReader";
 import { placeReadOrderAction, readWaOrderAction } from "@/actions/orderReader";
 
-type Account = BusinessAccount & { payments: PaymentMethod[]; termsBlocked: string | null };
+type Account = BusinessAccount & { payments: PaymentMethod[]; termsBlocked: string | null; balance: number };
 type Line = { key: string; source: string; variant_id: string; qty: string; prep_option_id: string; flags: string[] };
 
 const newRef = () => `wa:${crypto.randomUUID()}`;
@@ -59,6 +59,9 @@ export function WaOrderReader({ accounts, initialAccount, products, settings, ar
   const ready = lines.filter((l) => find(l.variant_id) && num(l.qty) > 0);
   const q = account && ready.length ? quote({ settings, products, areas, promos: [], account, now: nowJakarta() }, { lines: ready.map((l) => ({ product_id: find(l.variant_id)!.product.id, variant_id: l.variant_id, qty: num(l.qty), prep_option_id: l.prep_option_id || null })), area_id: account.area_id, delivery_date: date }) : null;
   const open = lines.filter((l) => !find(l.variant_id) || !(num(l.qty) > 0));
+  // tempo past the credit limit is refused when placing (as at the restaurant's checkout): say so before the tap
+  const overLimit = payment === "terms" && q && account?.credit_limit != null && account.balance + q.total > account.credit_limit
+    ? `Melebihi batas kredit tempo restoran ini (sisa ${rupiah(Math.max(0, account.credit_limit - account.balance))}). Pilih pembayaran lain atau kurangi pesanan.` : null;
 
   const place = () => start(async () => {
     setErr(null);
@@ -135,7 +138,7 @@ export function WaOrderReader({ accounts, initialAccount, products, settings, ar
               <label className="text-sm">Jam kirim<select className="input mt-1 py-1.5" value={slot} onChange={(e) => setSlot(e.target.value)}>{slots.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
               <label className="text-sm">Pembayaran<select className="input mt-1 py-1.5" value={payment} onChange={(e) => setPay(e.target.value as PaymentMethod)}>{payments.map((p) => <option key={p} value={p}>{PAYMENT_LABEL[p] ?? p}</option>)}</select></label>
             </div>
-            {account?.termsBlocked && <p className="text-xs text-warn-600" data-terms-blocked><AlertTriangle className="mr-1 inline h-3 w-3" />{account.termsBlocked}</p>}
+            {(account?.termsBlocked || overLimit) && <p className="text-xs text-warn-600" data-terms-blocked><AlertTriangle className="mr-1 inline h-3 w-3" />{account?.termsBlocked ?? overLimit}</p>}
             {draft.date_flag && <p className="text-xs text-warn-600"><AlertTriangle className="mr-1 inline h-3 w-3" />{draft.date_flag}</p>}
             {draft.slot_hint && <p className="text-xs text-mute">Restoran minta jam: “{draft.slot_hint}”. Pilih jam kirim yang sesuai.</p>}
             <label className="block text-sm">Catatan untuk pesanan<input className="input mt-1 py-1.5" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label>
@@ -149,7 +152,7 @@ export function WaOrderReader({ accounts, initialAccount, products, settings, ar
               {q && !q.min_order_met && <p className="mt-1 text-xs text-warn-600">Di bawah minimal pesanan bisnis {rupiah(q.min_order)}.</p>}
               {q?.errors.length ? <ul className="mt-1 text-xs text-gold-ink">{q.errors.map((e, i) => <li key={i}>{e}</li>)}</ul> : null}
               {open.length > 0 && <p className="mt-1 text-xs text-warn-600">{open.length} baris belum lengkap dan tidak ikut dipesan.</p>}
-              <button type="button" onClick={place} disabled={pending || !ready.length || !slot || !payment || !date} className="btn-primary mt-3 w-full text-sm">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : `Buat pesanan (${ready.length} baris)`}</button>
+              <button type="button" onClick={place} disabled={pending || !ready.length || !slot || !payment || !date || Boolean(overLimit)} className="btn-primary mt-3 w-full text-sm">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : `Buat pesanan (${ready.length} baris)`}</button>
             </div>
           </div>
         )}

@@ -1264,9 +1264,11 @@ Item N3 of `docs/strategic-assessment-2.md`, recommended as #5.
    - the model's own doubts come through as its question ("Bawal hitam tidak ada di katalog. Ganti dengan ikan lain?").
 4. Every line can be changed (product, quantity, preparation), removed or added. The day, delivery time, payment method and note can be changed too.
 5. Prices, delivery fee and total are worked out with the restaurant's own terms: wholesale price, its discount, contract prices for the delivery day, and the minimum order. These are the rules its own checkout uses.
-6. Payment methods are the restaurant's own. Tempo is not offered while an invoice is overdue past the grace days, and the page says why.
+6. Payment methods are the restaurant's own. Tempo is not offered while an invoice is overdue past the grace days. When the draft's total would pass the restaurant's credit limit, the page shows the credit left and does not place the order on tempo. The reason is shown in both cases.
 7. **Buat pesanan** places the order for the restaurant (its name, phone, address and area), with "Dari WhatsApp" and the note. A double tap or a retry returns the same order. The restaurant then receives the usual "pesanan diterima" message.
 8. **Susun manual** builds the same draft by hand, without the reader. The page also works this way while no API key is set.
+
+**Fix found while testing:** the first version offered tempo to a restaurant that had used up its credit limit. The refusal came only after pressing Buat pesanan, from the same rule the restaurant's checkout applies. The page now runs that check on the draft's total before the tap.
 
 **Aktivitas** records each reading (restaurant, lines, flagged lines, tokens, cost in US$, model) and each order placed from it.
 

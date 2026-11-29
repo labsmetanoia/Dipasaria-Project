@@ -22,8 +22,10 @@ export default async function ReadOrderPage({ searchParams }: { searchParams: Pr
     .sort((a, b) => a.business_name.localeCompare(b.business_name))
     .map((a) => {
       // tempo is offered only when the restaurant's own checkout would accept it (no invoice overdue past the grace days)
-      const blocked = a.payment_terms === "prepaid" ? null : termsBlock(buildLedger(a, receivables.orders, receivables.payments, receivables.allocations), a, settings, 0);
-      return { ...a, access_code: null, notes: "", payments: allowedPayments(a).filter((p) => !(blocked && p === "terms")), termsBlocked: blocked }; // no secrets to the browser
+      const ledger = buildLedger(a, receivables.orders, receivables.payments, receivables.allocations);
+      const blocked = a.payment_terms === "prepaid" ? null : termsBlock(ledger, a, settings, 0);
+      // the credit limit is checked against the draft's total on the page (balance passed along), and again when placing
+      return { ...a, access_code: null, notes: "", payments: allowedPayments(a).filter((p) => !(blocked && p === "terms")), termsBlocked: blocked, balance: ledger.balance }; // no secrets to the browser
     });
   return (
     <div className="space-y-4">

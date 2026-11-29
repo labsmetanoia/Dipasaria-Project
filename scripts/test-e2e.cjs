@@ -1381,8 +1381,9 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     check(/Rp/.test(total) && (await a.getByText("1 baris belum lengkap dan tidak ikut dipesan.").count()) === 1 && /±US\$0\.0\d/.test(await a.locator("[data-reader-cost]").innerText()), "the draft is priced at the restaurant's terms, the open line is left out, and the reading's cost is shown: " + total);
     await a.screenshot({ path: `${OUT}/97-admin-wa-order-reader-desktop.png`, fullPage: true });
     await a.locator('[data-draft-line="none"]').getByLabel("Hapus baris").click();
-    // this demo restaurant has overdue invoices by now: tempo is not offered (as at its own checkout), and the page says why
-    check((await a.locator("[data-reader-draft]").getByLabel("Pembayaran").locator('option[value="terms"]').count()) === 0 && (await a.locator("[data-terms-blocked]").getByText(/Pembayaran tempo belum dapat dipakai/).count()) === 1, "a restaurant with an overdue invoice is not offered tempo, with the reason shown");
+    // by now this demo restaurant's tempo is used up (overdue invoices or its credit limit): the page says so before the tap
+    const termsNote = a.locator("[data-terms-blocked]");
+    check((await termsNote.count()) === 1 && /tempo|batas kredit/.test(await termsNote.innerText()) && ((await a.locator("[data-reader-draft]").getByLabel("Pembayaran").locator('option[value="terms"]').count()) === 0 || await a.getByRole("button", { name: /Buat pesanan/ }).isDisabled()), "tempo the restaurant cannot use (overdue invoice or credit limit) is refused on the page, with the reason: " + (await termsNote.allInnerTexts()).join(" "));
     await a.locator("[data-reader-draft]").getByLabel("Pembayaran").selectOption("transfer");
     await a.getByRole("button", { name: /Buat pesanan \(3 baris\)/ }).click();
     await a.locator('[data-reader-draft] [role="status"], [data-reader-input] [role="alert"]').first().waitFor({ timeout: 15000 });
