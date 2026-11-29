@@ -1275,6 +1275,8 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     const s1 = mkSub("/sub/1"), s2 = mkSub("/gone/2");
     const lotPhone = "6281377770104";
     const cust = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, permissions: ["notifications"] }); // headless Chromium denies notifications unless granted
+    // headless Chromium reports notifications as blocked even when granted; present the "not asked yet" state a phone shows
+    await cust.addInitScript(() => { try { Object.defineProperty(Notification, "permission", { get: () => "default" }); } catch {} });
     const cp = await cust.newPage();
     await cp.goto(BASE + `/pesanan/${lotCode}?hp=${lotPhone}`, { waitUntil: "networkidle" });
     await cp.locator("[data-push-optin]").waitFor({ timeout: 10000 });
@@ -1293,7 +1295,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
       const b = a.getByRole("button", { name: `Tandai ${next}` });
       if (await b.count()) { await b.click(); await a.getByRole("button", { name: `Tandai ${next}` }).waitFor({ state: "detached", timeout: 10000 }); }
     }
-    for (let i = 0; i < 40 && !got.some((g) => g.path === "/sub/1"); i++) await a.waitForTimeout(250);
+    for (let i = 0; i < 60 && !(got.some((g) => g.path === "/sub/1") && got.some((g) => g.path === "/gone/2")); i++) await a.waitForTimeout(250);
     const hit = got.find((g) => g.path === "/sub/1");
     let note = null;
     try { note = hit ? JSON.parse(ece.decrypt(hit.body, { version: "aes128gcm", privateKey: s1.ecdh, authSecret: s1.auth }).toString()) : null; } catch (e) { note = { error: String(e) }; }
