@@ -1305,21 +1305,29 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     const stats = await a.locator("[data-channel-stats]").innerText();
     check(/Lewat notifikasi aplikasi\s*\n?\s*[1-9]/.test(stats) && /hemat Rp/.test(stats) && /Perangkat dengan notifikasi\s*\n?\s*1\b/.test(stats), "the month's count shows messages saved, and the browser the push service called gone is removed: " + stats.replace(/\n/g, " | "));
     await a.screenshot({ path: `${OUT}/95-admin-messages-channels-desktop.png`, fullPage: true });
-    // the owner chooses "notification only" for cancellations; a customer without notifications gets nothing
+    // the owner chooses "notification only" for the delivered message; a customer without notifications gets nothing
     check((await call({ endpoint: s1.json.endpoint }, "DELETE")) === 200, "a browser can switch its notifications off");
+    const before = got.length;
     await a.goto(BASE + "/admin/pengaturan", { waitUntil: "networkidle" });
-    await a.getByLabel("Saluran: Pesanan dibatalkan").selectOption("push");
+    await a.getByLabel("Saluran: Pesanan sudah diterima (dengan tautan garansi)").selectOption("push");
     await a.getByRole("button", { name: "Simpan pengaturan" }).click();
     await a.getByRole("button", { name: /Tersimpan/ }).waitFor({ timeout: 10000 });
     await a.locator("[data-channels]").scrollIntoViewIfNeeded();
     await a.screenshot({ path: `${OUT}/96-admin-settings-channels-desktop.png` });
-    await a.goto(lotOrderUrl, { waitUntil: "networkidle" });
-    a.once("dialog", (dl) => dl.accept());
-    await a.getByRole("button", { name: "Batalkan", exact: true }).click();
-    await a.getByText("Dibatalkan dari panel pengelola").first().waitFor({ timeout: 10000 });
+    await a.goto(BASE + "/admin/rute?date=" + lotDate, { waitUntil: "networkidle" });
+    const stop = a.locator("div.card", { hasText: lotCode }).first();
+    await stop.getByRole("button", { name: "Diterima" }).click();
+    await stop.getByLabel("Diterima oleh").fill("Ibu Lot");
+    await stop.getByRole("button", { name: "Simpan: sudah diterima" }).click();
+    await stop.getByText("Selesai").first().waitFor({ timeout: 10000 });
     await a.goto(BASE + "/admin/whatsapp", { waitUntil: "networkidle" });
-    const skipped = a.locator("li", { hasText: "Pesanan dibatalkan" }).filter({ hasText: lotCode }).first();
-    check((await skipped.getByText("Dilewati").count()) === 1 && (await skipped.getByText("Pelanggan belum menyalakan notifikasi aplikasi.").count()) === 1 && !got.some((g) => g.path === "/sub/1" && got.indexOf(g) > got.indexOf(hit)), "with 'notification only' and no browser left, the cancellation is skipped and nothing is sent");
+    const skipped = a.locator("li", { hasText: "Pesanan sudah diterima" }).filter({ hasText: lotCode }).first();
+    check((await skipped.getByText("Dilewati").count()) === 1 && (await skipped.getByText("Pelanggan belum menyalakan notifikasi aplikasi.").count()) === 1 && got.length === before, "with 'notification only' and no browser left, the delivered message is skipped and nothing is sent");
+    // back to the default for anything that runs after
+    await a.goto(BASE + "/admin/pengaturan", { waitUntil: "networkidle" });
+    await a.getByLabel("Saluran: Pesanan sudah diterima (dengan tautan garansi)").selectOption("push_first");
+    await a.getByRole("button", { name: "Simpan pengaturan" }).click();
+    await a.getByRole("button", { name: /Tersimpan/ }).waitFor({ timeout: 10000 });
     await cust.close();
     srv.close();
   }
