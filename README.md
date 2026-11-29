@@ -322,6 +322,21 @@ Details are in `docs/audit-round-2.md`, section 21.
 
 Details are in `docs/audit-round-2.md`, section 22.
 
+**Chef's yield and portion-cost calculator.**
+- A public page, `/restoran/kalkulator`, linked from the restaurant page and listed in the sitemap.
+- A chef picks a fish or seafood sold by the kilo, its preparation and a portion size, and sees:
+  - the price per kilo bought;
+  - the cost per kilo that reaches the plate;
+  - the cost per portion;
+  - portions per kilo;
+  - how many kilos to order for the portions sold each week.
+- Yields come from the preparation notes in the catalogue ("Hasil daging ±45%"); the chef can enter their own.
+- Visitors see household prices. A signed-in restaurant sees its own price (wholesale, discount and contract prices), so the wholesale list stays private.
+- "Minta penawaran" opens WhatsApp with the product and the weekly kilos.
+- To add a yield for another preparation, write "Hasil daging ±NN%" in its note on Produk dan stok.
+
+Details are in `docs/audit-round-2.md`, section 23.
+
 ## What is built
 
 **Storefront**: bilingual catalogue by category with quick-add on cards, add-to-cart toast and a sticky cart bar, "today's catch" / "kitchen favourites" / "stock the freezer" sections, two value boxes, search across Indonesian/English/scientific/market names, product sheet with size grades, preparation options (siangi, fillet, kupas) and storage notes, catch-weight transparency ("perkiraan" totals until weighed), cart with minimum-order progress bar, three-step checkout with delivery areas, date chips honouring the 20:00 WIB cut-off, slots with live remaining capacity, promo codes, QRIS/transfer/COD/terms, order confirmation, tracking by order code + WhatsApp number from any device, "Saya sudah bayar", business login without passwords, one-tap **Pesan lagi**, installable PWA with offline fallback.

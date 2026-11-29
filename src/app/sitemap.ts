@@ -31,6 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...recipes.map((r) => page(`/resep/${r.slug}`, 0.7, "monthly", img(r.image))),
     page("/rumah-tangga", 0.7, "monthly"),
     page("/restoran", 0.7, "monthly"),
+    page("/restoran/kalkulator", 0.6, "weekly"),
     page("/akun/daftar", 0.5, "monthly"),
     page("/panduan", 0.6, "weekly"),
     ...guides.map((g) => ({ ...page(`/panduan/${g.slug}`, 0.6, "monthly", img(IMAGES.guides[g.slug])), lastModified: g.date })),

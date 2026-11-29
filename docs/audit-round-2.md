@@ -1469,3 +1469,39 @@ The link to the gift page on the company's account page was missing in the first
 3. Tell your business customers in early January: "Kirim hadiah Lebaran ke banyak alamat sekaligus dari akun bisnis Anda". Companies that are not customers yet can register as a business account, or email their list and you create the batch on **Hadiah perusahaan**.
 4. For transfer batches, press **Tandai semua lunas** when the transfer arrives.
 5. Set the daily limit with the packing team: the form defaults to 40 a day.
+
+## 23. Implemented after approval: chef's yield and portion-cost calculator
+
+Item N8 of `docs/strategic-assessment-2.md`, next by score now that the top six are built. N6 (pack-and-scan labels) and N7 (frozen stock batches) wait for their triggers: about 20 drops a day or a packer other than the owner for N6, and frozen stock worth a week of sales or a first expired write-off for N7.
+
+**Purpose:** restaurants compare suppliers by the price per kilo, but they sell by the plate. The restaurant page already makes the argument ("our price per kg is 5–10% above the market; the cost per portion is usually lower"). The calculator lets a chef check it with their own figures, and ends with a quotation request.
+
+### What it does
+
+**`/restoran/kalkulator`** (public, Indonesian and English)
+- **Choices:** fish and seafood sold by the kilo from the everyday catalogue; a preparation (whole as delivered, or the product's own preparation options with their surcharge per kilo); a portion in grams of meat; portions sold per week.
+- **Yield:** taken from the preparation's note when it states one ("Hasil daging ±45%", "Yield ±40%"). The catalogue currently gives yields for the kakap, kakap putih, nila and one more fillet (40–55%). Other preparations ask the chef for their own kitchen's figure, defaulting to 100% as delivered. The chef can always change the figure.
+- **Results:**
+  - price per kilo bought (preparation included);
+  - cost per kilo that reaches the plate (price ÷ yield);
+  - cost per portion;
+  - portions per kilo bought;
+  - the kilos to order each week for the portions sold, rounded up to 0.5 kg, with their cost.
+- **Note shown under the results:** fish is invoiced on its real weight, and yields vary with size and cutter.
+- **Prices:**
+  - visitors see the household price, with a line saying restaurants see their wholesale price after signing in, and links to sign in or register;
+  - a signed-in restaurant sees exactly what it would pay: wholesale, its discount and its contract price for today.
+  - This keeps the wholesale list off the public web, as the shop already does. Item N8 had suggested showing wholesale prices publicly; that is a pricing decision, and the page can be switched to it in one line if you want the list public.
+- **"Minta penawaran"** opens WhatsApp with the product, the preparation and the weekly kilos (and the restaurant's name when signed in).
+- **Links:** the restaurant page links to the calculator from its "real arithmetic" section, and the page is in the sitemap.
+
+**Code:** `src/lib/yieldCalc.ts` (reading the yield from a note, the arithmetic, bounds), `src/components/site/YieldCalculator.tsx`, `src/app/(marketing)/restoran/kalkulator/page.tsx`. No database change.
+
+### Tests
+
+- **Rules test: 165 checks** (5 new). They cover:
+  - yields are read only from notes that state one, in either language;
+  - at Rp100.000/kg and 45% yield: Rp222.222 per usable kilo, Rp33.333 per 150 g portion, 3 portions per kilo;
+  - 100 portions of 150 g at 45% means ordering 33.5 kg;
+  - out-of-range yields and portions are refused;
+  - the seeded fillet notes give yields between 30% and 70%.

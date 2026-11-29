@@ -444,6 +444,16 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
   check(goodB.ok && gb.orders.length === 2 && gb.orders.every((o) => o.gift_batch_id === goodB.data.id && o.gift_message === "Selamat" && o.wa_opt_in === false) && gb.batch.total_est === gb.orders.reduce((t, o) => t + o.total_est, 0), "a batch places one gift order per recipient, below the usual minimum, with its total");
   check(again.ok && again.data.id === goodB.data.id && (await repo.getGiftBatch(goodB.data.id)).orders.length === 2, "a retried batch returns the same batch and adds nothing");
 
+  // ---------- chef's yield and portion-cost calculator ----------
+  const Y = await jiti.import("../src/lib/yieldCalc.ts");
+  check(Y.yieldFromNote("Hasil daging ±45%; harga dihitung per kg ikan utuh") === 45 && Y.yieldFromNote(null, "Yield ±40%") === 40 && Y.yieldFromNote("Ditimbang sebelum dikupas") === null && Y.yieldFromNote("Simpan pada suhu 0–4 °C") === null, "yields come only from notes that state one (Indonesian or English); other notes give none");
+  const pc = Y.portionCost({ pricePerKg: 100000, yieldPct: 45, portionG: 150 });
+  check(pc.perUsableKg === 222222 && pc.perPortion === 33333 && pc.portionsPerKg === 3, "Rp100.000/kg at 45% yield: Rp222.222 per usable kg, Rp33.333 per 150 g portion, 3 portions per kg bought");
+  check(Y.kgForPortions(100, { yieldPct: 45, portionG: 150 }) === 33.5 && Y.kgForPortions(0, { yieldPct: 45, portionG: 150 }) === 0, "100 portions of 150 g at 45% need 33.3 kg, ordered as 33.5 kg");
+  check(Y.inputError({ pricePerKg: 1, yieldPct: 0, portionG: 150 }) !== null && Y.inputError({ pricePerKg: 1, yieldPct: 50, portionG: 5 }) !== null && Y.inputError({ pricePerKg: 1, yieldPct: 50, portionG: 150 }) === null, "a yield or portion outside sensible bounds is refused");
+  const seedYields = (await repo.getProducts()).flatMap((p) => p.prep_options).map((o) => Y.yieldFromNote(o.note, o.note_en)).filter(Boolean);
+  check(seedYields.length >= 4 && seedYields.every((v) => v >= 30 && v <= 70), "the catalogue's fillet notes give yields for the calculator: " + seedYields.join(", "));
+
   console.log(fails ? `\n${fails} FAILURES` : `\nALL RULES CHECKS PASSED (${oks})`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

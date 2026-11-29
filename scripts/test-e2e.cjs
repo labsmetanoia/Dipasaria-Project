@@ -1479,6 +1479,50 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     await co.close();
   }
 
+  // ---------- Chef's yield and portion-cost calculator (public; a restaurant sees its own prices) ----------
+  {
+    const money = (t) => Number(String(t).replace(/[^\d]/g, ""));
+    const setUp = async (pg) => {
+      const calc = pg.locator("[data-yield-calc]");
+      const opt = await calc.getByLabel(/Ikan atau seafood/).locator("option", { hasText: "Kakap Merah · 1–2 kg/ekor" }).first().getAttribute("value");
+      await calc.getByLabel(/Ikan atau seafood/).selectOption(opt);
+      await calc.getByLabel("Penyiapan").selectOption({ label: "Fillet (+Rp20.000/kg)" });
+      await calc.getByLabel(/Porsi \(gram/).fill("150");
+      await calc.getByLabel(/Porsi terjual/).fill("100");
+      return calc;
+    };
+    const vc = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const vp = await vc.newPage();
+    await vp.goto(BASE + "/restoran", { waitUntil: "networkidle" });
+    await vp.locator("[data-calc-link]").click();
+    await vp.waitForURL(/\/restoran\/kalkulator$/, { timeout: 15000 });
+    const calc = await setUp(vp);
+    const yieldVal = await calc.getByLabel(/Rendemen/).inputValue();
+    const kgPrice = money(await vp.locator('[data-calc="kg"]').innerText());
+    const perPortion = money(await vp.locator('[data-calc="portion"]').innerText());
+    check(yieldVal === "45" && perPortion === Math.round((kgPrice / 0.45) * 0.15) && money(await vp.locator('[data-calc="usable"]').innerText()) === Math.round(kgPrice / 0.45), "the calculator takes the fillet yield from our notes (45%) and gives the cost per usable kilo and per 150 g portion at the price shown: " + perPortion);
+    check(/33,5 kg/.test(await vp.locator('[data-calc="week"]').innerText()), "100 portions a week at 45% yield means ordering about 33,5 kg");
+    await calc.getByLabel(/Rendemen/).fill("50");
+    check(money(await vp.locator('[data-calc="portion"]').innerText()) === Math.round((kgPrice / 0.5) * 0.15), "a chef can put in their own yield");
+    const quote = await vp.getByRole("link", { name: "Minta penawaran" }).getAttribute("href");
+    check(/^https:\/\/wa\.me\//.test(quote) && decodeURIComponent(quote).includes("Kakap Merah") && decodeURIComponent(quote).includes("kg per minggu") && (await vp.getByText(/Yang tampil adalah harga rumah tangga/).count()) === 1, "a visitor sees household prices and can ask for a quotation by WhatsApp with the product and weekly kilos");
+    await vp.screenshot({ path: `${OUT}/100-yield-calculator-desktop.png`, fullPage: true });
+    await vc.close();
+    // a signed-in restaurant sees its own (lower) price
+    const rc = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const rp = await rc.newPage();
+    await rp.goto(BASE + "/akun", { waitUntil: "networkidle" });
+    await rp.locator("form", { has: rp.getByLabel("Kode akses") }).getByLabel("Nomor WhatsApp").fill("081200000002");
+    await rp.getByLabel("Kode akses").fill("mng456");
+    await rp.getByRole("button", { name: "Masuk" }).click();
+    await rp.waitForURL(/\/belanja/, { timeout: 15000 });
+    await rp.goto(BASE + "/restoran/kalkulator", { waitUntil: "networkidle" });
+    await setUp(rp);
+    const bizKg = money(await rp.locator('[data-calc="kg"]').innerText());
+    check(bizKg > 0 && bizKg < kgPrice && (await rp.getByText(/Harga untuk RM Padang Sinar Minang/).count()) === 1, `a signed-in restaurant sees its own price (${bizKg} against ${kgPrice} for visitors)`);
+    await rc.close();
+  }
+
   // 9) Rate limit: a script guessing logins from one device is stopped (on top of the per-phone lockout)
   const rl = await browser.newContext();
   const r = await rl.newPage();

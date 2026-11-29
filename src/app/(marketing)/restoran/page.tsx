@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Check, Smartphone, Fish, Scale, Truck } from "lucide-react";
 import { getRepo } from "@/lib/data";
 import { getT } from "@/lib/i18n/server";
@@ -70,6 +71,7 @@ export default async function RestoranPage() {
       <Band tone="parchment">
         <SectionHead eyebrow={c.mathEyebrow} title={c.mathTitle} sub={c.mathBody} />
         <div className="mt-10 grid grid-cols-2 gap-6 lg:grid-cols-4">{c.math.map(([v, d]) => <div key={v} className="border-l-2 border-ocean-950 pl-5"><p className="font-display text-[2.8rem] font-bold leading-none">{v}</p><p className="mt-2 font-sans text-[13px] text-mute">{d}</p></div>)}</div>
+        <Link href="/restoran/kalkulator" className="btn-secondary mt-8" data-calc-link>{locale === "en" ? "Work out your cost per portion" : "Hitung biaya per porsi Anda"} →</Link>
       </Band>
       <Band>
         <SectionHead eyebrow={c.segEyebrow} title={c.segTitle} sub={c.segBody} />
