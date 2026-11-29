@@ -35,6 +35,27 @@ Plan about two hours, plus up to a few hours for the domain to start pointing at
 - **Size:** 2 vCPU, 2 GB RAM, 40 GB disk, Ubuntu 24.04 LTS. The app is built on GitHub, not on the server, so this is enough to start. Move to 4 GB if the back-office feels slow at peak.
 - **Cost:** about US$6–12 a month, depending on the provider.
 
+**No-cost option: Oracle Cloud Always Free.** An Always Free account includes Arm (Ampere A1) machines worth 4 cores
+and 24 GB of memory in total, and 10 TB of outbound traffic a month, at no charge. Sign-up asks for a card to verify
+identity.
+- Choose **Singapore** as the home region at sign-up: free machines only run in the home region, and the database is in
+  Singapore too.
+- Create one instance: shape **VM.Standard.A1.Flex** (2 cores, 12 GB is plenty) with **Ubuntu 24.04**, and paste the
+  public deploy key from step 2 as its SSH key. If Oracle answers "out of capacity", try again later or another
+  availability domain.
+- In GitHub, add the repository variable `SERVER_ARCH` = `arm64` (step 5), so the image is built for Arm.
+- Open ports 80 and 443 twice:
+  - in Oracle (**Networking → Virtual cloud networks → your network → Security lists → Add ingress rules**, source
+    `0.0.0.0/0`, TCP 80 and 443);
+  - on the machine, whose Ubuntu image blocks incoming ports by default. Instead of `ufw` in step 2, run:
+
+    ```bash
+    sudo iptables -I INPUT 5 -p tcp -m multiport --dports 80,443 -j ACCEPT && sudo iptables -I INPUT 5 -p udp --dport 443 -j ACCEPT && sudo netfilter-persistent save
+    ```
+- Oracle may reclaim an Always Free machine that stays nearly idle for 7 days. Nothing is stored on the machine (orders
+  live in Supabase, certificates are fetched again), so recovery is a new instance and **Run workflow**. Upgrading the
+  account to Pay As You Go keeps the free resources free; set a budget alert of US$1 if you do.
+
 Write down the server's **IPv4 address**, and its IPv6 address if it has one. Take the server's root login (password or SSH key) from the provider's dashboard.
 
 ## 2. Prepare the server (once)
@@ -134,6 +155,7 @@ You can do this and the first deploy **before merging** anything into `main` (st
 | `SITE_URL` | `https://dipasaria.com` |
 | `NEXT_PUBLIC_SUPABASE_URL` | the Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the Supabase `anon` key (public by design) |
+| `SERVER_ARCH` | only for an Arm server such as Oracle's free machines: `arm64` |
 
 **Settings → Environments → New environment → `production`**, then add these **environment secrets**:
 

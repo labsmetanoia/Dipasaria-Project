@@ -5,7 +5,8 @@
 #
 # Repository → Settings → Environments → "production" (see docs/deploy.md):
 #   secrets   SSH_HOST, SSH_USER, SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS, PRODUCTION_ENV
-#   variables NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SITE_URL (https://dipasaria.com)
+#   variables NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SITE_URL (https://dipasaria.com),
+#             SERVER_ARCH (optional: arm64 for an Arm server)
 name: Deploy
 
 on:
@@ -36,7 +37,9 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
-    runs-on: ubuntu-24.04
+    # The image is built on the same processor type as the server: set the variable SERVER_ARCH to arm64 for an Arm
+    # server (for example Oracle Cloud's free Ampere machines); anything else builds for Intel/AMD.
+    runs-on: ${{ vars.SERVER_ARCH == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     environment:
       name: production
