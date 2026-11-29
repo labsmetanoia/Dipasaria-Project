@@ -37,12 +37,13 @@ Plan about two hours, plus up to a few hours for the domain to start pointing at
 
 **No-cost option: Oracle Cloud Always Free.** An Always Free account includes Arm (Ampere A1) machines worth 4 cores
 and 24 GB of memory in total, and 10 TB of outbound traffic a month, at no charge. Sign-up asks for a card to verify
-identity.
+identity. **Registering, two-step sign-in, a spending alert and creating the server step by step:
+[`docs/oracle-signup.md`](oracle-signup.md).** In short:
 - Choose **Singapore** as the home region at sign-up: free machines only run in the home region, and the database is in
   Singapore too.
-- Create one instance: shape **VM.Standard.A1.Flex** (2 cores, 12 GB is plenty) with **Ubuntu 24.04**, and paste the
-  public deploy key from step 2 as its SSH key. If Oracle answers "out of capacity", try again later or another
-  availability domain.
+- Create one instance: shape **VM.Standard.A1.Flex** (2 cores, 12 GB is plenty) with **Ubuntu 24.04**, with your own
+  admin SSH key. On Oracle you sign in as `ubuntu` and run step 2 after `sudo -i`. If Oracle answers "out of capacity",
+  try again later or another availability domain.
 - In GitHub, add the repository variable `SERVER_ARCH` = `arm64` (step 5), so the image is built for Arm.
 - Open ports 80 and 443 twice:
   - in Oracle (**Networking → Virtual cloud networks → your network → Security lists → Add ingress rules**, source
