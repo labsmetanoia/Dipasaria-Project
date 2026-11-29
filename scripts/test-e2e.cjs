@@ -14,7 +14,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   // ---------- Mobile: household journey (J2) ----------
   const m = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const p = await m.newPage();
-  p.on("pageerror", (e) => fails.push("pageerror: " + e.message));
+  p.on("pageerror", (e) => fails.push("pageerror(mobile) at " + p.url() + ": " + e.message));
   await p.goto(BASE + "/", { waitUntil: "networkidle" });
   await p.screenshot({ path: `${OUT}/01-home-mobile.png` });
   await p.goto(BASE + "/belanja", { waitUntil: "networkidle" });
@@ -131,7 +131,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   // ---------- Desktop: corporate + admin ----------
   const d = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   const a = await d.newPage();
-  a.on("pageerror", (e) => fails.push("pageerror(desktop): " + e.message));
+  a.on("pageerror", (e) => fails.push("pageerror(desktop) at " + a.url() + ": " + e.message));
   await a.goto(BASE + "/", { waitUntil: "networkidle" });
   await a.screenshot({ path: `${OUT}/11-home-desktop.png`, fullPage: true });
   await a.goto(BASE + "/restoran", { waitUntil: "networkidle" });
