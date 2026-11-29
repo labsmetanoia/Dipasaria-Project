@@ -14,7 +14,7 @@ export default async function WhatsAppPage() {
   const api = waApiEnabled();
   // this month (Jakarta time): WhatsApp messages sent and those that went out as app notifications instead
   const monthStart = new Date(Date.parse(`${nowJakarta().date.slice(0, 8)}01T00:00:00+07:00`)).toISOString();
-  const [todo, recent, month, settings, subs] = await Promise.all([repo.listWaRecent(100, ["manual", "failed", "queued", "sending"]), repo.listWaRecent(40, ["sent", "pushed"]), repo.waStatusesSince(monthStart), repo.getSettings(), repo.countPushSubscriptions()]);
+  const [todo, recent, month, settings, subs] = await Promise.all([repo.listWaRecent(100, ["manual", "failed", "queued", "sending"]), repo.listWaRecent(40, ["sent", "pushed", "skipped"]), repo.waStatusesSince(monthStart), repo.getSettings(), repo.countPushSubscriptions()]);
   const st = channelStats(month, settings.wa_cost_idr);
   return (
     <div className="space-y-5">
@@ -34,8 +34,8 @@ export default async function WhatsAppPage() {
         <div className="mt-2"><WaList messages={todo} apiEnabled={api} showOrder empty="Tidak ada pesan yang menunggu." /></div>
       </div>
       <div className="card p-4">
-        <p className="font-semibold text-ocean-900">Terkirim terakhir (WhatsApp dan notifikasi)</p>
-        <div className="mt-2"><WaList messages={recent} apiEnabled={api} showOrder empty="Belum ada pesan terkirim." /></div>
+        <p className="font-semibold text-ocean-900">Terakhir: lewat WhatsApp, lewat notifikasi, atau dilewati</p>
+        <div className="mt-2"><WaList messages={recent} apiEnabled={api} showOrder empty="Belum ada pesan." /></div>
       </div>
     </div>
   );
