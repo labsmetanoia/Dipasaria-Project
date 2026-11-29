@@ -1,4 +1,4 @@
-// Scheduled job: the owner's morning brief. Vercel Cron calls this daily at 19:00 UTC (02:00 WIB, before the auction)
+// Scheduled job: the owner's morning brief. the cron container (deploy/crontab) or Vercel Cron calls this daily at 19:00 UTC (02:00 WIB, before the auction)
 // with "Authorization: Bearer $CRON_SECRET"; the brief goes to ALERT_WEBHOOK_URL (Telegram, Slack or Discord).
 import { NextResponse } from "next/server";
 import { getRepo } from "@/lib/data";

@@ -16,7 +16,7 @@ interface Vapid { publicKey: string; privateKey: string; subject: string }
  */
 export function vapid(): Vapid | null {
   const pub = process.env.VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT || (SITE_URL.startsWith("https://") ? SITE_URL : "mailto:halo@dipasaria.id");
+  const subject = process.env.VAPID_SUBJECT || (SITE_URL.startsWith("https://") ? SITE_URL : "mailto:halo@dipasaria.com");
   if (pub && priv) return { publicKey: pub, privateKey: priv, subject };
   if (!isDemoMode()) return null;
   const g = globalThis as typeof globalThis & { __dpVapid?: { publicKey: string; privateKey: string } };

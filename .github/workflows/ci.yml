@@ -78,6 +78,7 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://localhost:3000/api/health > /dev/null && break; sleep 2; done
           node scripts/test-seo.cjs
           node scripts/test-e2e.cjs
+          bash scripts/test-image-abort.sh
       - name: Midtrans QRIS against a local stand-in
         run: |
           MIDTRANS_SERVER_KEY=SB-Mid-server-TESTKEY MIDTRANS_API_BASE=http://127.0.0.1:4010 npx next start -p 3003 > server-3003.log 2>&1 &

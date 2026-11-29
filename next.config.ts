@@ -27,6 +27,8 @@ const security = [
 ];
 
 const nextConfig: NextConfig = {
+  // The production image (Dockerfile) builds a self-contained server: only the files the app needs, no dev packages.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   reactStrictMode: true,
   poweredByHeader: false,
   // Title, description and canonical address always go in the <head> of the first HTML. By default Next.js sends

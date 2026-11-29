@@ -1,0 +1,52 @@
+# Runs on the server in /opt/dipasaria. The deploy workflow copies this folder there, writes .env from the
+# PRODUCTION_ENV secret (plus APP_IMAGE, the image it just built) and runs `docker compose up -d`.
+#   app    the Next.js server (not reachable from outside; only Caddy talks to it)
+#   caddy  HTTPS for dipasaria.com with automatic certificates; www and plain http redirect to https://dipasaria.com
+#   cron   the scheduled jobs (standing orders, morning brief, unpaid-order expiry), on Jakarta time
+services:
+  app:
+    image: ${APP_IMAGE:?APP_IMAGE is set by the deploy workflow}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Caddy sets X-Real-IP to the visitor's address and overwrites anything the visitor sends (rate limits use it)
+      CLIENT_IP_HEADER: x-real-ip
+    expose:
+      - "3000"
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:-dipasaria.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+
+  cron:
+    image: alpine:3.22
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      TZ: Asia/Jakarta
+      CRON_SECRET: ${CRON_SECRET:?CRON_SECRET must be in .env}
+    volumes:
+      - ./crontab:/crontab.tpl:ro
+    # the secret is put into the crontab when the container starts (busybox cron does not pass the environment on)
+    command: >-
+      sh -c "apk add --no-cache curl tzdata >/dev/null &&
+             sed \"s|__CRON_SECRET__|$$CRON_SECRET|g\" /crontab.tpl > /etc/crontabs/root &&
+             chmod 600 /etc/crontabs/root && exec crond -f -l 6"
+    logging: { driver: json-file, options: { max-size: "5m", max-file: "3" } }
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,71 @@
+diff --git a/node_modules/next/dist/esm/server/image-optimizer.js b/node_modules/next/dist/esm/server/image-optimizer.js
+index d828196..25b64d5 100644
+--- a/node_modules/next/dist/esm/server/image-optimizer.js
++++ b/node_modules/next/dist/esm/server/image-optimizer.js
+@@ -10,7 +10,7 @@ import nodeUrl from 'url';
+ import { getImageBlurSvg } from '../shared/lib/image-blur-svg';
+ import { hasLocalMatch } from '../shared/lib/match-local-pattern';
+ import { hasRemoteMatch } from '../shared/lib/match-remote-pattern';
+-import { createRequestResponseMocks } from './lib/mock-request';
++import { MockedRequest, MockedResponse } from './lib/mock-request';
+ import { CachedRouteKind } from './response-cache';
+ import { sendEtagResponse } from './send-payload';
+ import { getContentType, getExtension } from './serve-static';
+@@ -834,12 +834,20 @@ export async function fetchExternalImage(href, maximumResponseBody) {
+ }
+ export async function fetchInternalImage(href, _req, _res, maximumResponseBody, handleRequest) {
+     try {
+-        const mocked = createRequestResponseMocks({
+-            url: href,
+-            method: _req.method || 'GET',
+-            socket: _req.socket,
+-            maximumResponseBody
+-        });
++        // Dipasaria patch (patches/next+15.5.28.patch, the fix Next.js 16 shipped): the mocked response must not keep the
++        // visitor's socket. If the visitor disconnected while the original photo was being read, the response never ended,
++        // and every later request for the same image size waited on it until the server restarted.
++        const mocked = {
++            req: new MockedRequest({
++                url: href,
++                method: _req.method || 'GET',
++                headers: {},
++                socket: _req.socket
++            }),
++            res: new MockedResponse({
++                maximumResponseBody
++            })
++        };
+         await handleRequest(mocked.req, mocked.res, nodeUrl.parse(href, true));
+         await mocked.res.hasStreamed;
+         if (!mocked.res.statusCode) {
+diff --git a/node_modules/next/dist/server/image-optimizer.js b/node_modules/next/dist/server/image-optimizer.js
+index 75b9c44..ed44682 100644
+--- a/node_modules/next/dist/server/image-optimizer.js
++++ b/node_modules/next/dist/server/image-optimizer.js
+@@ -952,12 +952,20 @@ async function fetchExternalImage(href, maximumResponseBody) {
+ }
+ async function fetchInternalImage(href, _req, _res, maximumResponseBody, handleRequest) {
+     try {
+-        const mocked = (0, _mockrequest.createRequestResponseMocks)({
+-            url: href,
+-            method: _req.method || 'GET',
+-            socket: _req.socket,
+-            maximumResponseBody
+-        });
++        // Dipasaria patch (patches/next+15.5.28.patch, the fix Next.js 16 shipped): the mocked response must not keep the
++        // visitor's socket. If the visitor disconnected while the original photo was being read, the response never ended,
++        // and every later request for the same image size waited on it until the server restarted.
++        const mocked = {
++            req: new _mockrequest.MockedRequest({
++                url: href,
++                method: _req.method || 'GET',
++                headers: {},
++                socket: _req.socket
++            }),
++            res: new _mockrequest.MockedResponse({
++                maximumResponseBody
++            })
++        };
+         await handleRequest(mocked.req, mocked.res, _url.default.parse(href, true));
+         await mocked.res.hasStreamed;
+         if (!mocked.res.statusCode) {

@@ -1,0 +1,141 @@
+# Deploys the shop to your own server after CI passes on main (or by hand, for a chosen commit: Actions → Deploy →
+# Run workflow). Builds the production image, pushes it to GitHub's container registry (ghcr.io), copies deploy/ to
+# the server, writes the server's .env from the PRODUCTION_ENV secret, restarts the containers and checks the site.
+#
+# Repository → Settings → Environments → "production" (see docs/deploy.md):
+#   secrets   SSH_HOST, SSH_USER, SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS, PRODUCTION_ENV
+#   variables NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SITE_URL (https://dipasaria.com)
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit, tag or branch to deploy (empty: latest main)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # only a CI run that passed, on a push to main (not a pull request), or a manual run
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL }}
+    env:
+      REF: ${{ github.event_name == 'workflow_dispatch' && (inputs.ref || 'main') || github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.REF }}
+
+      - name: Check the settings are in place
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_ANON: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          missing=""
+          for v in SSH_HOST SSH_USER SSH_PRIVATE_KEY SSH_KNOWN_HOSTS PRODUCTION_ENV SUPABASE_URL SUPABASE_ANON SITE_URL; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then echo "::error::Missing in the production environment:$missing (see docs/deploy.md)"; exit 1; fi
+          for k in SESSION_SECRET SUPABASE_SERVICE_ROLE_KEY CRON_SECRET; do
+            printf '%s\n' "$PRODUCTION_ENV" | grep -q "^$k=." || { echo "::error::PRODUCTION_ENV has no $k"; exit 1; }
+          done
+
+      - name: Image name
+        id: img
+        run: |
+          repo="$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          echo "name=ghcr.io/${repo}" >> "$GITHUB_OUTPUT"
+          echo "tag=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.img.outputs.name }}:${{ steps.img.outputs.tag }}
+            ${{ steps.img.outputs.name }}:latest
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+            NEXT_PUBLIC_SITE_URL=${{ vars.SITE_URL }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Prepare SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          # the server's host key is pinned: the deploy refuses to talk to a server it does not recognise
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+
+      - name: Copy the server files and settings
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
+          IMAGE: ${{ steps.img.outputs.name }}:${{ steps.img.outputs.tag }}
+        run: |
+          ssh_() { ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$SSH_USER@$SSH_HOST" "$@"; }
+          ssh_ 'mkdir -p /opt/dipasaria'
+          scp -i ~/.ssh/deploy_key -o BatchMode=yes deploy/docker-compose.yml deploy/Caddyfile deploy/crontab "$SSH_USER@$SSH_HOST:/opt/dipasaria/"
+          # .env: the app's settings and secrets from GitHub, plus the image this run built (only the owner can read it)
+          { printf '%s\n' "$PRODUCTION_ENV"; printf 'APP_IMAGE=%s\n' "$IMAGE"; } | ssh_ 'umask 077 && cat > /opt/dipasaria/.env'
+
+      - name: Start the new version
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          # the registry token lives only for this run: log in, pull, log out
+          printf '%s\n' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$SSH_USER@$SSH_HOST" \
+            "cd /opt/dipasaria && docker login ghcr.io -u '$GHCR_USER' --password-stdin >/dev/null && docker compose pull --quiet && docker compose up -d --remove-orphans && docker logout ghcr.io >/dev/null; docker image prune -f >/dev/null"
+
+      - name: Check the site answers
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          for i in $(seq 1 24); do
+            if curl -fsS -m 10 "$SITE_URL/api/health"; then echo; echo "Live: $SITE_URL"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::$SITE_URL/api/health did not answer within 2 minutes. On the server: cd /opt/dipasaria && docker compose logs app"
+          exit 1

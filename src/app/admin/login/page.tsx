@@ -24,7 +24,7 @@ export default function AdminLoginPage() {
           <form action={action}>
             <p className="mt-4 text-sm text-mute">Masuk untuk mengelola pesanan, produk, dan pelanggan.</p>
             <div className="mt-4 space-y-4">
-              <Field label="Email"><input name="email" type="email" className="input" autoComplete="username" placeholder="pemilik@dipasaria.id" /></Field>
+              <Field label="Email"><input name="email" type="email" className="input" autoComplete="username" placeholder="pemilik@dipasaria.com" /></Field>
               <Field label="Kata sandi"><input name="password" type="password" className="input" autoComplete="current-password" required /></Field>
             </div>
             {state?.error && <p className="mt-3 text-sm text-gold-ink">{state.error}</p>}

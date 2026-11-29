@@ -1,0 +1,15 @@
+# HTTPS for the shop. Caddy gets and renews the certificate by itself once dipasaria.com points at this server.
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	# browsers remember to use https for a year (no includeSubDomains or preload: other subdomains stay free)
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy app:3000 {
+		# the visitor's real address, overwriting any X-Real-IP the visitor sent (the app reads this header)
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+# One address for search engines and links: www goes to the bare domain.
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}

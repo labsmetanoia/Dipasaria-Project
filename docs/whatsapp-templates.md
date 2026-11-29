@@ -44,7 +44,7 @@ Samples:
 - `{{2}}`: DP-261116-AB2C
 - `{{3}}`: Senin, 16 November 2026, Siang 10.00–13.00
 - `{{4}}`: Rp233.000
-- `{{5}}`: https://dipasaria.id/pesanan/DP-261116-AB2C?hp=6281300000001
+- `{{5}}`: https://dipasaria.com/pesanan/DP-261116-AB2C?hp=6281300000001
 
 ## Tagihan akhir setelah ditimbang: `dipasaria_tagihan_akhir`
 
@@ -64,7 +64,7 @@ Samples:
 - `{{2}}`: DP-261116-AB2C
 - `{{3}}`: Rp248.500
 - `{{4}}`: Silakan bayar dengan QRIS di tautan di bawah; pembayaran terkonfirmasi otomatis.
-- `{{5}}`: https://dipasaria.id/pesanan/DP-261116-AB2C?hp=6281300000001
+- `{{5}}`: https://dipasaria.com/pesanan/DP-261116-AB2C?hp=6281300000001
 
 ## Pembayaran diterima: `dipasaria_pembayaran_diterima`
 
@@ -100,7 +100,7 @@ Samples:
 - `{{1}}`: Ibu Rina
 - `{{2}}`: DP-261116-AB2C
 - `{{3}}`: Siang 10.00–13.00
-- `{{4}}`: https://dipasaria.id/pesanan/DP-261116-AB2C?hp=6281300000001
+- `{{4}}`: https://dipasaria.com/pesanan/DP-261116-AB2C?hp=6281300000001
 
 ## Pengingat pembayaran: `dipasaria_pengingat_bayar`
 
@@ -120,7 +120,7 @@ Samples:
 - `{{2}}`: DP-261116-AB2C
 - `{{3}}`: Rp233.000
 - `{{4}}`: 15 Nov 21.50
-- `{{5}}`: https://dipasaria.id/pesanan/DP-261116-AB2C?hp=6281300000001
+- `{{5}}`: https://dipasaria.com/pesanan/DP-261116-AB2C?hp=6281300000001
 
 ## Pesanan dibatalkan: `dipasaria_pesanan_dibatalkan`
 
@@ -139,7 +139,7 @@ Samples:
 - `{{1}}`: Ibu Rina
 - `{{2}}`: DP-261116-AB2C
 - `{{3}}`: pembayaran belum kami terima sampai batas waktu
-- `{{4}}`: https://dipasaria.id/belanja
+- `{{4}}`: https://dipasaria.com/belanja
 
 ## Pesanan sudah diterima: `dipasaria_pesanan_sampai`
 
@@ -157,7 +157,7 @@ Samples:
 
 - `{{1}}`: Ibu Rina
 - `{{2}}`: DP-261116-AB2C
-- `{{3}}`: https://dipasaria.id/pesanan/DP-261116-AB2C?hp=6281300000001
+- `{{3}}`: https://dipasaria.com/pesanan/DP-261116-AB2C?hp=6281300000001
 
 ## Keputusan laporan garansi: `dipasaria_keputusan_garansi`
 
@@ -190,7 +190,7 @@ Anda menerima pesan ini karena meminta dikabari di situs Dipasaria.
 Samples:
 
 - `{{1}}`: Kakap Merah
-- `{{2}}`: https://dipasaria.id/belanja/produk/kakap-merah
+- `{{2}}`: https://dipasaria.com/belanja/produk/kakap-merah
 
 Meta may classify back-in-stock messages as **Marketing**: they are sent only to customers who asked for them, but if Meta re-categorises the template, the price per message is the marketing rate.
 
@@ -212,7 +212,7 @@ Samples:
 - `{{2}}`: Senin, 16 November 2026, Dapur 05.00–08.00
 - `{{3}}`: DP-261116-BHR1
 - `{{4}}`: Tidak tersedia malam ini: Telur Ayam Negeri habis hari ini. Produk lainnya tetap dikirim.
-- `{{5}}`: https://dipasaria.id/pesanan/DP-261116-BHR1?hp=6281200000001
+- `{{5}}`: https://dipasaria.com/pesanan/DP-261116-BHR1?hp=6281200000001
 
 The same template announces a household's weekly box. No new approval is needed: only variable `{{4}}` differs, for example `Semua produk tersedia. Total Rp244.000. Mohon bayar sebelum 25 Nov, 20.00 WIB, atau lewati minggu ini lewat tautan di bawah.`
 
@@ -235,7 +235,7 @@ Samples:
 - `{{3}}`: Senin, 23 November 2026
 - `{{4}}`: Rp3.031.000
 - `{{5}}`: Rp0
-- `{{6}}`: https://dipasaria.id/tagihan/ba_bahari.20825.fFPc7ic79MNRxA5aPUUA34HivyNhTGTV
+- `{{6}}`: https://dipasaria.com/tagihan/ba_bahari.20825.fFPc7ic79MNRxA5aPUUA34HivyNhTGTV
 - `{{7}}`: BCA 1234567890 a.n. PT Dipasaria
 
 The link is signed and works for 45 days without signing in; it shows only that restaurant's statement and invoices.

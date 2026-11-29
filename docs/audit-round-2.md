@@ -546,7 +546,7 @@ What the measurements do and do not show: pages are lighter (the table above), b
 ### Owner setup
 
 1. Run `supabase/migrations/013_visit_funnel.sql`, then `supabase/schema.sql` again.
-2. Set `NEXT_PUBLIC_SITE_URL` in Vercel to the real address (for example `https://dipasaria.id`) before going live: the sitemap, canonical links and structured data use it.
+2. Set `NEXT_PUBLIC_SITE_URL` in Vercel to the real address (for example `https://dipasaria.com`) before going live: the sitemap, canonical links and structured data use it.
 3. In **Pengaturan**, replace the placeholder WhatsApp number and fill in the Instagram account; both are published to Google with the business details.
 4. **Google Search Console** (free, about ten minutes): add the site, choose "HTML tag" verification, put the code in `GOOGLE_SITE_VERIFICATION`, redeploy, then submit `/sitemap.xml`. Search Console then reports which pages are indexed and which searches bring visitors.
 5. **Google Business Profile** (free): create a profile for Dipasaria as a delivery business serving Jakarta and Tangerang, with the same name, WhatsApp number and website. This is what puts the shop on Google Maps and in local results; it cannot be done from the website.

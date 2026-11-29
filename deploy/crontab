@@ -1,0 +1,8 @@
+# Scheduled jobs, Jakarta time (TZ=Asia/Jakarta in docker-compose.yml). Output goes to the container log:
+#   docker compose logs cron
+# 19:45  standing orders and weekly boxes for tomorrow (before the 20:00 cut-off)
+45 19 * * * curl -fsS -m 600 -H "Authorization: Bearer __CRON_SECRET__" http://app:3000/api/cron/standing-orders > /proc/1/fd/1 2>&1
+# 02:00  morning brief to the alert chat
+0 2 * * * curl -fsS -m 300 -H "Authorization: Bearer __CRON_SECRET__" http://app:3000/api/cron/morning-brief > /proc/1/fd/1 2>&1
+# every 10 minutes: cancel unpaid orders past their deadline, check open QR codes, send pending WhatsApp messages
+*/10 * * * * curl -fsS -m 120 -H "Authorization: Bearer __CRON_SECRET__" http://app:3000/api/cron/expire-unpaid > /proc/1/fd/1 2>&1

@@ -1,0 +1,28 @@
+# Checks every hour that the shop answers and its database is reachable. A failed run is emailed by GitHub to
+# whoever last edited this file's schedule (and shows red under Actions). Set the SITE_URL repository variable.
+name: Uptime
+
+on:
+  schedule:
+    - cron: "7 * * * *" # hourly: each run counts as at least one billed minute on a private repository
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: vars.SITE_URL != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Health check
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS -m 15 "$SITE_URL/api/health"; then echo; exit 0; fi
+            sleep 20
+          done
+          echo "::error::$SITE_URL/api/health is not answering (or the database is unreachable)"
+          exit 1

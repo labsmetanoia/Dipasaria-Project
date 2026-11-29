@@ -1,5 +1,5 @@
 // Scheduled job: turns tomorrow's standing orders into real orders.
-// Vercel Cron calls this daily at 12:45 UTC (19:45 WIB, before the 20:00 cut-off) with "Authorization: Bearer $CRON_SECRET".
+// The cron container (deploy/crontab) or Vercel Cron calls this daily at 12:45 UTC (19:45 WIB, before the 20:00 cut-off) with "Authorization: Bearer $CRON_SECRET".
 import { NextResponse } from "next/server";
 import { getRepo } from "@/lib/data";
 import { nowJakarta } from "@/lib/format";

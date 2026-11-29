@@ -5,7 +5,8 @@
 #   3. Run:  BACKUP_PASSPHRASE='…' TARGET_DATABASE_URL='postgresql://…' bash scripts/backup/restore.sh dipasaria-YYYYMMDD-HHMM.dump.gpg
 #   4. In the new project: Authentication → add your admin user, then in SQL run
 #        insert into admins (user_id, label) values ('<user uuid>', 'Pemilik') on conflict do nothing;
-#   5. Point Vercel's NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY at the new project; redeploy.
+#   5. Point NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY at the new project (GitHub:
+#      the repository variables and the PRODUCTION_ENV secret, see docs/deploy.md); then run Actions → Deploy.
 set -euo pipefail
 : "${BACKUP_PASSPHRASE:?Set BACKUP_PASSPHRASE (the one stored in GitHub secrets / your password manager)}"
 : "${TARGET_DATABASE_URL:?Set TARGET_DATABASE_URL to the connection string of the NEW project}"
