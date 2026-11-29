@@ -1353,3 +1353,90 @@ Item N3 of `docs/strategic-assessment-2.md`, recommended as #5.
 - The SQL suite now fails if any server function can be called by `anon`, or by a signed-in user other than through `is_admin()`. Against the previous schema the old functions could be called (checked by hand); against the fixed one all are refused with "permission denied".
 
 **What to do on a live project:** run `supabase/migrations/022_function_lockdown.sql`, then `supabase/schema.sql`. In the Supabase dashboard, check Authentication, then Users, and the `staff` and `refunds` tables for anything unexpected since 16 November.
+
+## 22. Implemented after approval: corporate gift orders (one gift, many recipients)
+
+Item N4 of `docs/strategic-assessment-2.md`, recommended as #6. Timed for Lebaran: Ramadan 2027 is expected to start around 8 February and Idulfitri around 9–10 March. Companies decide on gifts weeks ahead, so this should be live by late January (check the dates against the official calendar).
+
+**Purpose:** companies buy gifts in bulk for Lebaran, Chinese New Year and year end, for 20 to 300 recipients at a time. Until now each recipient would have been a separate checkout, at the restaurant minimum per order. Now a company sends one list and gets one bill and one delivery report.
+
+### What it does
+
+**The company (Akun → Kirim hadiah ke banyak penerima)**
+1. Choose the gift: the seasonal gift box while its campaign is open, then the value boxes, then any product sold at a fixed price (weighed products are excluded because their price is only known after weighing).
+2. Set the quantity per recipient, the preparation if any, the sender name for the card, and a default card message.
+3. Set the most deliveries per day (default 40, the packing limit) and, optionally, the first delivery day.
+4. Paste the recipient list from Excel or Google Sheets, or upload a CSV. A sample CSV can be downloaded.
+   - **Columns** are recognised by name in Indonesian or English: nama, telepon/HP/WA, alamat, wilayah, kartu/ucapan, tanggal, catatan.
+   - **Separators:** tabs (pasted), commas or semicolons (Indonesian Excel CSV).
+   - **Quotes:** separators and line breaks inside quoted cells are handled.
+   - Without a header row the columns are read in the usual order.
+5. **Periksa daftar** checks every row:
+   - a name, a valid WhatsApp number, an address of 8–400 characters;
+   - an area we deliver to, matched by name, by a district in an area's brackets ("Kelapa Gading" → Jakarta Utara) or from the address. An unknown or ambiguous area is flagged, not guessed;
+   - a readable date (25/03/2027) when one is given;
+   - the same recipient twice is pointed out as a warning.
+6. Deliveries are scheduled:
+   - a day asked for in the sheet comes first, then the earliest days;
+   - never more than the daily limit, and never more than each time slot's remaining capacity on that day;
+   - a seasonal gift uses its campaign's delivery window, anything else the usual ordering days;
+   - recipients beyond the remaining room are flagged instead of squeezed in.
+7. Each recipient is priced at the company's terms (its discount and contract prices) with the delivery fee of that address. The total and every row are shown. Stock for the whole list is checked.
+8. Payment is **tempo** (only when the company's terms and credit limit allow the whole total; otherwise the reason is shown) or **one transfer for the whole batch**.
+9. **Kirim hadiah ke N penerima** is possible only when every row is clean. The server rebuilds the whole plan from the sheet before ordering, so nothing the browser sends back is trusted.
+
+**What is created**
+- One ordinary gift order per recipient:
+  - the recipient's name and address, the company's number as the buyer, and the recipient's number for the courier;
+  - the card message (the row's own or the default) and the sender name;
+  - the courier note.
+- The route sheet already prints gifts without a price note.
+- The per-order minimum does not apply to batch orders, because the batch is the purchase. Orders keep the company's own payment terms.
+- WhatsApp updates per order are off for batch orders, so the company does not receive hundreds of messages. It follows the batch on its report instead.
+- `place_gift_batch` (SQL) creates the batch and all its orders in one transaction:
+  - a failure in any row (stock, a full slot, the credit limit, a bad area) undoes everything and names the row;
+  - a retry with the same reference returns the same batch.
+- The demo data layer does the same by restoring its store.
+
+**Report and payment**
+- The company's report page (and the shop's) lists each recipient with day, time slot, status, when it arrived and who received it, plus totals. It downloads as a CSV report (semicolons, opens in columns in Indonesian Excel).
+- Only the company that sent the batch and the shop (owner, finance) can open it. Anyone else gets "not found".
+- **Hadiah perusahaan** in the back-office (owner and finance) lists every batch. The shop can create a batch for a company that emailed its list, using the same form with a company picker.
+- For a transfer batch, **Tandai semua lunas** marks every order in it paid at once (finance or owner). It is logged on Aktivitas, like a batch created by the shop.
+
+**Seed:** a **Kotak Hadiah Lebaran** (medium Rp495.000, large Rp895.000, placeholder prices; frozen salmon, tiger prawns and sambal) in a **Hadiah Lebaran** pre-order campaign:
+- the campaign is **switched off**;
+- it opens 11 January 2027;
+- the last order day is 26 February;
+- delivery runs from 1 to 8 March.
+
+It has no photo yet.
+
+### Not done, and why
+
+- **Excel files (.xlsx):** reading them needs a spreadsheet library in the browser or on the server. Copying rows from Excel and pasting them works today, and so does Save As CSV; the page says so.
+- **One combined invoice document:** tempo batches already appear as one group on the company's statement, and transfer batches show their total on the report. A separate printable batch invoice can be added if companies ask for one.
+- **A delivery report sent automatically to the company:** the report is on its account page and as CSV. A WhatsApp or email summary at the end of each delivery day could follow.
+- **English for the company page:** the gift pages are in Indonesian only. The rest of the account page is bilingual.
+
+### Also in this round: the function lockdown
+
+While building the batch function I found five server functions callable with the public key (see "Security fix: database functions callable with the public key" above). That fix shipped first, as migration 022. This feature is migration 023.
+
+### Tests
+
+- **SQL suite:**
+  - a batch creates one gift order per recipient below the usual minimum, without per-order WhatsApp, totalled on the batch, with its code;
+  - a retry returns the same batch and creates nothing;
+  - a batch with one bad row creates nothing and names "Penerima baris 2";
+  - only tempo or transfer is accepted;
+  - a normal order still enforces the minimum;
+  - every function is locked to the service role.
+- **Rules test: 160 checks** (12 new). They cover:
+  - reading a pasted list by column names;
+  - a semicolon CSV with quotes, separators and line breaks in cells;
+  - a list without a header;
+  - area matching by name, district and address, with unknown areas not guessed;
+  - row checks (normalised number, default and own card, dd/mm/yyyy, every problem listed, duplicates);
+  - scheduling by daily limit and slot room, with requested days kept and overflow flagged;
+  - on the demo data layer: one bad row creates nothing, a good batch creates its orders, a retry adds nothing.
