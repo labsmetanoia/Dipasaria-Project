@@ -18,6 +18,8 @@ Together with Supabase Free (database, also no card), the running cost is **Rp 0
 
 ## 1. Database: Supabase (free, no card)
 
+Every click, with checks: [`docs/supabase-setup.md`](supabase-setup.md). In short:
+
 1. Sign up at **https://supabase.com** (with GitHub is easiest), then **New project**.
 2. **Region:** choose **East US (Ohio)**, next to Netlify's free servers, so pages that read the database stay fast.
    - Already have a project in Singapore? It works as it is, with slower pages (every database call crosses the
@@ -27,8 +29,9 @@ Together with Supabase Free (database, also no card), the running cost is **Rp 0
 5. **Authentication → URL Configuration:** set **Site URL** to `https://dipasaria.com`.
 6. **Authentication → Users → Add user:** your email and password. Then in the SQL editor:
    `insert into admins (user_id, label) values ('<the user id>', 'Pemilik');`
-7. **Project Settings → API:** copy the **Project URL**, the **anon** key and the **service_role** key. The
-   service_role key is a secret.
+7. **Project Settings → API Keys** (and **Data API** for the URL): copy the **Project URL**, the **publishable key**
+   (`sb_publishable_…`) and the **secret key** (`sb_secret_…`). The secret key is a secret. (Older projects show the
+   legacy **anon** and **service_role** keys instead; they work the same way.)
 
 ## 2. Netlify account (no card)
 
@@ -61,8 +64,8 @@ scopes. For each secret, tick **Contains secret values**.
 |---|---|
 | `NEXT_PUBLIC_SITE_URL` | `https://dipasaria.com` |
 | `NEXT_PUBLIC_SUPABASE_URL` | the Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the Supabase anon key |
-| `SUPABASE_SERVICE_ROLE_KEY` | the Supabase service_role key (secret) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the Supabase publishable key (`sb_publishable_…`), or the legacy anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | the Supabase secret key (`sb_secret_…`), or the legacy service_role key (secret) |
 | `SESSION_SECRET` | 64 random letters and numbers (secret) |
 | `CRON_SECRET` | another 64 random letters and numbers (secret) |
 

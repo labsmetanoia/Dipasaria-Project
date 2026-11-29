@@ -16,7 +16,7 @@ function envProblems(): SetupProblem[] {
     out.push({ id: "mode", title: "Database belum dipilih", fix: "Hubungkan Supabase (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY), atau untuk pratinjau tanpa database set DEMO_MODE = 1." });
   }
   if (supabase && !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    out.push({ id: "anon", title: "Kunci anon Supabase belum diisi", fix: "Set NEXT_PUBLIC_SUPABASE_ANON_KEY (Supabase → Project Settings → API → anon public)." });
+    out.push({ id: "anon", title: "Kunci anon Supabase belum diisi", fix: "Set NEXT_PUBLIC_SUPABASE_ANON_KEY (Supabase → Project Settings → API Keys → publishable key sb_publishable_…, atau kunci lama anon public)." });
   }
   const s = process.env.SESSION_SECRET ?? "";
   if (KNOWN_DEFAULTS.has(s) || s.length < 16) {
