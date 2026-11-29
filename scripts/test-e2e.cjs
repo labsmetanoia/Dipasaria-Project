@@ -1,7 +1,7 @@
 // Main end-to-end suite (Playwright): household order, restaurant reorder and standing orders, tracking, admin
 // weigh/confirm/pay, payment deadline and expiry, QRIS demo gateway, WhatsApp queue, household accounts, security checks.
 // Run: npm run build, then start a FRESH server (demo data is in memory) on port 3000 with
-//   SESSION_SECRET=test-secret-0123456789abcdef DEMO_MODE=1 DEMO_ADMIN_PASSWORD=dipasaria CRON_SECRET=cron-test npx next start -p 3000
+//   SESSION_SECRET=test-secret-0123456789abcdef DEMO_MODE=1 DEMO_ADMIN_PASSWORD=dipasaria CRON_SECRET=cron-test PUSH_TEST_ORIGIN=http://127.0.0.1:4030 npx next start -p 3000
 // then: node scripts/test-e2e.cjs   (takes about 4 minutes; it also refreshes docs/screenshots)
 const { chromium } = require("playwright");
 const OUT = require("path").join(__dirname, "../docs/screenshots");
@@ -1262,6 +1262,66 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
       await pg.screenshot({ path: `${OUT}/93-prep-sheet-desktop.png`, fullPage: true });
     } else check(false, "a delivery date with prep notes shows the prep-sheet link on Belanja subuh");
     await anon.close();
+  }
+
+  // ---------- App notifications (web push) instead of WhatsApp ----------
+  // A stand-in push service on port 4030 records what the shop sends; the test holds the browser keys and decrypts it.
+  {
+    const http = require("node:http"), crypto = require("node:crypto"), ece = require("http_ece");
+    const got = [];
+    const srv = http.createServer((req, res) => { const parts = []; req.on("data", (c) => parts.push(c)); req.on("end", () => { got.push({ path: req.url, headers: req.headers, body: Buffer.concat(parts) }); res.statusCode = req.url.startsWith("/gone/") ? 410 : 201; res.end(); }); });
+    await new Promise((r) => srv.listen(4030, "127.0.0.1", r));
+    const mkSub = (path) => { const ecdh = crypto.createECDH("prime256v1"); ecdh.generateKeys(); const auth = crypto.randomBytes(16); return { ecdh, auth, json: { endpoint: "http://127.0.0.1:4030" + path, keys: { p256dh: ecdh.getPublicKey().toString("base64url"), auth: auth.toString("base64url") } } }; };
+    const s1 = mkSub("/sub/1"), s2 = mkSub("/gone/2");
+    const lotPhone = "6281377770104";
+    const cust = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const cp = await cust.newPage();
+    await cp.goto(BASE + `/pesanan/${lotCode}?hp=${lotPhone}`, { waitUntil: "networkidle" });
+    await cp.locator("[data-push-optin]").waitFor({ timeout: 10000 });
+    check((await cp.getByRole("button", { name: "Nyalakan notifikasi" }).count()) === 1, "the tracking page offers this order's updates as app notifications");
+    await cp.locator("[data-push-optin]").scrollIntoViewIfNeeded();
+    await cp.screenshot({ path: `${OUT}/94-tracking-push-optin-mobile.png` });
+    const call = (b, method = "POST") => cp.evaluate(async ([b, method]) => (await fetch("/api/push", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).status, [b, method]);
+    check((await call({ subscription: s1.json, code: lotCode, phone: lotPhone })) === 200 && (await call({ subscription: s2.json, code: lotCode, phone: "0813 7777 0104" })) === 200, "a browser links its notifications to an order with the order code and phone");
+    check((await call({ subscription: { ...s1.json, endpoint: "https://evil.example.com/x" }, code: lotCode, phone: lotPhone })) === 400, "an endpoint that is not a browser push service is refused");
+    check((await call({ subscription: s1.json, code: lotCode, phone: "081300000000" })) === 404, "the wrong phone for the order is refused");
+    check((await call({ subscription: s1.json })) === 401, "linking to a phone number needs a signed-in account");
+    check((await cust.request.post(BASE + "/api/push", { data: { subscription: s1.json, code: lotCode, phone: lotPhone } })).status() === 403, "a request from another site (no same-origin header) is refused");
+    // the owner sends the order out: "Dalam pengiriman" goes as a notification, not WhatsApp
+    await a.goto(lotOrderUrl, { waitUntil: "networkidle" });
+    for (const next of ["dikonfirmasi", "dikemas", "dalam pengiriman"]) {
+      const b = a.getByRole("button", { name: `Tandai ${next}` });
+      if (await b.count()) { await b.click(); await a.getByRole("button", { name: `Tandai ${next}` }).waitFor({ state: "detached", timeout: 10000 }); }
+    }
+    for (let i = 0; i < 40 && !got.some((g) => g.path === "/sub/1"); i++) await a.waitForTimeout(250);
+    const hit = got.find((g) => g.path === "/sub/1");
+    let note = null;
+    try { note = hit ? JSON.parse(ece.decrypt(hit.body, { version: "aes128gcm", privateKey: s1.ecdh, authSecret: s1.auth }).toString()) : null; } catch (e) { note = { error: String(e) }; }
+    check(note && note.title === "Pesanan sedang diantar" && note.body.includes(lotCode) && note.url === `/pesanan/${lotCode}?hp=${lotPhone}` && /^vapid t=/.test(hit.headers.authorization || "") && hit.headers["content-encoding"] === "aes128gcm", "the notification reaches the push service encrypted for the browser, signed, with the order and its tracking link: " + JSON.stringify(note));
+    check(got.some((g) => g.path === "/gone/2"), "every linked browser is tried");
+    await a.goto(BASE + "/admin/whatsapp", { waitUntil: "networkidle" });
+    const pushedRow = a.locator("li", { hasText: "Dalam pengiriman" }).filter({ hasText: lotCode }).first();
+    check((await pushedRow.getByText("Notifikasi aplikasi").count()) === 1 && (await a.locator("li", { hasText: "Dalam pengiriman" }).filter({ hasText: lotCode }).getByText("Kirim manual").count()) === 0, "Pesan WA shows the update as sent by app notification, with nothing to send by WhatsApp");
+    const stats = await a.locator("[data-channel-stats]").innerText();
+    check(/Lewat notifikasi aplikasi\s*\n?\s*[1-9]/.test(stats) && /hemat Rp/.test(stats) && /Perangkat dengan notifikasi\s*\n?\s*1\b/.test(stats), "the month's count shows messages saved, and the browser the push service called gone is removed: " + stats.replace(/\n/g, " | "));
+    await a.screenshot({ path: `${OUT}/95-admin-messages-channels-desktop.png`, fullPage: true });
+    // the owner chooses "notification only" for cancellations; a customer without notifications gets nothing
+    check((await call({ endpoint: s1.json.endpoint }, "DELETE")) === 200, "a browser can switch its notifications off");
+    await a.goto(BASE + "/admin/pengaturan", { waitUntil: "networkidle" });
+    await a.getByLabel("Saluran: Pesanan dibatalkan").selectOption("push");
+    await a.getByRole("button", { name: "Simpan pengaturan" }).click();
+    await a.getByRole("button", { name: /Tersimpan/ }).waitFor({ timeout: 10000 });
+    await a.locator("[data-channels]").scrollIntoViewIfNeeded();
+    await a.screenshot({ path: `${OUT}/96-admin-settings-channels-desktop.png` });
+    await a.goto(lotOrderUrl, { waitUntil: "networkidle" });
+    a.once("dialog", (dl) => dl.accept());
+    await a.getByRole("button", { name: "Batalkan", exact: true }).click();
+    await a.getByText("Dibatalkan dari panel pengelola").first().waitFor({ timeout: 10000 });
+    await a.goto(BASE + "/admin/whatsapp", { waitUntil: "networkidle" });
+    const skipped = a.locator("li", { hasText: "Pesanan dibatalkan" }).filter({ hasText: lotCode }).first();
+    check((await skipped.getByText("Dilewati").count()) === 1 && (await skipped.getByText("Pelanggan belum menyalakan notifikasi aplikasi.").count()) === 1 && !got.some((g) => g.path === "/sub/1" && got.indexOf(g) > got.indexOf(hit)), "with 'notification only' and no browser left, the cancellation is skipped and nothing is sent");
+    await cust.close();
+    srv.close();
   }
 
   // 9) Rate limit: a script guessing logins from one device is stopped (on top of the per-phone lockout)

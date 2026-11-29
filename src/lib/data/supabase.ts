@@ -4,6 +4,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
   StaffMember,
+  PushSubscriptionRow,
   SupplierDocument,
   Quotation,
   Refund,
@@ -310,6 +311,8 @@ export const supabaseRepo: Repo = {
       legal_name: (r.legal_name as string | null) ?? null,
       target_margin_retail: r.target_margin_retail === undefined || r.target_margin_retail === null ? 20 : num(r.target_margin_retail),
       target_margin_business: r.target_margin_business === undefined || r.target_margin_business === null ? 12 : num(r.target_margin_business),
+      notify_channels: (r.notify_channels as Settings["notify_channels"] | null) ?? {},
+      wa_cost_idr: r.wa_cost_idr === undefined || r.wa_cost_idr === null ? 396 : num(r.wa_cost_idr),
     };
   },
   async getCategories() {
@@ -864,6 +867,9 @@ export const supabaseRepo: Repo = {
     return data ? mapCustomer(data as Row) : null;
   },
   async deleteCustomer(id) {
+    // browsers linked to the account's number stop receiving its orders' notifications
+    const c = await this.getCustomer(id);
+    if (c) await sb().from("push_subscriptions").delete().eq("phone", c.phone);
     const { error } = await sb().from("customers").delete().eq("id", id); // addresses and sessions cascade
     if (error) throw error;
   },
@@ -1010,6 +1016,55 @@ export const supabaseRepo: Repo = {
     const { data, error } = await sb().from("supplier_documents").delete().eq("id", id).select("*").maybeSingle();
     if (error) return fail(msg(error));
     return data ? ok(mapDocument(data as Row)) : fail("Dokumen tidak ditemukan.");
+  },
+
+  async savePushSubscription(x) {
+    const phone = x.phone ? normalizePhone(x.phone) : null;
+    let q = sb().from("push_subscriptions").select("*").eq("endpoint", x.endpoint);
+    q = x.order_id ? q.eq("order_id", x.order_id) : q.is("order_id", null);
+    q = phone ? q.eq("phone", phone) : q.is("phone", null);
+    const { data: found, error: e1 } = await q.maybeSingle();
+    if (e1) throw e1;
+    if (found) {
+      const { data, error } = await sb().from("push_subscriptions").update({ p256dh: x.p256dh, auth: x.auth }).eq("id", (found as Row).id).select("*").single();
+      if (error) throw error;
+      return mapPush(data as Row);
+    }
+    const { data, error } = await sb().from("push_subscriptions").insert({ id: newId("ps"), endpoint: x.endpoint, p256dh: x.p256dh, auth: x.auth, order_id: x.order_id ?? null, phone }).select("*").single();
+    if (error) throw error;
+    return mapPush(data as Row);
+  },
+  async pushTargets(t) {
+    const phone = t.phone ? normalizePhone(t.phone) : null;
+    // two plain queries rather than an or() filter string, so ids and numbers need no escaping
+    const rows: Row[] = [];
+    for (const [col, val] of [["order_id", t.orderId], ["phone", phone]] as const) {
+      if (!val) continue;
+      const { data, error } = await sb().from("push_subscriptions").select("*").eq(col, val).limit(25);
+      if (error) throw error;
+      rows.push(...(data as Row[]));
+    }
+    const seen = new Set<string>();
+    return rows.map(mapPush).filter((r) => !seen.has(r.endpoint) && (seen.add(r.endpoint), true));
+  },
+  async deletePushEndpoint(endpoint) {
+    const { error } = await sb().from("push_subscriptions").delete().eq("endpoint", endpoint);
+    if (error) throw error;
+  },
+  async markPushOk(ids) {
+    if (!ids.length) return;
+    await sb().from("push_subscriptions").update({ last_ok_at: new Date().toISOString() }).in("id", ids);
+  },
+  async countPushSubscriptions() {
+    const { data, error } = await sb().from("push_subscriptions").select("endpoint, phone").limit(20000);
+    if (error) throw error;
+    const rows = data as Array<{ endpoint: string; phone: string | null }>;
+    return { browsers: new Set(rows.map((r) => r.endpoint)).size, phones: new Set(rows.filter((r) => r.phone).map((r) => r.phone)).size };
+  },
+  async waStatusesSince(since) {
+    const { data, error } = await sb().from("wa_messages").select("status").gte("created_at", since).limit(50000);
+    if (error) throw error;
+    return data as Array<{ status: WaMessage["status"] }>;
   },
 
   async listStaff() {
@@ -1317,6 +1372,10 @@ function mapPurchase(r: Row): Purchase {
     qty: num(r.qty), unit: String(r.unit), total_cost: num(r.total_cost), supplier: String(r.supplier ?? ""), note: String(r.note ?? ""), created_at: String(r.created_at),
     lot_code: (r.lot_code as string | null) ?? null, bought_at: (r.bought_at as string | null) ?? null, photo_url: (r.photo_url as string | null) ?? null, photo_path: (r.photo_path as string | null) ?? null,
   };
+}
+
+function mapPush(r: Row): PushSubscriptionRow {
+  return { id: String(r.id), endpoint: String(r.endpoint), p256dh: String(r.p256dh), auth: String(r.auth), order_id: (r.order_id as string | null) ?? null, phone: (r.phone as string | null) ?? null, created_at: String(r.created_at), last_ok_at: (r.last_ok_at as string | null) ?? null };
 }
 
 function mapStaff(r: Row): StaffMember {

@@ -15,6 +15,8 @@ import { availableDates } from "@/lib/pricing";
 import { allowedPayments } from "@/lib/standing";
 import { nowJakarta } from "@/lib/format";
 import { getCurrentCustomer, otpChannel } from "@/lib/customer";
+import { PushOptIn } from "@/components/shop/PushOptIn";
+import { vapid } from "@/lib/notify/push";
 import { customerLogoutAction } from "@/actions/customer";
 import { CustomerLogin } from "@/components/shop/CustomerLogin";
 import { AddressBook, DeleteAccount, ProfileCard } from "@/components/shop/HouseholdAccount";
@@ -123,6 +125,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <BoxPanel initial={boxes} runs={boxRuns} products={products} slots={slots.filter((s) => s.is_active && s.segment !== "business")} addresses={addresses} areas={areas}
           settings={{ min_order_retail: settings.min_order_retail, min_order_business: settings.min_order_business, free_delivery_retail: settings.free_delivery_retail, free_delivery_business: settings.free_delivery_business, cutoff_time: settings.cutoff_time }}
           firstDate={availableDates(settings, nowJakarta())[0]} presets={presets} preselect={sp.langganan ?? null} phone={customer.phone} />
+        {vapid() && <PushOptIn publicKey={vapid()!.publicKey} scope={null} />}
         <div className="grid gap-4 md:grid-cols-2">
           <AddressBook addresses={addresses} areas={areas} />
           <ProfileCard name={customer.name} marketing={customer.marketing_opt_in} />
@@ -163,6 +166,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       </div>
       {orders[0] && <div className="card flex flex-wrap items-center justify-between gap-3 p-5"><div><p className="font-bold text-ocean-950">{fmt(t.account.reorderLike, { date: formatDate(orders[0].delivery_date, "short", locale) })}</p><p className="text-xs text-mute">{orders[0].items.map((i) => `${i.product_name} ${i.qty_ordered} ${i.unit}`).join(" · ")}</p></div><ReorderButton order={orders[0]} /></div>}
       <TermsCard account={account} ledger={ledger} blocked={blocked} products={products} locale={locale} />
+      {vapid() && <PushOptIn publicKey={vapid()!.publicKey} scope={null} />}
       {account.status === "approved" && <StandingOrdersPanel initial={standing} runs={runs} products={products} slots={businessSlots} payments={allowedPayments(account)} account={account} firstDate={firstDate} presets={presets} />}
       <section>
         <h2 className="mb-3 font-bold text-ocean-950">{t.account.history}</h2>

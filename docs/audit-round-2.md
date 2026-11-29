@@ -1126,3 +1126,85 @@ Item D1 of `docs/strategic-assessment-2.md`: staff roles, the driver's view and 
 4. Stop sharing the owner password. If it has been shared, change it in Supabase (Authentication, Users).
 5. Check **Aktivitas** now and then, above all after price changes and cancellations.
 6. For the cleaning partner: when there are prep notes, Belanja subuh shows "Lembar persiapan". Send the link by WhatsApp each morning.
+
+## 20. Implemented after approval: app notifications as a channel next to WhatsApp
+
+Item O4 of the first assessment, recommended as #4 in `docs/strategic-assessment-2.md`.
+
+**Purpose:** every automatic order update is a WhatsApp template message, and Meta charges for those.
+- Third-party sources put Indonesia's October 2026 rate card at US$0.0250 (about Rp357) per utility message, plus 11% VAT ([Chatmaxima](https://chatmaxima.com/whatsapp-api-pricing/indonesia/), [Bigin](https://www.bigin.com/articles/whatsapp-business-api-pricing-update.html), [Flowcall](https://www.flowcall.co/blog/whatsapp-business-api-pricing)). They disagree on whether replies inside the 24-hour customer-service window are still free.
+- I could not open Meta's own rate card to confirm.
+- At up to six updates per household order (received, invoice, paid, out for delivery, delivered, sometimes a reminder), that is roughly Rp2,000–2,400 per order.
+
+App notifications (web push) carry the same updates for free to customers who switch them on.
+
+### What it does
+
+**Customers**
+- The order tracking page (while the order is open) shows "Kabar pesanan lewat notifikasi" with a button to turn them on. That browser then receives that order's updates.
+- A signed-in household or restaurant account page offers the same for every order from the account's number.
+- Once a browser has notifications on, opening another order's tracking page links that order too, without asking again.
+- It works on Android and on computers (Chrome, Edge, Firefox). On iPhone it works only when the shop is added to the Home Screen; the panel explains how instead of showing a button that cannot work.
+- Customers can turn notifications off from the same panel.
+- Tapping a notification opens the order's tracking page. The service worker opens only pages on this site.
+
+**The owner (Pengaturan)**
+- Each automatic message type now has a channel next to its on/off switch.
+
+| Channel | What happens |
+|---|---|
+| WhatsApp saja | As before |
+| Notifikasi dulu, WhatsApp bila tidak ada | Sent as a notification when the customer has one and the push service accepts it. Otherwise it goes by WhatsApp (or waits in Pesan WA to send by hand) |
+| Notifikasi saja | Sent as a notification, or not at all; the outbox row says "Dilewati" with the reason |
+
+- Defaults:
+  - *Notification first:* order received, payment received, out for delivery, delivered, standing order created, back in stock.
+  - *WhatsApp only:* the final invoice, payment reminder, cancellation, guarantee decision and restaurant statement. These ask the customer to pay or act, so a missed notification costs more than the message.
+- A field for the cost of one WhatsApp message (default Rp396, VAT included) feeds the estimate below.
+
+**Pesan WA**
+- This month's counts: WhatsApp messages sent with their estimated cost, messages sent as notifications instead and what they saved, messages sent by hand, and the number of devices with notifications on.
+- A message delivered as a notification is listed as "Notifikasi aplikasi" and is never sent again by WhatsApp. It keeps the same outbox row, so the one-message-per-event rule still holds.
+
+**Sistem** shows whether the VAPID keys are set.
+
+### How it works
+
+- `src/lib/notify/channels.ts` holds the channel rules, defaults, push-service allowlist and the monthly estimate.
+- `src/lib/notify/push.ts` sends one notification:
+  - the `web-push` library encrypts the message for the browser (aes128gcm) and signs it with the shop's VAPID key;
+  - the request is sent with `fetch`, with an 8-second timeout;
+  - a push service that answers 404 or 410 means the browser unsubscribed, and its rows are removed.
+- In `notify()`, a message with a notification channel is written to the outbox as "sending" so the retry sweep leaves it alone. The notification is tried; the row then becomes "pushed", "skipped", or goes on to WhatsApp exactly as before.
+- `/api/push` links or unlinks a browser:
+  - **Order links** need the order code and phone, as the tracking page does.
+  - **Phone links** need a signed-in household or restaurant session. Nobody can receive another person's updates by typing their number.
+  - **Requests:** only same-origin requests are accepted, and they are rate-limited.
+  - **Endpoints:** only the browsers' push services are accepted (Google, Mozilla, Microsoft, Apple; https only, no other ports). The server never posts to an address a visitor chooses.
+- Table `push_subscriptions`:
+  - one row per browser and scope;
+  - order links are removed with their order;
+  - deleting a household account removes the browsers linked to its number.
+- Migration `021_notification_channels.sql`.
+
+### Not done, and why
+
+- **Wait for a notification to be read, then fall back to WhatsApp:** a push service accepting a message does not prove the customer saw it. Waiting and then sending WhatsApp would need a scheduled check per message and reports of notifications being opened. Instead, messages that need action stay on WhatsApp by default. If a customer misses notifications, the owner can switch that message type back to WhatsApp in one click.
+- **Marketing notifications:** none are sent. The same channel could carry offers later, but they need their own consent, separate from order updates.
+
+### Tests
+
+- **SQL suite, section 35:**
+  - a browser is linked to an order or a phone, never both or neither, and only once per scope;
+  - endpoint format;
+  - order links go with their order and phone links stay;
+  - the new "pushed" status, and an unknown status refused;
+  - the cost range.
+- **Rules test: 137 checks** (10 new). They cover:
+  - defaults and the owner's choice;
+  - unknown channels ignored;
+  - the push-service allowlist, including plain http, look-alike hosts, internal addresses and other ports;
+  - the test-origin exception;
+  - key validation;
+  - the monthly estimate;
+  - links on the demo data layer.

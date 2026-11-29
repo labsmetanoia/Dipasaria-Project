@@ -44,6 +44,8 @@ export const seedSettings: Settings = {
   legal_name: null,
   target_margin_retail: 20,
   target_margin_business: 12,
+  notify_channels: {},
+  wa_cost_idr: 396,
 };
 
 export const seedCategories: Category[] = [

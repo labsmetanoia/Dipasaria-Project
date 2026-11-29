@@ -281,7 +281,7 @@ create table if not exists wa_messages (
   template text not null,
   params jsonb not null default '[]'::jsonb,
   body text not null,
-  status text not null default 'queued' check (status in ('queued','sending','sent','failed','manual','skipped')),
+  status text not null default 'queued' check (status in ('queued','sending','sent','failed','manual','skipped','pushed')),
   provider_id text,
   error text,
   attempts int not null default 0,
@@ -637,6 +637,30 @@ alter table business_accounts add column if not exists tax_address text;
 -- Daily pricing: the gross margin each price list aims for (Harga hari ini suggests prices from the morning's cost)
 alter table settings add column if not exists target_margin_retail numeric not null default 20;
 alter table settings add column if not exists target_margin_business numeric not null default 12;
+-- App notifications (web push) as a free channel next to WhatsApp, chosen per message type. A browser is linked to one
+-- order (from its tracking page, which needs the order code and phone) or to a phone number (only from a signed-in
+-- household or restaurant account, so nobody can receive another person's updates). Messages delivered this way are
+-- kept in the outbox with status 'pushed'.
+alter table settings add column if not exists notify_channels jsonb not null default '{}'::jsonb;
+alter table settings add column if not exists wa_cost_idr numeric not null default 396;
+create table if not exists push_subscriptions (
+  id text primary key default new_id('ps'),
+  endpoint text not null check (endpoint ~ '^https?://' and length(endpoint) <= 1000),
+  p256dh text not null check (length(p256dh) between 80 and 100),
+  auth text not null check (length(auth) between 16 and 30),
+  order_id text references orders(id) on delete cascade,
+  phone text,
+  created_at timestamptz not null default now(),
+  last_ok_at timestamptz,
+  constraint push_subscriptions_scope check ((order_id is null) <> (phone is null))
+);
+create unique index if not exists push_subscriptions_key on push_subscriptions(endpoint, coalesce(order_id, ''), coalesce(phone, ''));
+create index if not exists push_subscriptions_order_idx on push_subscriptions(order_id) where order_id is not null;
+create index if not exists push_subscriptions_phone_idx on push_subscriptions(phone) where phone is not null;
+do $$ begin
+  alter table wa_messages drop constraint if exists wa_messages_status_check;
+  alter table wa_messages add constraint wa_messages_status_check check (status in ('queued','sending','sent','failed','manual','skipped','pushed'));
+end $$;
 -- Lot on each order line (chosen at packing when a product has several lots that day; filled in automatically when it
 -- has one, at the latest when the order leaves). Core temperature at packing and at dispatch, per order.
 alter table order_items add column if not exists lot_code text;
@@ -800,7 +824,8 @@ begin
     ('business_accounts', 'accounts_discount_range', 'check (discount_pct between 0 and 100)'),
     ('settings', 'settings_cutoff_format', 'check (cutoff_time ~ ''^([01][0-9]|2[0-3]):[0-5][0-9]$'')'),
     ('settings', 'settings_payment_window_range', 'check (payment_window_minutes between 0 and 10080)'),
-    ('settings', 'settings_target_margin_range', 'check (target_margin_retail between 0 and 80 and target_margin_business between 0 and 80)')
+    ('settings', 'settings_target_margin_range', 'check (target_margin_retail between 0 and 80 and target_margin_business between 0 and 80)'),
+    ('settings', 'settings_wa_cost_range', 'check (wa_cost_idr between 0 and 100000)')
   ) as t(tbl, name, def) loop
     if not exists (select 1 from pg_constraint where conname = c.name) then
       execute format('alter table %I add constraint %I %s not valid', c.tbl, c.name, c.def);
@@ -824,7 +849,7 @@ create index if not exists customer_sessions_expires_idx on customer_sessions(ex
 do $$
 declare t text;
 begin
-  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents','staff','staff_login_codes','staff_sessions','activity_log']) loop
+  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents','staff','staff_login_codes','staff_sessions','activity_log','push_subscriptions']) loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists admin_all on %I', t);
     execute format('create policy admin_all on %I for all to authenticated using (is_admin()) with check (is_admin())', t);

@@ -64,6 +64,7 @@ jobs:
       DEMO_MODE: "1"
       DEMO_ADMIN_PASSWORD: dipasaria
       CRON_SECRET: cron-test
+      PUSH_TEST_ORIGIN: http://127.0.0.1:4030 # the main suite runs a stand-in push service here
     steps:
       - uses: actions/checkout@v6
       - run: npm ci

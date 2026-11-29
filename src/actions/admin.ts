@@ -22,6 +22,7 @@ import { fromDataUrl, sniffMime } from "@/lib/lots";
 import { putFile, removeFile } from "@/lib/media";
 import { buildBrief } from "@/lib/brief";
 import { alert } from "@/lib/monitor";
+import { cleanChannels } from "@/lib/notify/channels";
 
 export type ActionResult<T = void> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -257,6 +258,12 @@ export async function updateSettingsAction(patch: Partial<Settings>) {
     patch = { ...patch, [k]: Math.round(m * 10) / 10 };
   }
   if (patch.legal_name !== undefined) patch = { ...patch, legal_name: String(patch.legal_name ?? "").trim().slice(0, 120) || null };
+  if (patch.notify_channels !== undefined) patch = { ...patch, notify_channels: cleanChannels(patch.notify_channels) };
+  if (patch.wa_cost_idr !== undefined) {
+    const c = Math.round(Number(patch.wa_cost_idr));
+    if (!Number.isFinite(c) || c < 0 || c > 100000) return wrap({ ok: false as const, error: "Biaya per pesan WhatsApp harus 0–100.000 rupiah." });
+    patch = { ...patch, wa_cost_idr: c };
+  }
   if (patch.terms_grace_days !== undefined) {
     const g = Math.round(Number(patch.terms_grace_days));
     if (!Number.isFinite(g) || g < 0 || g > 60) return wrap({ ok: false as const, error: "Toleransi jatuh tempo harus 0–60 hari." });

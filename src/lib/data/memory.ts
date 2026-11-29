@@ -37,7 +37,7 @@ import type {
   Variant,
 } from "../types";
 import type { Repo, Result, SalesRow } from "./repo";
-import type { ActivityEntry, StaffMember } from "../types";
+import type { ActivityEntry, PushSubscriptionRow, StaffMember } from "../types";
 import { seedAccounts, seedAreas, seedCampaigns, seedCategories, seedProducts, seedPromos, seedSettings, seedSlots } from "./seed";
 import { availableDates, lineTotal, quote, segmentOf, slotsForSegment, unitPrice } from "../pricing";
 import { addDays, isValidPhone, jam, jamRange, normalizePhone, nowJakarta } from "../format";
@@ -320,6 +320,7 @@ gs.__dpStaff ??= {
   codes: new Map(), sessions: new Map(), activity: [],
 };
 const team = gs.__dpStaff;
+const pushSubs: PushSubscriptionRow[] = ((globalThis as typeof globalThis & { __dpPush?: PushSubscriptionRow[] }).__dpPush ??= []);
 const supplierDocs: SupplierDocument[] = ((globalThis as typeof globalThis & { __dpDocs?: SupplierDocument[] }).__dpDocs ??= []);
 // Demo buying log: this morning's and an earlier auction, so Harga hari ini has costs to work from in demo mode.
 if (!g.__dpMem.purchasesSeeded) {
@@ -1217,6 +1218,8 @@ export const memoryRepo: Repo = {
   },
   async deleteCustomer(id) {
     const i = customers.findIndex((x) => x.id === id);
+    // browsers linked to the account's number stop receiving its orders' notifications
+    if (i >= 0) for (let j = pushSubs.length - 1; j >= 0; j--) if (pushSubs[j].phone === customers[i].phone) pushSubs.splice(j, 1);
     if (i >= 0) customers.splice(i, 1);
     for (let j = addresses.length - 1; j >= 0; j--) if (addresses[j].customer_id === id) addresses.splice(j, 1);
     const store = getStore(); // weekly boxes go with the account (as the database cascade does)
@@ -1386,6 +1389,32 @@ export const memoryRepo: Repo = {
   async listOrdersPastPayBy() {
     const now = Date.now();
     return clone(getStore().orders.filter((o) => o.pay_by && Date.parse(o.pay_by) < now && o.payment_status === "unpaid" && (o.status === "new" || o.status === "confirmed")));
+  },
+
+  async savePushSubscription(x) {
+    const phone = x.phone ? normalizePhone(x.phone) : null;
+    let row = pushSubs.find((r) => r.endpoint === x.endpoint && r.order_id === (x.order_id ?? null) && r.phone === phone);
+    if (row) Object.assign(row, { p256dh: x.p256dh, auth: x.auth });
+    else { row = { id: newId("ps"), endpoint: x.endpoint, p256dh: x.p256dh, auth: x.auth, order_id: x.order_id ?? null, phone, created_at: new Date().toISOString(), last_ok_at: null }; pushSubs.push(row); }
+    return clone(row);
+  },
+  async pushTargets(t) {
+    const phone = t.phone ? normalizePhone(t.phone) : null;
+    const seen = new Set<string>();
+    return clone(pushSubs.filter((r) => ((t.orderId && r.order_id === t.orderId) || (phone && r.phone === phone)) && !seen.has(r.endpoint) && (seen.add(r.endpoint), true)));
+  },
+  async deletePushEndpoint(endpoint) {
+    for (let i = pushSubs.length - 1; i >= 0; i--) if (pushSubs[i].endpoint === endpoint) pushSubs.splice(i, 1);
+  },
+  async markPushOk(ids) {
+    const at = new Date().toISOString();
+    for (const r of pushSubs) if (ids.includes(r.id)) r.last_ok_at = at;
+  },
+  async countPushSubscriptions() {
+    return { browsers: new Set(pushSubs.map((r) => r.endpoint)).size, phones: new Set(pushSubs.filter((r) => r.phone).map((r) => r.phone)).size };
+  },
+  async waStatusesSince(since) {
+    return wa.filter((m) => m.created_at >= since).map((m) => ({ status: m.status }));
   },
 
   async listStaff() {

@@ -44,7 +44,13 @@ export interface Settings {
   /** gross margin (%) the household and wholesale prices aim for; Harga hari ini suggests prices to keep them */
   target_margin_retail: number;
   target_margin_business: number;
+  /** per message type: WhatsApp only, app notification first with WhatsApp as fallback, or app notification only */
+  notify_channels: Partial<Record<WaKind, NotifyChannel>>;
+  /** what one WhatsApp message costs (rupiah, with VAT), for the estimate on Pesan WA */
+  wa_cost_idr: number;
 }
+
+export type NotifyChannel = "wa" | "push_first" | "push";
 
 export interface Category {
   id: string;
@@ -489,7 +495,8 @@ export interface WaMessage {
   params: string[];
   body: string;
   /** "sending" = claimed by one process while the API call is in flight (prevents double sends). */
-  status: "queued" | "sending" | "sent" | "failed" | "manual" | "skipped";
+  /** "pushed" = delivered as an app notification instead of WhatsApp (no WhatsApp charge). */
+  status: "queued" | "sending" | "sent" | "failed" | "manual" | "skipped" | "pushed";
   provider_id: string | null;
   error: string | null;
   attempts: number;
@@ -710,4 +717,17 @@ export interface ActivityEntry {
   action: string;
   target: string;
   detail: Record<string, unknown>;
+}
+
+/** A browser that receives app notifications, linked to one order (from its tracking page) or to a phone number
+ *  (from a signed-in household or restaurant account). */
+export interface PushSubscriptionRow {
+  id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  order_id: string | null;
+  phone: string | null;
+  created_at: string;
+  last_ok_at: string | null;
 }

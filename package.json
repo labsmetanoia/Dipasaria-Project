@@ -2,7 +2,7 @@
   "name": "dipasaria-platform",
   "version": "0.1.0",
   "private": true,
-  "description": "Dipasaria \u2014 seafood-led protein commerce platform for Jakarta: corporate site, PWA storefront and back-office in one Next.js app on Supabase.",
+  "description": "Dipasaria — seafood-led protein commerce platform for Jakarta: corporate site, PWA storefront and back-office in one Next.js app on Supabase.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -22,6 +22,7 @@
     "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "web-push": "^4.0.0",
     "zustand": "^5.0.3"
   },
   "devDependencies": {
@@ -32,6 +33,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.28",
     "jiti": "^2.7.0",

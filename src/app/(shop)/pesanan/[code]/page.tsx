@@ -9,6 +9,8 @@ import { boxSkippable } from "@/lib/standing";
 import { availableDates } from "@/lib/pricing";
 import { nowJakarta } from "@/lib/format";
 import { NOINDEX } from "@/lib/seo";
+import { PushOptIn } from "@/components/shop/PushOptIn";
+import { vapid } from "@/lib/notify/push";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pesanan", robots: NOINDEX };
@@ -30,5 +32,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const rating = given ? { stars: given.stars, comment: given.comment } : order.status === "completed" && Date.now() < deliveredAt + RATING_WINDOW_DAYS * 86400_000 ? ("open" as const) : null;
   // an order created from a household's weekly box can be skipped by the customer until the cut-off for its delivery day
   const box = order.segment === "retail" && order.client_ref?.startsWith("so:") ? { skippable: boxSkippable(order, availableDates(settings, nowJakarta())) } : null;
-  return <div className="container-x max-w-3xl py-8 md:py-12"><OrderTracking order={order} settings={settings} isNew={baru === "1"} qrisAuto={qrisAutoEnabled()} vaBanks={availableVaBanks()} claims={claims} claimUntil={claimUntil} box={box} rating={rating} /></div>;
+  // app notifications for an order still on its way (free for the shop; WhatsApp is the fallback)
+  const keys = order.status !== "completed" && order.status !== "cancelled" ? vapid() : null;
+  return (
+    <div className="container-x max-w-3xl space-y-5 py-8 md:py-12">
+      <OrderTracking order={order} settings={settings} isNew={baru === "1"} qrisAuto={qrisAutoEnabled()} vaBanks={availableVaBanks()} claims={claims} claimUntil={claimUntil} box={box} rating={rating} />
+      {keys && <PushOptIn publicKey={keys.publicKey} scope={{ code: order.code, phone: order.phone }} />}
+    </div>
+  );
 }

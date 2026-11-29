@@ -691,5 +691,19 @@ begin
   insert into activity_log (actor_id, actor_name, role, action, target, detail) values ('owner:demo', 'Pemilik', 'owner', 'prices.daily', '3 ukuran', '{"changes": []}');
   if (select id from activity_log where action = 'prices.daily') !~ '^al' then raise exception 'activity ids'; end if;
 
+
+  -- app notifications: a browser is linked to an order or a phone, never both or neither; one row per browser and scope
+  insert into push_subscriptions (endpoint, p256dh, auth, order_id) values ('https://fcm.googleapis.com/fcm/send/x1', repeat('B', 87), repeat('a', 22), oid);
+  perform _expect_error(format($q$insert into push_subscriptions (endpoint, p256dh, auth, order_id) values ('https://fcm.googleapis.com/fcm/send/x1', repeat('B', 87), repeat('a', 22), '%s')$q$, oid), 'push_subscriptions_key');
+  perform _expect_error($q$insert into push_subscriptions (endpoint, p256dh, auth) values ('https://fcm.googleapis.com/fcm/send/x2', repeat('B', 87), repeat('a', 22))$q$, 'push_subscriptions_scope');
+  perform _expect_error(format($q$insert into push_subscriptions (endpoint, p256dh, auth, order_id, phone) values ('https://fcm.googleapis.com/fcm/send/x3', repeat('B', 87), repeat('a', 22), '%s', '6281200000001')$q$, oid), 'push_subscriptions_scope');
+  perform _expect_error($q$insert into push_subscriptions (endpoint, p256dh, auth, phone) values ('ftp://x', repeat('B', 87), repeat('a', 22), '6281200000001')$q$, 'push_subscriptions_endpoint_check');
+  insert into push_subscriptions (endpoint, p256dh, auth, phone) values ('https://fcm.googleapis.com/fcm/send/x1', repeat('B', 87), repeat('a', 22), '6281200000001');
+  delete from orders where id = oid;
+  if (select count(*) from push_subscriptions where endpoint = 'https://fcm.googleapis.com/fcm/send/x1') <> 1 then raise exception 'an order link goes with its order, a phone link stays'; end if;
+  insert into wa_messages (id, kind, dedupe, phone, template, body, status) values ('wa_push_t', 'restock', 'x', '6281200000001', 't', 'b', 'pushed');
+  perform _expect_error($q$insert into wa_messages (id, kind, dedupe, phone, template, body, status) values ('wa_push_t2', 'restock', 'y', '6281200000001', 't', 'b', 'carrier-pigeon')$q$, 'wa_messages_status_check');
+  perform _expect_error($q$update settings set wa_cost_idr = -1$q$, 'settings_wa_cost_range');
+
   raise notice 'all assertions passed';
 end $$;

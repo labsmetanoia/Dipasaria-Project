@@ -15,6 +15,7 @@ const STATUS: Record<WaMessage["status"], [string, string]> = {
   failed: ["Gagal", "bg-coral-50 text-gold-ink"],
   manual: ["Kirim manual", "bg-warn-50 text-warn-600"],
   skipped: ["Dilewati", "bg-sand-100 text-ink/70"],
+  pushed: ["Notifikasi aplikasi", "bg-success-50 text-tide-700"],
 };
 
 /** Automatic WhatsApp messages with their status; manual and failed ones can be sent from here with one tap. */

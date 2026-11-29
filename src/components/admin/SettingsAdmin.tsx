@@ -1,13 +1,14 @@
 "use client";
 import { useState, useTransition } from "react";
 import { Check, Loader2, Plus } from "lucide-react";
-import type { DeliveryArea, DeliverySlot, Settings, WaKind } from "@/lib/types";
+import type { DeliveryArea, DeliverySlot, NotifyChannel, Settings, WaKind } from "@/lib/types";
+import { CHANNEL_LABEL, channelFor } from "@/lib/notify/channels";
 import { updateSettingsAction, upsertAreaAction, upsertSlotAction } from "@/actions/admin";
 import { Field } from "@/components/ui";
 
 
 const WA_EVENT_LIST: Array<[WaKind, string]> = [["received", "Pesanan diterima"], ["invoice", "Tagihan akhir setelah ditimbang"], ["paid", "Pembayaran diterima"], ["delivering", "Dalam pengiriman"], ["reminder", "Pengingat pembayaran (30 menit sebelum batas)"], ["cancelled", "Pesanan dibatalkan"], ["standing", "Pesanan rutin dibuat (restoran) dan kotak mingguan (rumah tangga)"], ["delivered", "Pesanan sudah diterima (dengan tautan garansi)"], ["claim", "Keputusan laporan garansi"], ["restock", "Produk tersedia lagi (untuk yang minta dikabari)"]];
-export function SettingsAdmin({ settings: initial, areas: a0, slots: s0 }: { settings: Settings; areas: DeliveryArea[]; slots: DeliverySlot[] }) {
+export function SettingsAdmin({ settings: initial, areas: a0, slots: s0, push = false }: { settings: Settings; areas: DeliveryArea[]; slots: DeliverySlot[]; /** app notifications can be sent (VAPID keys set) */ push?: boolean }) {
   const [s, setS] = useState(initial);
   const [areas, setAreas] = useState(a0);
   const [slots, setSlots] = useState(s0);
@@ -59,13 +60,28 @@ export function SettingsAdmin({ settings: initial, areas: a0, slots: s0 }: { set
           <Field label="Cadangan pembelian ikan segar (%)" hint="Rencana bisnis: mulai 5%, sesuaikan dengan data susut Gate A."><input className="input" type="number" value={s.catch_weight_buffer_pct} onChange={(e) => set("catch_weight_buffer_pct", Number(e.target.value))} /></Field>
         </div>
         <fieldset className="border border-line p-3">
-          <legend className="px-1 text-sm font-semibold">Pesan WhatsApp otomatis ke pelanggan</legend>
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {WA_EVENT_LIST.map(([k, label]) => (
-              <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-ocean-950" checked={(s.wa_events ?? []).includes(k)} onChange={(e) => set("wa_events", e.target.checked ? [...new Set([...(s.wa_events ?? []), k])] : (s.wa_events ?? []).filter((x) => x !== k))} />{label}</label>
-            ))}
+          <legend className="px-1 text-sm font-semibold">Kabar otomatis ke pelanggan: WhatsApp atau notifikasi aplikasi</legend>
+          <div className="space-y-1.5" data-channels>
+            {WA_EVENT_LIST.map(([k, label]) => {
+              const on = (s.wa_events ?? []).includes(k);
+              return (
+                <div key={k} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <label className="flex items-center gap-2"><input type="checkbox" className="accent-ocean-950" checked={on} onChange={(e) => set("wa_events", e.target.checked ? [...new Set([...(s.wa_events ?? []), k])] : (s.wa_events ?? []).filter((x) => x !== k))} />{label}</label>
+                  {on && (
+                    <select className="input w-auto py-1 text-xs" aria-label={`Saluran: ${label}`} value={channelFor(s, k)} onChange={(e) => set("notify_channels", { ...(s.notify_channels ?? {}), [k]: e.target.value as NotifyChannel })}>
+                      {(Object.keys(CHANNEL_LABEL) as NotifyChannel[]).map((c) => <option key={c} value={c}>{CHANNEL_LABEL[c]}</option>)}
+                    </select>
+                  )}
+                </div>
+              );
+            })}
           </div>
           <p className="mt-2 text-xs text-mute">Hanya untuk pelanggan yang setuju menerima kabar di checkout. Tanpa API WhatsApp, pesan menunggu di menu Pesan WA untuk dikirim dengan satu ketukan.</p>
+          <p className="mt-1 text-xs text-mute">
+            Notifikasi aplikasi gratis, tetapi hanya sampai ke pelanggan yang menyalakannya di halaman pesanan atau akun (Android, komputer, dan iPhone bila toko ditambahkan ke Layar Utama). “Notifikasi dulu” mengirim WhatsApp bila pelanggan belum menyalakannya. Tagihan, pengingat bayar dan pembatalan sebaiknya tetap lewat WhatsApp.
+            {!push && <b className="text-gold-ink"> Notifikasi aplikasi belum aktif: isi VAPID_PUBLIC_KEY dan VAPID_PRIVATE_KEY (lihat Sistem). Sampai itu, semua pesan lewat WhatsApp.</b>}
+          </p>
+          <div className="mt-3 max-w-xs"><Field label="Biaya per pesan WhatsApp (Rp, termasuk PPN)" hint="Untuk perkiraan biaya di menu Pesan WA."><input className="input" inputMode="numeric" value={s.wa_cost_idr ?? 396} onChange={(e) => set("wa_cost_idr", num(e.target.value))} /></Field></div>
         </fieldset>
         {err && <p className="text-sm text-gold-ink">{err}</p>}
         <button onClick={save} disabled={pending} className="btn-primary">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : saved ? <><Check className="h-4 w-4" /> Tersimpan</> : "Simpan pengaturan"}</button>

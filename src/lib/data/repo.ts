@@ -20,6 +20,7 @@ import type {
   ClaimReason,
   Purchase,
   ActivityEntry,
+  PushSubscriptionRow,
   StaffLoginResult,
   StaffMember,
   StaffRole,
@@ -295,6 +296,18 @@ export interface Repo {
   logActivity(e: Omit<ActivityEntry, "id" | "at">): Promise<void>;
   /** Newest first. */
   listActivity(filter?: { actorId?: string; action?: string; from?: string; limit?: number }): Promise<ActivityEntry[]>;
+
+  // App notifications (web push)
+  /** Link a browser to an order or a phone number; the same browser and scope again only refreshes its keys. */
+  savePushSubscription(s: Pick<PushSubscriptionRow, "endpoint" | "p256dh" | "auth" | "order_id" | "phone">): Promise<PushSubscriptionRow>;
+  /** Browsers to notify about an order: linked to it, or to its phone number. One row per browser. */
+  pushTargets(t: { orderId?: string | null; phone?: string | null }): Promise<PushSubscriptionRow[]>;
+  /** The browser turned notifications off, or the push service says it is gone. */
+  deletePushEndpoint(endpoint: string): Promise<void>;
+  markPushOk(ids: string[]): Promise<void>;
+  countPushSubscriptions(): Promise<{ browsers: number; phones: number }>;
+  /** Outbox messages since a moment, reduced to their status (for the monthly estimate). */
+  waStatusesSince(since: string): Promise<Array<{ status: WaMessage["status"] }>>;
 
   // Visit funnel (anonymous daily counters; no visitor id is stored)
   trackEvent(event: FunnelEvent, productId?: string): Promise<void>;

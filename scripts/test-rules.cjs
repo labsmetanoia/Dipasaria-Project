@@ -364,6 +364,25 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
   const acts = await repo.listActivity({ action: "settings.update", limit: 5 });
   check(acts.length >= 1 && acts[0].detail.cutoff_time[1] === "19:00" && /^al/.test(acts[0].id), "the activity log keeps who changed what, newest first");
 
+  // ---------- notification channels ----------
+  const Ch = await jiti.import("../src/lib/notify/channels.ts");
+  check(Ch.channelFor({ notify_channels: {} }, "delivering") === "push_first" && Ch.channelFor({ notify_channels: {} }, "reminder") === "wa" && Ch.channelFor({ notify_channels: {} }, "invoice") === "wa", "by default news goes by notification first, money and problems by WhatsApp");
+  check(Ch.channelFor({ notify_channels: { reminder: "push" } }, "reminder") === "push" && Ch.channelFor({ notify_channels: { paid: "sms" } }, "paid") === "push_first", "the owner's choice wins; an unknown channel falls back to the default");
+  check(JSON.stringify(Ch.cleanChannels({ paid: "wa", bogus: "push", invoice: "fax", restock: "push" })) === JSON.stringify({ paid: "wa", restock: "push" }), "only known message types and channels are stored");
+  check(Ch.endpointAllowed("https://fcm.googleapis.com/fcm/send/abc") && Ch.endpointAllowed("https://updates.push.services.mozilla.com/wpush/v2/x") && Ch.endpointAllowed("https://web.push.apple.com/QG") && Ch.endpointAllowed("https://wns2-par02p.notify.windows.com/w/?token=x"), "the browsers' push services are accepted");
+  check(!Ch.endpointAllowed("http://fcm.googleapis.com/x") && !Ch.endpointAllowed("https://fcm.googleapis.com.evil.io/x") && !Ch.endpointAllowed("https://169.254.169.254/latest") && !Ch.endpointAllowed("https://fcm.googleapis.com:8443/x") && !Ch.endpointAllowed("javascript:alert(1)"), "anything else is refused (no plain http, look-alike hosts, internal addresses or other ports)");
+  check(Ch.endpointAllowed("http://127.0.0.1:4030/sub/1", "http://127.0.0.1:4030") && !Ch.endpointAllowed("http://127.0.0.1:4031/sub/1", "http://127.0.0.1:4030"), "a test push service is accepted only at the configured origin");
+  check(Ch.keysValid("B".repeat(87), "a".repeat(22)) && !Ch.keysValid("B".repeat(20), "a".repeat(22)) && !Ch.keysValid("B".repeat(87), "a a"), "browser keys are checked for length and characters");
+  const cs = Ch.channelStats([{ status: "sent" }, { status: "sent" }, { status: "pushed" }, { status: "manual" }, { status: "skipped" }], 396);
+  check(cs.wa === 2 && cs.pushed === 1 && cs.manual === 1 && cs.waCost === 792 && cs.saved === 396, "the monthly estimate counts WhatsApp sent, notifications and what they saved");
+  // demo data layer: browsers linked to an order and to a phone, one row per browser, removal
+  await repo.savePushSubscription({ endpoint: "https://fcm.googleapis.com/fcm/send/t1", p256dh: "B".repeat(87), auth: "a".repeat(22), order_id: "o_push", phone: null });
+  await repo.savePushSubscription({ endpoint: "https://fcm.googleapis.com/fcm/send/t1", p256dh: "B".repeat(87), auth: "a".repeat(22), order_id: null, phone: "0812 9999 7001" });
+  await repo.savePushSubscription({ endpoint: "https://fcm.googleapis.com/fcm/send/t2", p256dh: "C".repeat(87), auth: "b".repeat(22), order_id: null, phone: "6281299997001" });
+  check((await repo.pushTargets({ orderId: "o_push", phone: "6281299997001" })).length === 2 && (await repo.pushTargets({ orderId: "o_other", phone: null })).length === 0, "an order reaches browsers linked to it or to its number, each once");
+  await repo.deletePushEndpoint("https://fcm.googleapis.com/fcm/send/t1");
+  check((await repo.pushTargets({ orderId: "o_push", phone: "6281299997001" })).length === 1, "switching a browser off removes all its links");
+
   console.log(fails ? `\n${fails} FAILURES` : `\nALL RULES CHECKS PASSED (${oks})`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

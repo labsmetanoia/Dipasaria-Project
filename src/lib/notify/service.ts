@@ -1,6 +1,7 @@
-// Automatic WhatsApp messages to customers: each order event is written to an outbox (wa_messages) once, then sent
-// through the WhatsApp Cloud API. Without API credentials the message waits in Back-office → Pesan WA, where it can
-// be sent by hand with one tap (wa.me with the same text).
+// Automatic messages to customers: each order event is written to an outbox (wa_messages) once, then sent through the
+// WhatsApp Cloud API. Without API credentials the message waits in Back-office → Pesan WA, where it can be sent by hand
+// with one tap (wa.me with the same text). Per message type the owner can send it as an app notification first (free;
+// see channels.ts); a message delivered that way is kept with status "pushed" and no WhatsApp is sent.
 import "server-only";
 import type { Order, WaKind, WaMessage } from "../types";
 import { getRepo } from "../data";
@@ -12,6 +13,39 @@ import type { BusinessAccount } from "../types";
 import { SITE_URL } from "../config";
 import { nowJakarta } from "../format";
 import { cloudConfigured, sendTemplate } from "./cloud";
+import { channelFor, PUSH_TITLE } from "./channels";
+import { pushEnabled, pushTo } from "./push";
+import { trackingUrl } from "../wa";
+import type { NotifyChannel, WaKind as Kind } from "../types";
+
+/**
+ * Send a message just written to the outbox by its channel. With a notification channel the row is written as
+ * "sending" (so the retry sweep leaves it alone), the app notification is tried, and the row becomes "pushed",
+ * "skipped" (notification only, customer has none) or goes on to WhatsApp as usual.
+ */
+async function dispatch(msg: WaMessage, channel: NotifyChannel, target: { orderId?: string | null; phone?: string | null }, push: { kind: Kind; url: string; tag: string }): Promise<WaMessage> {
+  const repo = await getRepo();
+  if (msg.status === "sending") {
+    const n = await pushTo(target, { title: PUSH_TITLE[push.kind], body: msg.body, url: push.url, tag: push.tag });
+    if (n > 0) {
+      const patch = { status: "pushed" as const, provider_id: `push:${n}`, error: null, sent_at: new Date().toISOString() };
+      await repo.updateWa(msg.id, patch);
+      return { ...msg, ...patch };
+    }
+    if (channel === "push") {
+      const patch = { status: "skipped" as const, error: "Pelanggan belum menyalakan notifikasi aplikasi." };
+      await repo.updateWa(msg.id, patch);
+      return { ...msg, ...patch };
+    }
+    const status = cloudConfigured() ? ("queued" as const) : ("manual" as const);
+    await repo.updateWa(msg.id, { status });
+    msg = { ...msg, status };
+  }
+  return msg.status === "queued" ? deliver(msg) : msg;
+}
+
+/** The outbox status a new message starts with. */
+const initialStatus = (channel: NotifyChannel): WaMessage["status"] => (channel !== "wa" && pushEnabled() ? "sending" : cloudConfigured() ? "queued" : "manual");
 
 export function waApiEnabled(): boolean {
   return cloudConfigured();
@@ -26,13 +60,14 @@ export async function notify(orderOrId: Order | string, kind: WaKind, opts: { de
     const settings = await repo.getSettings();
     if (!(settings.wa_events ?? []).includes(kind)) return null;
     const t = TEMPLATES[kind];
+    const channel = channelFor(settings, kind);
     const params = buildParams(kind, order, { settings, gatewayQris: getGateway() !== null, reason: opts.reason, missing: opts.missing, decision: opts.decision });
     const msg = await repo.enqueueWa({
       id: newId("wa"), order_id: order.id, kind, dedupe: opts.dedupe ?? "", phone: order.phone, template: t.name, params,
-      body: render(t.body, params), status: cloudConfigured() ? "queued" : "manual",
+      body: render(t.body, params), status: initialStatus(channel),
     });
-    if (msg && msg.status === "queued") return await deliver(msg);
-    return msg;
+    if (!msg) return null;
+    return await dispatch(msg, channel, { orderId: order.id, phone: order.phone }, { kind, url: trackingUrl(order), tag: `${order.code}-${kind}` });
   } catch (e) {
     await reportError("action", e, { path: `notify/${kind}` });
     return null;
@@ -101,13 +136,15 @@ export async function notifyRestock(product: { id: string; name: string; slug: s
     if (!(settings.wa_events ?? []).includes("restock")) return 0;
     const phones = await repo.takeStockAlerts(product.id);
     const t = TEMPLATES.restock;
-    const params = restockParams(product.name, `${SITE_URL}/belanja/produk/${product.slug}`);
+    const url = `${SITE_URL}/belanja/produk/${product.slug}`;
+    const params = restockParams(product.name, url);
+    const channel = channelFor(settings, "restock");
     for (const phone of phones) {
       const msg = await repo.enqueueWa({
         id: newId("wa"), order_id: null, kind: "restock", dedupe: `${product.id}:${phone}:${nowJakarta().date}`, phone, template: t.name, params,
-        body: render(t.body, params), status: cloudConfigured() ? "queued" : "manual",
+        body: render(t.body, params), status: initialStatus(channel),
       });
-      if (msg && msg.status === "queued") await deliver(msg);
+      if (msg) await dispatch(msg, channel, { phone }, { kind: "restock", url, tag: `restock-${product.id}` });
     }
     return phones.length;
   } catch (e) {
