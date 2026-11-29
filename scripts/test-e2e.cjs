@@ -1381,7 +1381,12 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     check(/Rp/.test(total) && (await a.getByText("1 baris belum lengkap dan tidak ikut dipesan.").count()) === 1 && /±US\$0\.0\d/.test(await a.locator("[data-reader-cost]").innerText()), "the draft is priced at the restaurant's terms, the open line is left out, and the reading's cost is shown: " + total);
     await a.screenshot({ path: `${OUT}/97-admin-wa-order-reader-desktop.png`, fullPage: true });
     await a.locator('[data-draft-line="none"]').getByLabel("Hapus baris").click();
+    // this demo restaurant has overdue invoices by now, so tempo is refused (as at its own checkout): pay by transfer
+    await a.locator("[data-reader-draft]").getByLabel("Pembayaran").selectOption("transfer");
     await a.getByRole("button", { name: /Buat pesanan \(3 baris\)/ }).click();
+    await a.locator('[data-reader-draft] [role="status"], [data-reader-input] [role="alert"]').first().waitFor({ timeout: 15000 });
+    const alertText = await a.locator('[data-reader-input] [role="alert"]').allInnerTexts();
+    check(alertText.length === 0, "placing the checked draft succeeds" + (alertText.length ? ": " + alertText.join(" ") : ""));
     await a.getByText(/Pesanan DP-\d{6}-[A-Z0-9]{4} dibuat untuk RM Padang Sinar Minang/).waitFor({ timeout: 15000 });
     const waCode = (await a.locator("[data-reader-draft]").innerText()).match(/DP-\d{6}-[A-Z0-9]{4}/)[0];
     await a.getByRole("link", { name: "Buka pesanan" }).click();
