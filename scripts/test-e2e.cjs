@@ -1274,7 +1274,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     const mkSub = (path) => { const ecdh = crypto.createECDH("prime256v1"); ecdh.generateKeys(); const auth = crypto.randomBytes(16); return { ecdh, auth, json: { endpoint: "http://127.0.0.1:4030" + path, keys: { p256dh: ecdh.getPublicKey().toString("base64url"), auth: auth.toString("base64url") } } }; };
     const s1 = mkSub("/sub/1"), s2 = mkSub("/gone/2");
     const lotPhone = "6281377770104";
-    const cust = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const cust = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, permissions: ["notifications"] }); // headless Chromium denies notifications unless granted
     const cp = await cust.newPage();
     await cp.goto(BASE + `/pesanan/${lotCode}?hp=${lotPhone}`, { waitUntil: "networkidle" });
     await cp.locator("[data-push-optin]").waitFor({ timeout: 10000 });
