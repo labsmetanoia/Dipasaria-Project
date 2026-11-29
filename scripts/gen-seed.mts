@@ -8,6 +8,7 @@ const q = (v: unknown): string => {
   if (typeof v === "number") return String(v);
   if (typeof v === "boolean") return v ? "true" : "false";
   if (Array.isArray(v)) return `array[${v.map(q).join(",")}]::text[]`;
+  if (typeof v === "object") return `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb`;
   return `'${String(v).replace(/'/g, "''")}'`;
 };
 const row = (cols: string[], vals: unknown[]) => `(${vals.map(q).join(", ")})`;

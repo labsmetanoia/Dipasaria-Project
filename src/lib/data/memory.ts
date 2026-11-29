@@ -37,7 +37,7 @@ import type {
   Variant,
 } from "../types";
 import type { Repo, Result, SalesRow } from "./repo";
-import type { ActivityEntry, PushSubscriptionRow, StaffMember } from "../types";
+import type { ActivityEntry, GiftBatch, PushSubscriptionRow, StaffMember } from "../types";
 import { seedAccounts, seedAreas, seedCampaigns, seedCategories, seedProducts, seedPromos, seedSettings, seedSlots } from "./seed";
 import { availableDates, lineTotal, quote, segmentOf, slotsForSegment, unitPrice } from "../pricing";
 import { addDays, isValidPhone, jam, jamRange, normalizePhone, nowJakarta } from "../format";
@@ -66,6 +66,7 @@ interface Store {
   campaigns: Campaign[];
   refunds: Refund[];
   quotes: Quotation[];
+  giftBatches?: GiftBatch[];
 }
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -435,7 +436,7 @@ export const memoryRepo: Repo = {
     return getStore().orders.some((o) => o.phone === p && o.status !== "cancelled");
   },
 
-  async placeOrder(input, sessionAccount) {
+  async placeOrder(input, sessionAccount, batchId?: string) {
     const store = getStore();
     const now = nowJakarta();
     // the stored account is the authority (limit, terms, contract prices), not the copy from the session
@@ -463,7 +464,8 @@ export const memoryRepo: Repo = {
       { lines: input.lines, area_id: input.area_id, promo_code: input.promo_code, delivery_date: input.delivery_date },
     );
     if (q.errors.length) return fail(q.errors[0]);
-    if (!q.min_order_met) return fail(`Pesanan belum mencapai minimal pesanan Rp${q.min_order.toLocaleString("id-ID")}.`);
+    // one recipient of a corporate gift batch: the batch as a whole is the purchase (as in SQL place_order)
+    if (!q.min_order_met && !batchId) return fail(`Pesanan belum mencapai minimal pesanan Rp${q.min_order.toLocaleString("id-ID")}.`);
     if (input.promo_code && q.promo_error) return fail(q.promo_error);
     const area = store.areas.find((a) => a.id === input.area_id && a.is_active);
     if (!area) return fail("Wilayah pengiriman tidak valid.");
@@ -575,6 +577,7 @@ export const memoryRepo: Repo = {
       gift_from: gift ? String(gift.from ?? "").trim() || null : null,
       recipient_phone: gift ? normalizePhone(gift.recipient_phone) : null,
       campaign_id: pre.campaign?.id ?? null,
+      gift_batch_id: batchId ?? null,
       customer_note: input.customer_note?.trim() ?? "",
       internal_note: "",
       created_at: created,
@@ -1415,6 +1418,50 @@ export const memoryRepo: Repo = {
   },
   async waStatusesSince(since) {
     return wa.filter((m) => m.created_at >= since).map((m) => ({ status: m.status, provider_id: m.provider_id }));
+  },
+
+  async placeGiftBatch(b, orders) {
+    const store = getStore();
+    store.giftBatches ??= [];
+    const ref = String(b.client_ref ?? "").trim();
+    if (!ref || ref.length > 64) return fail("Permintaan tidak valid.");
+    const existing = store.giftBatches.find((x) => x.client_ref === ref);
+    if (existing) return ok(clone(existing));
+    if (orders.length < 1 || orders.length > 300) return fail("Satu kiriman hadiah berisi 1 sampai 300 penerima.");
+    if (b.payment_method !== "terms" && b.payment_method !== "transfer") return fail("Kiriman hadiah dibayar dengan tempo atau transfer.");
+    const account = store.accounts.find((a) => a.id === b.account_id && a.status === "approved");
+    if (!account) return fail("Akun bisnis tidak valid.");
+    // all or none, like the database transaction: on a failure the store goes back to how it was
+    const snapshot = structuredClone({ ...store, sessions: undefined });
+    const batch: GiftBatch = { id: newId("gb"), code: `GB-${nowJakarta().date.slice(2).replace(/-/g, "")}-${randomCode(4)}`, account_id: account.id, sender_name: b.sender_name.trim(), variant_id: b.variant_id, prep_option_id: b.prep_option_id ?? null, payment_method: b.payment_method, recipients: orders.length, total_est: 0, client_ref: ref, created_by: b.created_by, paid_at: null, created_at: new Date().toISOString() };
+    for (let i = 0; i < orders.length; i++) {
+      const place = this.placeOrder as unknown as (i: typeof orders[number], a: typeof account, batchId: string) => ReturnType<Repo["placeOrder"]>;
+      const r = await place.call(this, { ...orders[i], client_ref: `${ref}:${i + 1}`, wa_opt_in: false }, account, batch.id);
+      if (!r.ok) {
+        Object.assign(store, { ...snapshot, sessions: store.sessions });
+        return fail(`Penerima baris ${i + 1}: ${r.error}`);
+      }
+      batch.total_est += r.data.total_est;
+    }
+    store.giftBatches.unshift(batch);
+    return ok(clone(batch));
+  },
+  async listGiftBatches(filter) {
+    const store = getStore();
+    return clone((store.giftBatches ?? []).filter((x) => !filter?.accountId || x.account_id === filter.accountId).map((x) => ({ ...x, account_name: store.accounts.find((a) => a.id === x.account_id)?.business_name })));
+  },
+  async getGiftBatch(id) {
+    const store = getStore();
+    const batch = (store.giftBatches ?? []).find((x) => x.id === id);
+    if (!batch) return null;
+    const orders = store.orders.filter((o) => o.gift_batch_id === id).sort((a, b) => a.client_ref!.localeCompare(b.client_ref!, undefined, { numeric: true }));
+    return clone({ batch: { ...batch, account_name: store.accounts.find((a) => a.id === batch.account_id)?.business_name }, orders });
+  },
+  async setGiftBatchPaid(id, paid) {
+    const batch = (getStore().giftBatches ?? []).find((x) => x.id === id);
+    if (!batch) return fail("Kiriman hadiah tidak ditemukan.");
+    batch.paid_at = paid ? new Date().toISOString() : null;
+    return ok(clone(batch));
   },
 
   async listStaff() {

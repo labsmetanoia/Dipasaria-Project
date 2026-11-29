@@ -4,6 +4,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
   StaffMember,
+  GiftBatch,
   PushSubscriptionRow,
   SupplierDocument,
   Quotation,
@@ -206,6 +207,7 @@ function mapOrder(r: Row): Order {
     client_ref: (r.client_ref as string | null) ?? null,
     gift_message: (r.gift_message as string | null) ?? null,
     gift_from: (r.gift_from as string | null) ?? null,
+    gift_batch_id: (r.gift_batch_id as string | null) ?? null,
     recipient_phone: (r.recipient_phone as string | null) ?? null,
     campaign_id: (r.campaign_id as string | null) ?? null,
     promo_code: (r.promo_code as string | null) ?? null,
@@ -1067,6 +1069,36 @@ export const supabaseRepo: Repo = {
     return data as Array<{ status: WaMessage["status"]; provider_id: string | null }>;
   },
 
+  async placeGiftBatch(b, orders) {
+    // the SQL function reads gift fields flat (recipient_phone, gift_message, gift_from), as place_order does
+    const flat = orders.map(({ gift, ...rest }) => ({ ...rest, recipient_phone: gift?.recipient_phone ?? "", gift_message: gift?.message ?? "", gift_from: gift?.from ?? "" }));
+    const { data, error } = await sb().rpc("place_gift_batch", { p_batch: b, p_orders: flat });
+    if (error) return fail(msg(error));
+    const got = await this.getGiftBatch(String(data));
+    return got ? ok(got.batch) : fail("Kiriman hadiah tidak ditemukan setelah dibuat.");
+  },
+  async listGiftBatches(filter) {
+    let q = sb().from("gift_batches").select("*, business_accounts(business_name)").order("created_at", { ascending: false }).limit(200);
+    if (filter?.accountId) q = q.eq("account_id", filter.accountId);
+    const { data, error } = await q;
+    if (error) throw error;
+    return (data as Row[]).map(mapGiftBatch);
+  },
+  async getGiftBatch(id) {
+    const { data, error } = await sb().from("gift_batches").select("*, business_accounts(business_name)").eq("id", id).maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    const { data: os, error: e2 } = await sb().from("orders").select(ORDER_SELECT).eq("gift_batch_id", id).limit(300);
+    if (e2) throw e2;
+    const orders = (os as Row[]).map(mapOrder).sort((a, b) => String(a.client_ref).localeCompare(String(b.client_ref), undefined, { numeric: true }));
+    return { batch: mapGiftBatch(data as Row), orders };
+  },
+  async setGiftBatchPaid(id, paid) {
+    const { data, error } = await sb().from("gift_batches").update({ paid_at: paid ? new Date().toISOString() : null }).eq("id", id).select("*, business_accounts(business_name)").maybeSingle();
+    if (error) return fail(msg(error));
+    return data ? ok(mapGiftBatch(data as Row)) : fail("Kiriman hadiah tidak ditemukan.");
+  },
+
   async listStaff() {
     const { data, error } = await sb().from("staff").select("*").order("active", { ascending: false }).order("name");
     if (error) throw error;
@@ -1371,6 +1403,16 @@ function mapPurchase(r: Row): Purchase {
     id: String(r.id), delivery_date: String(r.delivery_date).slice(0, 10), product_id: String(r.product_id), kind: r.kind as Purchase["kind"],
     qty: num(r.qty), unit: String(r.unit), total_cost: num(r.total_cost), supplier: String(r.supplier ?? ""), note: String(r.note ?? ""), created_at: String(r.created_at),
     lot_code: (r.lot_code as string | null) ?? null, bought_at: (r.bought_at as string | null) ?? null, photo_url: (r.photo_url as string | null) ?? null, photo_path: (r.photo_path as string | null) ?? null,
+  };
+}
+
+function mapGiftBatch(r: Row): GiftBatch {
+  const acc = r.business_accounts as { business_name?: string } | null;
+  return {
+    id: String(r.id), code: String(r.code), account_id: String(r.account_id), account_name: acc?.business_name, sender_name: String(r.sender_name),
+    variant_id: String(r.variant_id), prep_option_id: (r.prep_option_id as string | null) ?? null, payment_method: r.payment_method as GiftBatch["payment_method"],
+    recipients: num(r.recipients), total_est: num(r.total_est), client_ref: (r.client_ref as string | null) ?? null, created_by: String(r.created_by ?? ""),
+    paid_at: (r.paid_at as string | null) ?? null, created_at: String(r.created_at),
   };
 }
 

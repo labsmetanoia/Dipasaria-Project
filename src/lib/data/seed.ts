@@ -425,6 +425,20 @@ const productSeeds: ProductSeed[] = [
     available_today: true, is_featured: false, icon: "shrimp", campaign_id: "cm_tahun_baru",
     variants: [v("1 kg, 10–15 ekor", "pack", 285000, 285000, 225000, { id: "v_ty_udang", stock_qty: 30, label_en: "1 kg, 10–15 prawns" })],
   },
+  // Corporate gifts for Lebaran (campaign cm_lebaran, switched off until the owner confirms the dates). Companies order
+  // it for many recipients at once from their account (Kirim hadiah ke banyak penerima).
+  {
+    id: "p_hadiah_lebaran", slug: "kotak-hadiah-lebaran", category_id: "c_paket", name: "Kotak Hadiah Lebaran", name_en: "Eid Gift Box",
+    scientific_name: null, aliases: ["hadiah lebaran", "parsel lebaran", "parcel", "hampers", "kado lebaran", "gift box", "lebaran"],
+    description: "Hampers beku untuk rekan kerja, klien dan keluarga: fillet salmon, udang windu besar dan sambal bawang, dikemas dalam kotak berinsulasi dengan kartu ucapan. Diantar beku langsung ke setiap penerima di Jakarta dan Tangerang.",
+    description_en: "A frozen hamper for colleagues, clients and family: salmon fillet, large tiger prawns and shallot sambal in an insulated box with a greeting card. Delivered frozen to each recipient in Jakarta and Tangerang.",
+    origin: "Dikemas di Dipasaria sesuai pesanan", origin_en: "Packed to order at Dipasaria", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
+    available_today: true, is_featured: false, icon: "box", campaign_id: "cm_lebaran",
+    variants: [
+      v("Kotak sedang: salmon 500 g, udang windu 500 g, sambal", "box", 495000, 495000, 385000, { id: "v_hadiah_lebaran_m", stock_qty: 200, label_en: "Medium box: salmon 500 g, tiger prawns 500 g, sambal" }),
+      v("Kotak besar: salmon 1 kg, udang windu 1 kg, 2 sambal", "box", 895000, 895000, 700000, { id: "v_hadiah_lebaran_l", stock_qty: 100, label_en: "Large box: salmon 1 kg, tiger prawns 1 kg, 2 sambal" }),
+    ],
+  },
 ];
 
 // ---- Catalogue expansion (round 8): merged into each category after its existing products ----
@@ -688,6 +702,15 @@ export const seedCampaigns: Campaign[] = [
     intro_en: "Order a grill box and jumbo prawns for New Year's Eve. We buy them at the dawn auction to the number of orders and deliver them cold on 30 or 31 December. Quantities are limited and paid in advance.",
     image_url: "/images/products/paket-bakar-malam-tahun-baru.jpg",
     opens_on: "2026-11-24", order_by: "2026-12-28", deliver_from: "2026-12-30", deliver_to: "2026-12-31", is_active: true, created_at: "2026-11-24T00:00:00.000Z",
+  },
+  {
+    // Lebaran 2027 is expected around 9–10 March (Ramadan from about 8 February): check the official calendar, set the
+    // dates and switch it on in Pre-order musiman. Companies decide on gifts weeks ahead.
+    id: "cm_lebaran", slug: "hadiah-lebaran", name: "Hadiah Lebaran", name_en: "Eid Gifts",
+    intro: "Kirim hampers seafood beku kepada rekan kerja, klien dan keluarga. Perusahaan dapat mengirim ke puluhan sampai ratusan alamat sekaligus dari akun bisnis, dengan kartu ucapan untuk setiap penerima dan satu tagihan.",
+    intro_en: "Send frozen seafood hampers to colleagues, clients and family. Companies can send to tens or hundreds of addresses at once from their business account, with a card for each recipient and one bill.",
+    image_url: null,
+    opens_on: "2027-01-11", order_by: "2027-02-26", deliver_from: "2027-03-01", deliver_to: "2027-03-08", is_active: false, created_at: "2026-11-29T00:00:00.000Z",
   },
 ];
 

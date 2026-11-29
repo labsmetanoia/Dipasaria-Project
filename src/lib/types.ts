@@ -289,6 +289,8 @@ export interface Order {
   recipient_phone?: string | null;
   /** seasonal pre-order the order was placed under */
   campaign_id?: string | null;
+  /** corporate gift batch this order is one recipient of */
+  gift_batch_id?: string | null;
   /** core temperature (°C) at packing and at dispatch */
   temp_packed?: number | null;
   temp_dispatch?: number | null;
@@ -730,4 +732,22 @@ export interface PushSubscriptionRow {
   phone: string | null;
   created_at: string;
   last_ok_at: string | null;
+}
+
+/** A company's gift to many recipients: one gift order per recipient, billed together. */
+export interface GiftBatch {
+  id: string;
+  code: string;
+  account_id: string;
+  account_name?: string;
+  sender_name: string;
+  variant_id: string;
+  prep_option_id: string | null;
+  payment_method: "terms" | "transfer";
+  recipients: number;
+  total_est: number;
+  client_ref: string | null;
+  created_by: string;
+  paid_at: string | null;
+  created_at: string;
 }

@@ -661,6 +661,28 @@ do $$ begin
   alter table wa_messages drop constraint if exists wa_messages_status_check;
   alter table wa_messages add constraint wa_messages_status_check check (status in ('queued','sending','sent','failed','manual','skipped','pushed'));
 end $$;
+-- Corporate gift batches: a company sends the same gift to many recipients in one go. Each recipient gets an ordinary
+-- gift order (the company pays, the recipient's address and number, the card text); the batch groups them for one
+-- bill and one delivery report. place_gift_batch creates them all in one transaction: all or none.
+create table if not exists gift_batches (
+  id text primary key default new_id('gb'),
+  code text not null unique,
+  account_id text not null references business_accounts(id),
+  sender_name text not null check (length(trim(sender_name)) between 2 and 60),
+  variant_id text not null references variants(id),
+  prep_option_id text references prep_options(id),
+  payment_method text not null check (payment_method in ('terms', 'transfer')),
+  recipients int not null check (recipients between 1 and 300),
+  total_est numeric not null default 0,
+  client_ref text unique,
+  created_by text not null default '',
+  paid_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists gift_batches_account_idx on gift_batches(account_id, created_at desc);
+alter table orders add column if not exists gift_batch_id text references gift_batches(id) on delete set null;
+create index if not exists orders_gift_batch_idx on orders(gift_batch_id) where gift_batch_id is not null;
+
 -- Lot on each order line (chosen at packing when a product has several lots that day; filled in automatically when it
 -- has one, at the latest when the order leaves). Core temperature at packing and at dispatch, per order.
 alter table order_items add column if not exists lot_code text;
@@ -849,7 +871,7 @@ create index if not exists customer_sessions_expires_idx on customer_sessions(ex
 do $$
 declare t text;
 begin
-  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents','staff','staff_login_codes','staff_sessions','activity_log','push_subscriptions']) loop
+  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents','staff','staff_login_codes','staff_sessions','activity_log','push_subscriptions','gift_batches']) loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists admin_all on %I', t);
     execute format('create policy admin_all on %I for all to authenticated using (is_admin()) with check (is_admin())', t);
@@ -863,7 +885,10 @@ create or replace function unit_label(u text) returns text language sql immutabl
                 when 'crate' then 'peti' when 'box' then 'kotak' else u end;
 $$;
 
-create or replace function place_order(p jsonb, p_account_id text default null)
+-- p_batch_id: the order is one recipient of a corporate gift batch (place_gift_batch): the per-order minimum does not
+-- apply (the batch as a whole is the purchase) and the order is linked to its batch. Callable by the server only.
+drop function if exists place_order(jsonb, text);
+create or replace function place_order(p jsonb, p_account_id text default null, p_batch_id text default null)
 returns text
 language plpgsql security definer set search_path = public as $$
 declare
@@ -1059,7 +1084,7 @@ begin
   end if;
 
   min_order := case when seg = 'business' then s.min_order_business else s.min_order_retail end;
-  if v_subtotal < min_order then raise exception 'Pesanan belum mencapai minimal pesanan Rp%.', replace(to_char(min_order, 'FM999,999,999'), ',', '.'); end if;
+  if v_subtotal < min_order and p_batch_id is null then raise exception 'Pesanan belum mencapai minimal pesanan Rp%.', replace(to_char(min_order, 'FM999,999,999'), ',', '.'); end if;
 
   threshold := case when seg = 'business' then s.free_delivery_business else s.free_delivery_retail end;
   v_fee := case when v_subtotal >= threshold then 0 else area.fee end;
@@ -1112,12 +1137,55 @@ begin
          -- households paying by transfer/QRIS a total known now: pay within the window, and before the delivery day starts
          pay_by = case when seg = 'retail' and pm in ('transfer', 'qris') and not has_catch and coalesce(s.payment_window_minutes, 0) > 0
                        then least(now() + make_interval(mins => s.payment_window_minutes), (d::timestamp) at time zone 'Asia/Jakarta') end,
-         due_date = case when pm = 'terms' then d + case acc.payment_terms when 'days3' then 3 else 7 end end
+         due_date = case when pm = 'terms' then d + case acc.payment_terms when 'days3' then 3 else 7 end end,
+         gift_batch_id = p_batch_id
    where id = oid;
   -- credit the restaurant already has (an overpayment) settles a tempo order whose total is known
   if pm = 'terms' and not has_catch then perform allocate_account_credit(acc.id); end if;
 
   return oid;
+end $$;
+
+-- A corporate gift batch: the batch row and one gift order per recipient, in one transaction. Any order that fails
+-- (stock, slot full, credit limit, a bad address) fails the whole batch with that order's message and its row number.
+-- p_batch: { account_id, sender_name, variant_id, prep_option_id, payment_method, client_ref, created_by }
+-- p_orders: array of place_order inputs (gift fields included); a retry with the same client_ref returns the batch.
+create or replace function place_gift_batch(p_batch jsonb, p_orders jsonb)
+returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  bid text;
+  v_ref text := nullif(trim(coalesce(p_batch->>'client_ref', '')), '');
+  n int := jsonb_array_length(coalesce(p_orders, '[]'::jsonb));
+  i int := 0;
+  o jsonb;
+  oid text;
+  v_code text;
+begin
+  if v_ref is null or length(v_ref) > 64 then raise exception 'Permintaan tidak valid.'; end if;
+  perform pg_advisory_xact_lock(hashtext('gb:' || v_ref));
+  select id into bid from gift_batches where client_ref = v_ref;
+  if bid is not null then return bid; end if;
+  if n < 1 or n > 300 then raise exception 'Satu kiriman hadiah berisi 1 sampai 300 penerima.'; end if;
+  if p_batch->>'payment_method' not in ('terms', 'transfer') then raise exception 'Kiriman hadiah dibayar dengan tempo atau transfer.'; end if;
+  loop
+    v_code := 'GB-' || to_char(jakarta_now(), 'YYMMDD') || '-' || upper(substr(md5(random()::text), 1, 4));
+    exit when not exists (select 1 from gift_batches where code = v_code);
+  end loop;
+  insert into gift_batches (code, account_id, sender_name, variant_id, prep_option_id, payment_method, recipients, client_ref, created_by)
+  values (v_code, p_batch->>'account_id', trim(p_batch->>'sender_name'), p_batch->>'variant_id', nullif(p_batch->>'prep_option_id', ''),
+          p_batch->>'payment_method', n, v_ref, coalesce(p_batch->>'created_by', ''))
+  returning id into bid;
+  for o in select * from jsonb_array_elements(p_orders) loop
+    i := i + 1;
+    begin
+      oid := place_order(o || jsonb_build_object('client_ref', v_ref || ':' || i, 'is_gift', 'true', 'wa_opt_in', 'false'), p_batch->>'account_id', bid);
+    exception when others then
+      raise exception 'Penerima baris %: %', i, sqlerrm;
+    end;
+  end loop;
+  update gift_batches set total_est = (select coalesce(sum(total_est), 0) from orders where gift_batch_id = bid) where id = bid;
+  return bid;
 end $$;
 
 -- ---------- weighing and re-pricing ----------

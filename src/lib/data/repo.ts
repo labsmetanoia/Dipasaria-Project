@@ -20,6 +20,7 @@ import type {
   ClaimReason,
   Purchase,
   ActivityEntry,
+  GiftBatch,
   PushSubscriptionRow,
   StaffLoginResult,
   StaffMember,
@@ -308,6 +309,13 @@ export interface Repo {
   countPushSubscriptions(): Promise<{ browsers: number; phones: number }>;
   /** Outbox messages since a moment, reduced to their status (for the monthly estimate). */
   waStatusesSince(since: string): Promise<Array<{ status: WaMessage["status"]; provider_id: string | null }>>;
+
+  // Corporate gift batches (all or none: rules in SQL place_gift_batch)
+  /** One gift order per recipient (gift fields set, no per-order minimum), all in one go; a failure names the row. */
+  placeGiftBatch(batch: Pick<GiftBatch, "account_id" | "sender_name" | "variant_id" | "prep_option_id" | "payment_method" | "client_ref" | "created_by">, orders: PlaceOrderInput[]): Promise<Result<GiftBatch>>;
+  listGiftBatches(filter?: { accountId?: string }): Promise<GiftBatch[]>;
+  getGiftBatch(id: string): Promise<{ batch: GiftBatch; orders: Order[] } | null>;
+  setGiftBatchPaid(id: string, paid: boolean): Promise<Result<GiftBatch>>;
 
   // Visit funnel (anonymous daily counters; no visitor id is stored)
   trackEvent(event: FunnelEvent, productId?: string): Promise<void>;

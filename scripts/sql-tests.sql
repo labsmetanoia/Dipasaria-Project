@@ -706,6 +706,28 @@ begin
   perform _expect_error($q$update settings set wa_cost_idr = -1$q$, 'settings_wa_cost_range');
 
 
+  -- corporate gift batches: one gift order per recipient, no per-order minimum, all or none, idempotent
+  pid := place_gift_batch(
+    jsonb_build_object('account_id', 'ba_bahari', 'sender_name', 'PT Uji Hadiah', 'variant_id', 'v_udang_beku', 'payment_method', 'transfer', 'client_ref', 'gb:uji-1', 'created_by', 'uji'),
+    jsonb_build_array(
+      jsonb_build_object('customer_name', 'Ibu Satu', 'phone', '081200000001', 'address', 'Jl. Hadiah Satu No. 1', 'area_id', 'a_selatan', 'delivery_date', _date(), 'slot_id', 's_pagi',
+        'payment_method', 'transfer', 'recipient_phone', '081277770311', 'gift_message', 'Selamat Hari Raya', 'gift_from', 'PT Uji Hadiah', 'lines', jsonb_build_array(jsonb_build_object('variant_id', 'v_udang_beku', 'qty', 1))),
+      jsonb_build_object('customer_name', 'Bapak Dua', 'phone', '081200000001', 'address', 'Jl. Hadiah Dua No. 2', 'area_id', 'a_pusat', 'delivery_date', _date(), 'slot_id', 's_pagi',
+        'payment_method', 'transfer', 'recipient_phone', '081277770312', 'gift_message', '', 'gift_from', 'PT Uji Hadiah', 'lines', jsonb_build_array(jsonb_build_object('variant_id', 'v_udang_beku', 'qty', 1)))));
+  if (select count(*) from orders where gift_batch_id = pid) <> 2 then raise exception 'a batch creates one order per recipient'; end if;
+  if exists (select 1 from orders where gift_batch_id = pid and (gift_message is null or wa_opt_in or account_id <> 'ba_bahari')) then raise exception 'batch orders are gifts of the company, without WhatsApp updates per order'; end if;
+  if (select total_est from gift_batches where id = pid) <> (select sum(total_est) from orders where gift_batch_id = pid) then raise exception 'the batch total is the sum of its orders'; end if;
+  if (select code from gift_batches where id = pid) !~ '^GB-[0-9]{6}-[0-9A-F]{4}$' then raise exception 'batch code format'; end if;
+  if place_gift_batch(jsonb_build_object('account_id', 'ba_bahari', 'sender_name', 'PT Uji Hadiah', 'variant_id', 'v_udang_beku', 'payment_method', 'transfer', 'client_ref', 'gb:uji-1'), '[]'::jsonb) <> pid
+     or (select count(*) from orders where gift_batch_id = pid) <> 2 then raise exception 'a retried batch returns the same batch and creates nothing'; end if;
+  perform _expect_error($q$select place_gift_batch(jsonb_build_object('account_id', 'ba_bahari', 'sender_name', 'PT Uji', 'variant_id', 'v_udang_beku', 'payment_method', 'transfer', 'client_ref', 'gb:uji-2'),
+    jsonb_build_array(
+      jsonb_build_object('customer_name', 'Ibu Tiga', 'phone', '081200000001', 'address', 'Jl. Hadiah Tiga No. 3', 'area_id', 'a_selatan', 'delivery_date', _date(), 'slot_id', 's_pagi', 'payment_method', 'transfer', 'recipient_phone', '081277770313', 'gift_message', '', 'gift_from', 'PT Uji', 'lines', jsonb_build_array(jsonb_build_object('variant_id', 'v_udang_beku', 'qty', 1))),
+      jsonb_build_object('customer_name', 'Ibu Empat', 'phone', '081200000001', 'address', 'Jl. Hadiah Empat No. 4', 'area_id', 'a_bulan', 'delivery_date', _date(), 'slot_id', 's_pagi', 'payment_method', 'transfer', 'recipient_phone', '081277770314', 'gift_message', '', 'gift_from', 'PT Uji', 'lines', jsonb_build_array(jsonb_build_object('variant_id', 'v_udang_beku', 'qty', 1)))))$q$, 'Penerima baris 2: Wilayah pengiriman tidak valid');
+  if exists (select 1 from gift_batches where client_ref = 'gb:uji-2') or exists (select 1 from orders where client_ref like 'gb:uji-2:%') then raise exception 'a batch with one bad row creates nothing'; end if;
+  perform _expect_error($q$select place_gift_batch(jsonb_build_object('account_id', 'ba_bahari', 'sender_name', 'PT Uji', 'variant_id', 'v_udang_beku', 'payment_method', 'cod', 'client_ref', 'gb:uji-3'), '[{}]'::jsonb)$q$, 'tempo atau transfer');
+  perform _expect_error(format($q$select place_order('{"customer_name":"A","phone":"081200000001","address":"Jl. x no 1","area_id":"a_selatan","delivery_date":"%s","slot_id":"s_pagi","payment_method":"transfer","lines":[{"variant_id":"v_udang_beku","qty":1}]}'::jsonb, 'ba_bahari')$q$, _date()), 'minimal pesanan Rp');
+
   -- no server function can be called with the public anon key or a signed-in user's token (is_admin() only for policies)
   if exists (select 1 from pg_roles where rolname = 'anon') then
     select string_agg(p.oid::regprocedure::text, ', ') into v_code
