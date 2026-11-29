@@ -1486,7 +1486,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
       const calc = pg.locator("[data-yield-calc]");
       const opt = await calc.getByLabel(/Ikan atau seafood/).locator("option", { hasText: "Kakap Merah · 1–2 kg/ekor" }).first().getAttribute("value");
       await calc.getByLabel(/Ikan atau seafood/).selectOption(opt);
-      await calc.getByLabel("Penyiapan", { exact: true }).selectOption({ label: "Fillet (+Rp20.000/kg)" });
+      await calc.locator("select").nth(1).selectOption({ label: "Fillet (+Rp20.000/kg)" }); // the preparation list (its accessible name includes the chosen option)
       await calc.getByLabel(/Porsi \(gram/).fill("150");
       await calc.getByLabel(/Porsi terjual/).fill("100");
       return calc;
