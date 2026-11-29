@@ -1306,3 +1306,22 @@ Item N3 of `docs/strategic-assessment-2.md`, recommended as #5.
   - an impossible day, or no day, falls back to the nearest one with a warning;
   - the cost formula;
   - a restaurant's usual sizes are listed once.
+- **Main browser suite: 220 of 220** (9 new checks). The suite points the SDK at a stand-in for the Anthropic API on port 4040 (`ANTHROPIC_BASE_URL`; the key is a dummy). The stand-in records the request and answers with a fixed reading. The checks:
+  - the request asks Claude Opus 5.5 for structured output at low effort, with the refusal fallback beta and `fallbacks: "default"`;
+  - the catalogue is in a cached system block with no prices;
+  - the message is sent inside `<pesan>` with the restaurant's name, and never its phone number or access code;
+  - the draft shows each line with its size and preparation, and flags the product it could not match;
+  - the draft is priced at the restaurant's terms, the unfinished line is left out, and the reading's cost is shown;
+  - tempo the restaurant cannot use (here its credit limit) is refused on the page with the reason;
+  - the checked lines are placed as an order with the preparation and the "Dari WhatsApp" note, without the removed line;
+  - Aktivitas lists the reading and the order.
+- **Every other suite passes:** SQL, backups, search (38), Midtrans (28), WhatsApp (19). No database change was needed.
+- **Screenshot:** `docs/screenshots/97-admin-wa-order-reader-desktop.png`.
+- **Not tested here:** the real Anthropic API. No key is available in this environment and the network does not reach it. The request shape is taken from the current SDK documentation and checked by the stand-in; the first real use will confirm it.
+
+### Owner setup
+
+1. Create an API key at console.anthropic.com (Settings, API keys). Set `ANTHROPIC_API_KEY` in Vercel and redeploy. Sistem shows "Pembaca pesanan WhatsApp" as Baik.
+2. Optional: set a monthly spend limit in the Anthropic Console. At Rp300–500 per message, 30 restaurant orders a day is about Rp300.000–450.000 a month.
+3. Try it on 10–20 real messages from the past weeks and compare each draft with what was actually ordered. Note what it gets wrong; most fixes are aliases in the product data ("bambangan" for kakap is already there).
+4. Then use it for incoming messages, and check every flagged line before pressing Buat pesanan.
