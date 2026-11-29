@@ -2043,3 +2043,17 @@ begin
   exception when undefined_object then null;
   end;
 end $$;
+
+-- Table access for the server. The shop reads and writes every table with the service role (the secret key, server
+-- only), which bypasses row-level security but still needs table privileges. Supabase used to grant these to new
+-- tables automatically; projects created with "Grant API access to new tables automatically" switched off do not, so
+-- they are granted here (re-running this file after a migration covers new tables). anon and authenticated get
+-- nothing extra: every table has row-level security and only the admin policy.
+do $$
+begin
+  execute 'grant usage on schema public to service_role';
+  execute 'grant select, insert, update, delete on all tables in schema public to service_role';
+  execute 'grant usage, select on all sequences in schema public to service_role';
+exception when undefined_object then
+  null; -- no service_role outside Supabase (e.g. a plain PostgreSQL test database)
+end $$;
