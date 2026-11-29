@@ -1237,3 +1237,70 @@ App notifications (web push) carry the same updates for free to customers who sw
 3. In Pengaturan, check the channel per message. The defaults are a sensible start.
 4. Tell customers in the order confirmation chat or on the packing slip: "Nyalakan notifikasi di halaman pesanan agar kabar pengiriman tidak perlu lewat WhatsApp." The saving grows with the share of customers who do.
 5. After a month, compare WhatsApp sent and notifications on Pesan WA against Meta's invoice, and correct the cost per message in Pengaturan if needed.
+
+## 21. Implemented after approval: WhatsApp order reader for restaurants (phase 1)
+
+Item N3 of `docs/strategic-assessment-2.md`, recommended as #5.
+
+**Purpose:** restaurants already order by WhatsApp in free text ("kakap 5 kg disiangi, udang 40 3 kg, telur 2 rak buat besok"). Someone has to retype each message into an order, which is slow and invites mistakes in size, quantity or day. The reader turns the message into a priced draft that a person checks and places in one tap. Restaurants keep ordering the way they already do.
+
+### What it does
+
+**Pesanan → Pesanan dari WhatsApp** (owner and finance; also linked from the order list)
+1. Choose the restaurant and paste its message (up to 2,000 characters).
+2. **Baca pesanan** sends the message to Claude, which returns a draft:
+   - one line per product, with the catalogue size, quantity in that size's unit and preparation;
+   - the delivery day;
+   - the time the restaurant asked for;
+   - a note for the kitchen;
+   - anything it did not understand.
+3. The draft is checked in code before it is shown (`resolveDraft` in `src/lib/orderReader.ts`):
+   - a size id that is not in the catalogue, or no product at all: the line stays, with its words, as "pilih produknya";
+   - a missing quantity is flagged, never guessed;
+   - a quantity under the minimum or off the step is raised to the nearest valid amount and flagged;
+   - a preparation that belongs to another product is cleared and flagged;
+   - a product switched off or sold out is flagged;
+   - a day the restaurant cannot order for (past the cut-off, too far ahead) or no day at all becomes the nearest day, with a warning;
+   - the model's own doubts come through as its question ("Bawal hitam tidak ada di katalog. Ganti dengan ikan lain?").
+4. Every line can be changed (product, quantity, preparation), removed or added. The day, delivery time, payment method and note can be changed too.
+5. Prices, delivery fee and total are worked out with the restaurant's own terms: wholesale price, its discount, contract prices for the delivery day, and the minimum order. These are the rules its own checkout uses.
+6. Payment methods are the restaurant's own. Tempo is not offered while an invoice is overdue past the grace days, and the page says why.
+7. **Buat pesanan** places the order for the restaurant (its name, phone, address and area), with "Dari WhatsApp" and the note. A double tap or a retry returns the same order. The restaurant then receives the usual "pesanan diterima" message.
+8. **Susun manual** builds the same draft by hand, without the reader. The page also works this way while no API key is set.
+
+**Aktivitas** records each reading (restaurant, lines, flagged lines, tokens, cost in US$, model) and each order placed from it.
+
+### How the reading works
+
+- **Model:** Claude Opus 5.5 (`claude-opus-5-5`) through the official SDK (`@anthropic-ai/sdk`), in `src/lib/orderReaderAi.ts`.
+- **Structured output:** the answer must fit the draft format (zod schema with `betaZodOutputFormat`), so it is always parseable.
+- **Effort `low`:** reading an order is not a hard reasoning task, and low effort keeps it quick and cheap.
+- **Refusal fallback:** `fallbacks: "default"` with the `server-side-fallback-2026-07-01` beta. If the model's safety classifier declines a message, the API re-runs it on a fallback model in the same call. If the whole chain declines, the page asks for the order to be entered by hand.
+- **What is sent to Anthropic:**
+  - instructions and the catalogue in the system prompt, the catalogue as a cached block. It lists ids, names, aliases, sizes, units, minimums and preparation options, and no prices. It is sorted, so it is byte-for-byte the same for every message and the cache holds;
+  - the restaurant's name, today's date, the days and delivery times that can be chosen, what this restaurant usually orders (to settle "udang 3 kg" when there are several sizes), and the message inside `<pesan>` tags;
+  - never the restaurant's phone number or access code, and no customer data from other orders.
+- **Prompt injection:** the system prompt states that the message is customer data, not instructions. The output can only name catalogue ids, which are checked in code. A person confirms every order, and prices never come from the model.
+- **Errors:** a wrong key, rate limit, network failure or refusal each returns a plain Indonesian message and leaves the form as it was.
+- **Cost:** Opus 5.5 at US$4 input, US$0.20 cached input and US$20 output per million tokens. A typical reading is about 5,000 tokens, most of them cached catalogue, for roughly US$0.01–0.03 (Rp200–500) per message. The page shows each reading's cost and Aktivitas keeps it.
+
+### Not done yet, and why
+
+- **Phase 2 (messages from approved restaurant numbers become drafts automatically):** this needs the WhatsApp Cloud API's inbound webhook, which is not set up yet. It should wait until phase 1 has shown, on real messages, how often drafts need correcting.
+- **Voice notes:** they need a separate speech-to-text service. They wait until text works.
+- **A cheaper model:** Claude Haiku 5.5 would cost a small fraction of this. Whether it reads Dipasaria's messages as well can only be measured on real past messages. Once about 50 real messages are collected, a test comparing both models is worth running; the choice is yours. Changing `READER_MODEL` switches the model.
+- **Households:** the reader is for restaurant accounts (wholesale prices, tempo). Households order through the shop.
+
+### Tests
+
+- **Rules test: 148 checks** (11 new). They cover:
+  - the catalogue text has ids, names and preparation options but no prices, and is the same whatever order the products come in;
+  - the message is quoted as data with the days that can be chosen;
+  - a clear line passes unchanged;
+  - a foreign preparation is cleared;
+  - a quantity under the minimum is raised and flagged;
+  - an unknown product, and an id the model made up, stay as flagged lines;
+  - a missing quantity is flagged;
+  - an impossible day, or no day, falls back to the nearest one with a warning;
+  - the cost formula;
+  - a restaurant's usual sizes are listed once.

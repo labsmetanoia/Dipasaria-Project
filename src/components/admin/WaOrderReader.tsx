@@ -11,7 +11,7 @@ import { PAYMENT_LABEL, UNIT_LABEL } from "@/lib/config";
 import { MAX_MESSAGE, type Draft } from "@/lib/orderReader";
 import { placeReadOrderAction, readWaOrderAction } from "@/actions/orderReader";
 
-type Account = BusinessAccount & { payments: PaymentMethod[] };
+type Account = BusinessAccount & { payments: PaymentMethod[]; termsBlocked: string | null };
 type Line = { key: string; source: string; variant_id: string; qty: string; prep_option_id: string; flags: string[] };
 
 const newRef = () => `wa:${crypto.randomUUID()}`;
@@ -135,6 +135,7 @@ export function WaOrderReader({ accounts, initialAccount, products, settings, ar
               <label className="text-sm">Jam kirim<select className="input mt-1 py-1.5" value={slot} onChange={(e) => setSlot(e.target.value)}>{slots.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
               <label className="text-sm">Pembayaran<select className="input mt-1 py-1.5" value={payment} onChange={(e) => setPay(e.target.value as PaymentMethod)}>{payments.map((p) => <option key={p} value={p}>{PAYMENT_LABEL[p] ?? p}</option>)}</select></label>
             </div>
+            {account?.termsBlocked && <p className="text-xs text-warn-600" data-terms-blocked><AlertTriangle className="mr-1 inline h-3 w-3" />{account.termsBlocked}</p>}
             {draft.date_flag && <p className="text-xs text-warn-600"><AlertTriangle className="mr-1 inline h-3 w-3" />{draft.date_flag}</p>}
             {draft.slot_hint && <p className="text-xs text-mute">Restoran minta jam: “{draft.slot_hint}”. Pilih jam kirim yang sesuai.</p>}
             <label className="block text-sm">Catatan untuk pesanan<input className="input mt-1 py-1.5" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label>

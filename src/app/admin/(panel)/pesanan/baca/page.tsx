@@ -5,6 +5,7 @@ import { getRepo } from "@/lib/data";
 import { availableDates } from "@/lib/pricing";
 import { jamRange, nowJakarta } from "@/lib/format";
 import { allowedPayments } from "@/lib/standing";
+import { buildLedger, termsBlock } from "@/lib/receivables";
 import { readerConfigured, READER_MODEL } from "@/lib/orderReaderAi";
 import { WaOrderReader } from "@/components/admin/WaOrderReader";
 
@@ -15,11 +16,15 @@ export default async function ReadOrderPage({ searchParams }: { searchParams: Pr
   await requireAdmin("customers");
   const { akun } = await searchParams;
   const repo = await getRepo();
-  const [accounts, products, settings, areas, slots] = await Promise.all([repo.listAccounts(), repo.getProducts(), repo.getSettings(), repo.getAreas(), repo.getSlots()]);
+  const [accounts, products, settings, areas, slots, receivables] = await Promise.all([repo.listAccounts(), repo.getProducts(), repo.getSettings(), repo.getAreas(), repo.getSlots(), repo.listReceivables()]);
   const restaurants = accounts
     .filter((a) => a.status === "approved")
     .sort((a, b) => a.business_name.localeCompare(b.business_name))
-    .map((a) => ({ ...a, access_code: null, notes: "", payments: allowedPayments(a) })); // no secrets to the browser
+    .map((a) => {
+      // tempo is offered only when the restaurant's own checkout would accept it (no invoice overdue past the grace days)
+      const blocked = a.payment_terms === "prepaid" ? null : termsBlock(buildLedger(a, receivables.orders, receivables.payments, receivables.allocations), a, settings, 0);
+      return { ...a, access_code: null, notes: "", payments: allowedPayments(a).filter((p) => !(blocked && p === "terms")), termsBlocked: blocked }; // no secrets to the browser
+    });
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
