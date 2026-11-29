@@ -46,6 +46,7 @@ export function homeFor(role: Role): string {
 
 /** Capability per back-office section (longest prefix wins), for the menu. Pages check their own cap as well. */
 export const SECTION_CAP: Array<[string, Cap | null]> = [
+  ["/admin/pesanan/baca", "customers"],
   ["/admin/pesanan", "orders"],
   ["/admin/rutin", "customers"],
   ["/admin/pelanggan", "customers"],
@@ -120,4 +121,6 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   "document.add": "Dokumen pemasok",
   "document.delete": "Hapus dokumen pemasok",
   "staff.save": "Anggota tim",
+  "order.read": "Baca pesan WA (pembaca pesanan)",
+  "order.from_wa": "Pesanan dari WhatsApp",
 };

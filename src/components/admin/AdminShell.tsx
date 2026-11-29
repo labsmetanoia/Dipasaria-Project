@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ClipboardList, ShoppingBasket, Route, Package, Users, Tag, Settings, BarChart3, LogOut, ExternalLink, Repeat, Activity, MessageCircle, ShieldCheck, Wallet, CalendarHeart, FileSignature, TrendingUp, FileCheck2, UsersRound, History } from "lucide-react";
+import { LayoutDashboard, ClipboardList, ShoppingBasket, Route, Package, Users, Tag, Settings, BarChart3, LogOut, ExternalLink, Repeat, Activity, MessageCircle, ShieldCheck, Wallet, CalendarHeart, FileSignature, TrendingUp, FileCheck2, UsersRound, History, MessageSquareText } from "lucide-react";
 import { Logo, LogoMark } from "@/components/Logo";
 import { adminLogoutAction } from "@/actions/admin";
 import { ROLE_LABEL, can, sectionCap, type Role } from "@/lib/roles";
@@ -9,6 +9,7 @@ import { ROLE_LABEL, can, sectionCap, type Role } from "@/lib/roles";
 const ALL_NAV = [
   { href: "/admin", label: "Ringkasan", Icon: LayoutDashboard, exact: true },
   { href: "/admin/pesanan", label: "Pesanan", Icon: ClipboardList },
+  { href: "/admin/pesanan/baca", label: "Pesanan dari WA", Icon: MessageSquareText },
   { href: "/admin/rutin", label: "Pesanan rutin", Icon: Repeat },
   { href: "/admin/belanja-subuh", label: "Belanja subuh", Icon: ShoppingBasket },
   { href: "/admin/rute", label: "Rute dan pengemasan", Icon: Route },
@@ -35,7 +36,7 @@ export function AdminShell({ children, demo, user }: { children: React.ReactNode
   // only the sections this role may open (each page checks again on the server)
   const NAV = ALL_NAV.filter((n) => can(user.role, sectionCap(n.href)));
   const MOBILE = MOBILE_PREFERRED.filter((h) => NAV.some((n) => n.href === h)).slice(0, 5);
-  const active = (href: string, exact?: boolean) => (exact ? pathname === href : pathname.startsWith(href));
+  const active = (href: string, exact?: boolean) => (exact ? pathname === href : pathname.startsWith(href) && !ALL_NAV.some((n) => n.href !== href && n.href.startsWith(href) && pathname.startsWith(n.href)));
   return (
     <div className="flex min-h-screen bg-sand-50">
       <aside className="no-print hidden w-60 flex-none flex-col border-r border-line bg-white md:flex">

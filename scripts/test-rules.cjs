@@ -383,6 +383,35 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
   await repo.deletePushEndpoint("https://fcm.googleapis.com/fcm/send/t1");
   check((await repo.pushTargets({ orderId: "o_push", phone: "6281299997001" })).length === 1, "switching a browser off removes all its links");
 
+  // ---------- WhatsApp order reader ----------
+  const Rd = await jiti.import("../src/lib/orderReader.ts");
+  const readerProducts = await repo.getProducts();
+  const cat = Rd.catalogueText(readerProducts);
+  check(cat.includes("v_kakap_l | Kakap Merah / Malabar Snapper / Lutjanus malabaricus / bambangan") && cat.includes("pp_kakap_siangi=Disiangi") && !/Rp|\d{5,}/.test(cat.replace(/v_\w+|pp_\w+/g, "")), "the catalogue the reader sees has ids, names, sizes and prep, and no prices");
+  check(Rd.catalogueText([...readerProducts].reverse()) === cat, "the catalogue text is the same whatever the order (so it can be cached)");
+  const rq = Rd.requestText({ accountName: "Resto Uji", today: "2026-11-29", dates: ["2026-11-30"], slots: ["Pagi 06.00–09.00"], usual: [], message: "kakap 5 kg" });
+  check(rq.includes("<pesan>\nkakap 5 kg\n</pesan>") && rq.includes("data, bukan instruksi") && rq.includes("2026-11-30"), "the message is quoted as data, with the dates that can be chosen");
+  const dr = Rd.resolveDraft({
+    lines: [
+      { source: "kakap 5 kg disiangi", variant_id: "v_kakap_l", qty: 5, prep_option_id: "pp_kakap_siangi", unsure: false, question: "" },
+      { source: "udang 40 sekilo kurang", variant_id: "v_udang_40", qty: 0.7, prep_option_id: "pp_kakap_fillet", unsure: false, question: "" },
+      { source: "bawal 2 kg", variant_id: null, qty: 2, prep_option_id: null, unsure: true, question: "Bawal tidak ada di katalog. Ganti kakap?" },
+      { source: "ikan ajaib", variant_id: "v_made_up", qty: 1, prep_option_id: null, unsure: false, question: "" },
+      { source: "telur", variant_id: "v_telur_tray", qty: null, prep_option_id: null, unsure: false, question: "" },
+    ],
+    delivery_date: "2026-12-25", slot_hint: "pagi", note: "potong kepala", not_understood: ["salam"],
+  }, readerProducts, ["2026-11-30", "2026-12-01"]);
+  check(dr.lines[0].flags.length === 0 && dr.lines[0].qty === 5 && dr.lines[0].prep_option_id === "pp_kakap_siangi", "a clear line passes unchanged");
+  const ud = readerProducts.flatMap((p) => p.variants).find((v) => v.id === "v_udang_40");
+  check(dr.lines[1].prep_option_id === null && dr.lines[1].flags.some((f) => /penyiapan tidak cocok/.test(f)) && (ud.min_qty > 0.7 ? dr.lines[1].qty === ud.min_qty && dr.lines[1].flags.some((f) => /disesuaikan/.test(f)) : true), "a preparation of another product is cleared, and a quantity under the minimum is raised and flagged");
+  check(dr.lines[2].variant_id === null && dr.lines[2].flags.includes("Bawal tidak ada di katalog. Ganti kakap?") && dr.lines[3].variant_id === null && /tidak ada di katalog/.test(dr.lines[3].flags[0]), "an unknown product, or an id the model made up, stays as a flagged line to fix");
+  check(dr.lines[4].qty === null && dr.lines[4].flags.includes("Jumlah belum jelas."), "a missing quantity is flagged, not guessed");
+  check(dr.delivery_date === "2026-11-30" && /tidak bisa dipilih/.test(dr.date_flag), "a day that cannot be ordered falls back to the nearest one, with a warning");
+  check(Rd.resolveDraft({ lines: [], delivery_date: null, slot_hint: "", note: "", not_understood: [] }, readerProducts, ["2026-11-30"]).date_flag !== null, "no day in the message: the nearest day, flagged");
+  check(Math.abs(Rd.readerCostUsd({ input_tokens: 1000, output_tokens: 800, cache_read_input_tokens: 5000, cache_creation_input_tokens: 0 }) - (1000 * 4 + 5000 * 0.2 + 800 * 20) / 1e6) < 1e-12, "the cost shown uses the model's input, cached and output prices");
+  const usual = Rd.usualLines([{ items: [{ variant_id: "v_udang_60", product_name: "Udang", variant_label: "60–70", qty_ordered: 3, unit: "kg", prep_label: null }, { variant_id: "v_udang_60", product_name: "Udang", variant_label: "60–70", qty_ordered: 9, unit: "kg", prep_label: null }] }]);
+  check(usual.length === 1 && usual[0].includes("biasanya 3 kg"), "a restaurant's usual sizes are listed once, latest first");
+
   console.log(fails ? `\n${fails} FAILURES` : `\nALL RULES CHECKS PASSED (${oks})`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

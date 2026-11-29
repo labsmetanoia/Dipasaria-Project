@@ -1,4 +1,5 @@
 import { requireAdmin } from "@/lib/auth";
+import { can } from "@/lib/roles";
 import { expireIfDue } from "@/lib/expiry";
 import Link from "next/link";
 import { Scale } from "lucide-react";
@@ -13,7 +14,7 @@ import type { OrderStatus } from "@/lib/types";
 const STATUSES: OrderStatus[] = ["new", "confirmed", "packing", "delivering", "completed", "cancelled"];
 
 export default async function OrdersAdmin({ searchParams }: { searchParams: Promise<{ date?: string; status?: string; q?: string; weigh?: string; unpaid?: string; all?: string }> }) {
-  await requireAdmin("orders");
+  const me = await requireAdmin("orders");
   await expireIfDue("wait"); // unpaid orders past their deadline must not reach the buying list or the route
   const sp = await searchParams;
   const date = pickDate(sp.date);
@@ -26,7 +27,10 @@ export default async function OrdersAdmin({ searchParams }: { searchParams: Prom
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl text-ocean-900">Pesanan</h1>
-        <DateSelector date={date} />
+        <div className="flex flex-wrap items-center gap-2">
+          {can(me.role, "customers") && <Link href="/admin/pesanan/baca" className="btn-secondary text-sm">Pesanan dari WhatsApp</Link>}
+          <DateSelector date={date} />
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Link href={base} className={`chip ${!sp.status && !sp.weigh && !sp.unpaid && !sp.all ? "chip-on" : ""}`}>Semua hari ini</Link>

@@ -296,6 +296,17 @@ Details are in `docs/audit-round-2.md`, section 19.
 
 Details are in `docs/audit-round-2.md`, section 20.
 
+**Orders from WhatsApp (order reader).**
+- Restaurants keep ordering by chat. On **Pesanan → Pesanan dari WhatsApp**, pick the restaurant and paste the message ("kakap 5 kg disiangi, udang 40 3 kg, telur 2 rak buat lusa").
+- Claude (Opus 5.5) reads it into a draft: catalogue size, quantity, preparation and delivery day. It is priced at that restaurant's own prices and terms (contract prices and discount included).
+- Anything uncertain is flagged: an unknown product, a guessed size, a quantity below the minimum, a day that cannot be ordered. Every line can be changed, added or removed.
+- Nothing is ordered until someone presses **Buat pesanan**. The restaurant then gets the usual "pesanan diterima" message.
+- Only the message, the restaurant's name and the catalogue (without prices) are sent to Anthropic, never phone numbers or access codes. Each reading costs about US$0.02–0.03 (Rp300–500) and is logged with its cost on Aktivitas.
+- Owner and finance can use it.
+- *Setup:* set `ANTHROPIC_API_KEY`. Without it the page still works for entering the order by hand.
+
+Details are in `docs/audit-round-2.md`, section 21.
+
 ## What is built
 
 **Storefront**: bilingual catalogue by category with quick-add on cards, add-to-cart toast and a sticky cart bar, "today's catch" / "kitchen favourites" / "stock the freezer" sections, two value boxes, search across Indonesian/English/scientific/market names, product sheet with size grades, preparation options (siangi, fillet, kupas) and storage notes, catch-weight transparency ("perkiraan" totals until weighed), cart with minimum-order progress bar, three-step checkout with delivery areas, date chips honouring the 20:00 WIB cut-off, slots with live remaining capacity, promo codes, QRIS/transfer/COD/terms, order confirmation, tracking by order code + WhatsApp number from any device, "Saya sudah bayar", business login without passwords, one-tap **Pesan lagi**, installable PWA with offline fallback.

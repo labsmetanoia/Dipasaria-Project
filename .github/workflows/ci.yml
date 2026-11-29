@@ -65,6 +65,8 @@ jobs:
       DEMO_ADMIN_PASSWORD: dipasaria
       CRON_SECRET: cron-test
       PUSH_TEST_ORIGIN: http://127.0.0.1:4030 # the main suite runs a stand-in push service here
+      ANTHROPIC_API_KEY: test-key # not a real key: the order-reader test answers from a stand-in API
+      ANTHROPIC_BASE_URL: http://127.0.0.1:4040
     steps:
       - uses: actions/checkout@v6
       - run: npm ci

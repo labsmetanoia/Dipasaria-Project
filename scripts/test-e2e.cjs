@@ -1,7 +1,7 @@
 // Main end-to-end suite (Playwright): household order, restaurant reorder and standing orders, tracking, admin
 // weigh/confirm/pay, payment deadline and expiry, QRIS demo gateway, WhatsApp queue, household accounts, security checks.
 // Run: npm run build, then start a FRESH server (demo data is in memory) on port 3000 with
-//   SESSION_SECRET=test-secret-0123456789abcdef DEMO_MODE=1 DEMO_ADMIN_PASSWORD=dipasaria CRON_SECRET=cron-test PUSH_TEST_ORIGIN=http://127.0.0.1:4030 npx next start -p 3000
+//   SESSION_SECRET=test-secret-0123456789abcdef DEMO_MODE=1 DEMO_ADMIN_PASSWORD=dipasaria CRON_SECRET=cron-test PUSH_TEST_ORIGIN=http://127.0.0.1:4030 ANTHROPIC_API_KEY=test-key ANTHROPIC_BASE_URL=http://127.0.0.1:4040 npx next start -p 3000
 // then: node scripts/test-e2e.cjs   (takes about 4 minutes; it also refreshes docs/screenshots)
 const { chromium } = require("playwright");
 const OUT = require("path").join(__dirname, "../docs/screenshots");
@@ -1332,6 +1332,65 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     await a.getByRole("button", { name: /Tersimpan/ }).waitFor({ timeout: 10000 });
     await cust.close();
     srv.close();
+  }
+
+  // ---------- WhatsApp order reader: a restaurant's chat message becomes a checked draft order ----------
+  // A stand-in for the Anthropic API on port 4040 (ANTHROPIC_BASE_URL) records the request and answers with a fixed reading.
+  {
+    const http = require("node:http");
+    const seen = [];
+    const api = http.createServer((req, res) => {
+      const parts = []; req.on("data", (c) => parts.push(c));
+      req.on("end", () => {
+        const body = JSON.parse(Buffer.concat(parts).toString() || "{}");
+        seen.push({ path: req.url, headers: req.headers, body });
+        const user = String(body.messages?.[0]?.content ?? "");
+        const days = [...user.matchAll(/(\d{4}-\d{2}-\d{2}) \(/g)].map((m) => m[1]);
+        const draft = {
+          lines: [
+            { source: "kakap 5 kg disiangi", variant_id: "v_kakap_l", qty: 5, prep_option_id: "pp_kakap_siangi", unsure: false, question: "" },
+            { source: "udang 40 3 kg", variant_id: "v_udang_40", qty: 3, prep_option_id: null, unsure: false, question: "" },
+            { source: "telur 2 rak", variant_id: "v_telur_tray", qty: 2, prep_option_id: null, unsure: false, question: "" },
+            { source: "bawal hitam 2 kg", variant_id: null, qty: 2, prep_option_id: null, unsure: true, question: "Bawal hitam tidak ada di katalog. Ganti dengan ikan lain?" },
+          ],
+          delivery_date: days[1] ?? days[0] ?? null, slot_hint: "pagi sebelum jam 9", note: "kakap kepalanya jangan dibuang", not_understood: [],
+        };
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ id: "msg_test_reader", type: "message", role: "assistant", model: "claude-opus-5-5", content: [{ type: "text", text: JSON.stringify(draft) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 820, output_tokens: 410, cache_read_input_tokens: 3900, cache_creation_input_tokens: 0 } }));
+      });
+    });
+    await new Promise((r) => api.listen(4040, "127.0.0.1", r));
+    await a.goto(BASE + "/admin/pesanan", { waitUntil: "networkidle" });
+    await a.getByRole("link", { name: "Pesanan dari WhatsApp" }).first().click();
+    await a.waitForURL(/\/admin\/pesanan\/baca/, { timeout: 15000 });
+    const box = a.locator("[data-reader-input]");
+    await box.getByLabel("Restoran").selectOption({ label: "RM Padang Sinar Minang" });
+    const msg = "Pagi pak, buat lusa ya:\nkakap 5 kg disiangi\nudang 40 3 kg\ntelur 2 rak\nbawal hitam 2 kg\nkirim pagi sebelum jam 9, kakap kepalanya jangan dibuang. Makasih";
+    await box.getByLabel("Pesan WhatsApp").fill(msg);
+    await box.getByRole("button", { name: "Baca pesanan" }).click();
+    await a.locator("[data-draft-line]").first().waitFor({ timeout: 20000 });
+    const req = seen[0];
+    const sys = JSON.stringify(req?.body?.system ?? "");
+    check(req && /\/v1\/messages/.test(req.path) && req.body.model === "claude-opus-5-5" && req.body.output_config?.format?.type === "json_schema" && req.body.output_config?.effort === "low" && req.body.fallbacks === "default" && /server-side-fallback-2026-07-01/.test(req.headers["anthropic-beta"] || ""), "the reader asks Claude Opus 5.5 for structured output at low effort, with refusal fallback");
+    check(sys.includes("v_kakap_l | Kakap Merah") && /cache_control/.test(sys) && !/\d{2}\.\d{3}/.test(sys), "the catalogue goes in a cached system block, without prices");
+    const sent = String(req?.body?.messages?.[0]?.content ?? "");
+    check(sent.includes("<pesan>\n" + msg + "\n</pesan>") && sent.includes("RM Padang Sinar Minang") && !sent.includes("6281200000002") && !sent.includes("MNG456"), "the message goes as quoted data with the restaurant's name, never its phone number or access code");
+    const rows = a.locator("[data-draft-line]");
+    check((await rows.count()) === 4 && (await a.locator('[data-draft-line="v_kakap_l"]').getByLabel("Penyiapan").inputValue()) === "pp_kakap_siangi" && (await a.locator('[data-draft-line="none"]').getByText("Bawal hitam tidak ada di katalog. Ganti dengan ikan lain?").count()) === 1, "the draft shows each line with its catalogue size and preparation, and flags what it could not match");
+    const total = await a.locator("[data-draft-total]").innerText();
+    check(/Rp/.test(total) && (await a.getByText("1 baris belum lengkap dan tidak ikut dipesan.").count()) === 1 && /±US\$0\.0\d/.test(await a.locator("[data-reader-cost]").innerText()), "the draft is priced at the restaurant's terms, the open line is left out, and the reading's cost is shown: " + total);
+    await a.screenshot({ path: `${OUT}/97-admin-wa-order-reader-desktop.png`, fullPage: true });
+    await a.locator('[data-draft-line="none"]').getByLabel("Hapus baris").click();
+    await a.getByRole("button", { name: /Buat pesanan \(3 baris\)/ }).click();
+    await a.getByText(/Pesanan DP-\d{6}-[A-Z0-9]{4} dibuat untuk RM Padang Sinar Minang/).waitFor({ timeout: 15000 });
+    const waCode = (await a.locator("[data-reader-draft]").innerText()).match(/DP-\d{6}-[A-Z0-9]{4}/)[0];
+    await a.getByRole("link", { name: "Buka pesanan" }).click();
+    await a.waitForURL(/\/admin\/pesanan\/o_/, { timeout: 15000 });
+    const page = await a.locator("main").innerText();
+    check(page.includes("Kakap Merah") && page.includes("Udang") && page.includes("Telur") && /Disiangi/.test(page) && /Dari WhatsApp: kakap kepalanya jangan dibuang/.test(page) && !/Bawal/.test(page), "the order is placed for the restaurant with the checked lines, the preparation and the note: " + waCode);
+    await a.goto(BASE + "/admin/aktivitas?days=1", { waitUntil: "networkidle" });
+    check((await a.locator('[data-activity-row="order.read"]').filter({ hasText: "RM Padang Sinar Minang" }).count()) >= 1 && (await a.locator('[data-activity-row="order.from_wa"]').filter({ hasText: waCode }).count()) === 1, "Aktivitas records each reading with its cost, and the order placed from it");
+    api.close();
   }
 
   // 9) Rate limit: a script guessing logins from one device is stopped (on top of the per-phone lockout)
