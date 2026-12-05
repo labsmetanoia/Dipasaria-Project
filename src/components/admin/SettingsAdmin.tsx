@@ -41,6 +41,8 @@ export function SettingsAdmin({ settings: initial, areas: a0, slots: s0, push = 
           <Field label="Alamat singkat"><input className="input" value={s.address_line} onChange={(e) => set("address_line", e.target.value)} /></Field>
           <Field label="Nama usaha sesuai NPWP" hint="Dicetak di faktur, rekening tagihan, dan penawaran"><input className="input" value={s.legal_name ?? ""} onChange={(e) => set("legal_name", e.target.value || null)} placeholder="PT …" /></Field>
           <Field label="NPWP usaha (opsional)" hint="15 atau 16 angka"><input className="input" inputMode="numeric" value={s.npwp ?? ""} onChange={(e) => set("npwp", e.target.value || null)} /></Field>
+          <Field label="NIB (Nomor Induk Berusaha)" hint="13 angka dari OSS. Ditampilkan di kaki situs dan syarat penjualan"><input className="input" inputMode="numeric" value={s.nib ?? ""} onChange={(e) => set("nib", e.target.value || null)} /></Field>
+          <Field label="Alamat usaha lengkap" hint="Ditampilkan di kaki situs dan syarat penjualan; pembeli dan restoran perlu tahu siapa penjualnya"><input className="input" value={s.legal_address ?? ""} onChange={(e) => set("legal_address", e.target.value || null)} placeholder="Jl. …, Kel. …, Kec. …, Jakarta Utara 14…" /></Field>
         </div>
         <Field label="Pengumuman di toko (opsional)"><input className="input" value={s.announcement ?? ""} onChange={(e) => set("announcement", e.target.value || null)} placeholder="Contoh: Libur Lebaran 30 Maret–2 April; pemesanan dibuka kembali 3 April." /></Field>
       </div>
@@ -49,6 +51,14 @@ export function SettingsAdmin({ settings: initial, areas: a0, slots: s0, push = 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Batas pemesanan (WIB)"><input className="input" value={s.cutoff_time} onChange={(e) => set("cutoff_time", e.target.value)} placeholder="20:00" /></Field>
           <Field label="Maksimal hari pemesanan ke depan"><input className="input" type="number" value={s.max_days_ahead} onChange={(e) => set("max_days_ahead", Number(e.target.value))} /></Field>
+          <Field label="Hari tanpa pengiriman" hint="Hari yang dicentang tidak bisa dipilih pelanggan dan ditolak database (pesanan rutin di hari itu juga tidak dibuat). Contoh: Minggu untuk hari istirahat.">
+            <div className="flex flex-wrap gap-1.5" data-closed-days>
+              {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d, k) => {
+                const day = k + 1, on = s.closed_weekdays.includes(day);
+                return <button key={d} type="button" aria-pressed={on} onClick={() => set("closed_weekdays", on ? s.closed_weekdays.filter((x) => x !== day) : [...s.closed_weekdays, day].sort())} className={`border px-2.5 py-1 text-xs font-semibold ${on ? "border-warn-600 bg-warn-50 text-warn-600 line-through" : "border-line"}`}>{d}</button>;
+              })}
+            </div>
+          </Field>
           <Field label="Batas waktu pembayaran (menit)" hint="Pesanan rumah tangga via transfer/QRIS dengan total pasti dibatalkan otomatis bila belum dibayar dalam waktu ini (paling lambat pukul 00.00 di hari kirim). 0 = tidak pernah. Pesanan timbang, akun bisnis, COD dan tempo tidak terpengaruh."><input className="input" type="number" min={0} max={10080} step={15} value={s.payment_window_minutes} onChange={(e) => set("payment_window_minutes", Number(e.target.value))} /></Field>
           <Field label="Target margin harga rumah tangga (%)" hint="Dipakai Harga hari ini untuk menyarankan harga dari modal pagi ini"><input className="input" type="number" min={0} max={80} step={0.5} value={s.target_margin_retail} onChange={(e) => set("target_margin_retail", Number(e.target.value))} /></Field>
           <Field label="Target margin harga grosir (%)" hint="Juga batas peringatan harga kontrak restoran"><input className="input" type="number" min={0} max={80} step={0.5} value={s.target_margin_business} onChange={(e) => set("target_margin_business", Number(e.target.value))} /></Field>

@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/data";
 import { SITE_URL } from "@/lib/config";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, isPlaceholderWhatsApp } from "@/lib/format";
 import { turnstileEnabled } from "@/lib/guard";
 import { SystemActions, ResolveButton } from "@/components/admin/SystemActions";
 import { getGateway } from "@/lib/payments/gateway";
@@ -10,6 +10,7 @@ import { backupState, BACKUP_MAX_AGE_HOURS } from "@/lib/backup";
 import { otpChannel } from "@/lib/customer";
 import { pushEnabled } from "@/lib/notify/push";
 import { readerConfigured, READER_MODEL } from "@/lib/orderReaderAi";
+import { contentsCurrent } from "@/lib/curated";
 
 export const metadata = { title: "Sistem" };
 
@@ -20,18 +21,22 @@ const JOB_LABEL: Record<string, string> = { backup: "Cadangan database harian", 
 export default async function SystemPage() {
   await requireAdmin();
   const repo = await getRepo();
-  const [dbOk, settings, errors, jobs] = await Promise.all([
+  const [dbOk, settings, errors, jobs, products] = await Promise.all([
     repo.ping().catch(() => false),
     repo.getSettings(),
     repo.listErrors({ limit: 100 }),
     repo.listJobs(),
+    repo.getProducts().catch(() => []),
   ]);
+  const staleBoxes = products.filter((p) => p.curated && !contentsCurrent(p));
   const bankPlaceholder = !settings.bank_account || /^0+$/.test(settings.bank_account.replace(/\D/g, ""));
   const checks: Check[] = [
     { label: "Database", ok: dbOk, detail: dbOk ? (repo.mode === "supabase" ? "Supabase terhubung" : "Mode demo (data di memori, hilang saat server dimulai ulang)") : "Database tidak menjawab" },
     { label: "Perlindungan bot", ok: turnstileEnabled() ? true : "warn", detail: turnstileEnabled() ? "Cloudflare Turnstile aktif di checkout, login dan pendaftaran; batas percobaan aktif" : "Batas percobaan aktif. Turnstile belum diatur (TURNSTILE_SITE_KEY dan TURNSTILE_SECRET_KEY)" },
     { label: "Notifikasi error", ok: process.env.ALERT_WEBHOOK_URL ? true : "warn", detail: process.env.ALERT_WEBHOOK_URL ? "Error baru dikirim ke chat (ALERT_WEBHOOK_URL)" : "Belum diatur: error hanya terlihat di halaman ini. Isi ALERT_WEBHOOK_URL (misalnya bot Telegram)" },
     { label: "Jadwal otomatis", ok: process.env.CRON_SECRET ? true : false, detail: process.env.CRON_SECRET ? "CRON_SECRET diatur" : "CRON_SECRET belum diatur: pesanan rutin tidak diproses otomatis" },
+    { label: "Nomor WhatsApp bisnis", ok: isPlaceholderWhatsApp(settings.whatsapp_number) ? false : true, detail: isPlaceholderWhatsApp(settings.whatsapp_number) ? "Masih nomor contoh (+62 811-0000-0000). Selama itu, tombol WhatsApp disembunyikan di situs: tagihan akhir, garansi dan pertanyaan pelanggan tidak bisa sampai ke Anda. Isi nomor asli di Pengaturan" : `+${settings.whatsapp_number}: muncul di setiap tombol WhatsApp situs` },
+    ...(staleBoxes.length ? [{ label: "Kotak pilihan pedagang", ok: "warn" as const, detail: `${staleBoxes.map((p) => p.name).join(", ")}: isi minggu ini belum ditulis (atau lebih dari 7 hari), jadi belum bisa dipesan. Tulis isinya di Belanja subuh` }] : []),
     { label: "Rekening bank", ok: bankPlaceholder ? false : true, detail: bankPlaceholder ? "Masih contoh (0000000000). Ganti di Pengaturan sebelum menerima pesanan" : `${settings.bank_name} ${settings.bank_account}` },
     { label: "QRIS", ok: settings.qris_image_url ? true : "warn", detail: settings.qris_image_url ? "Gambar QRIS diatur" : "Belum ada gambar QRIS; pelanggan QRIS hanya melihat petunjuk" },
     { label: "QRIS otomatis", ok: getGateway()?.name === "midtrans" ? true : "warn", detail: getGateway()?.name === "midtrans" ? `${getGateway()!.label}: QR sesuai nominal, lunas otomatis. URL notifikasi: ${SITE_URL}/api/payments/midtrans` : getGateway() ? "Gateway demo aktif (tanpa uang sungguhan). Isi MIDTRANS_SERVER_KEY untuk pembayaran nyata" : "Belum diatur: pelanggan QRIS memakai gambar QRIS statis dan konfirmasi manual. Isi MIDTRANS_SERVER_KEY" },

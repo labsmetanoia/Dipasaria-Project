@@ -42,6 +42,9 @@ export const seedSettings: Settings = {
   about_image_url: null,
   npwp: null,
   legal_name: null,
+  nib: null,
+  legal_address: null,
+  closed_weekdays: [],
   target_margin_retail: 20,
   target_margin_business: 12,
   notify_channels: {},
@@ -69,11 +72,21 @@ type ProductSeed = Omit<Product, "variants" | "prep_options" | "is_active" | "so
   prep_options?: P[];
 };
 
+/** One fish at the lower bound of a "1–2 kg/ekor" grade, rounded up to the step (same rule as gradeMinimum in
+ *  orderRules.ts; kept here so this file stays importable by scripts/gen-seed.mts; test-rules checks they agree). */
+function gradeMin(label: string, unit: string, step: number): number | null {
+  const m = unit === "kg" ? label.match(/(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)\s*(kg|g)\s*\/\s*(ekor|fish)\b/i) : null;
+  if (!m) return null;
+  const lower = Number(m[1].replace(",", ".")) / (m[3].toLowerCase() === "g" ? 1000 : 1);
+  return Math.round(Math.ceil(lower / step - 1e-9) * step * 1000) / 1000;
+}
+
 function v(label: string, unit: Variant["unit"], price_retail: number, price_business: number, cost: number, opts: Partial<V> = {}): V {
   return {
     label,
     unit,
-    min_qty: opts.min_qty ?? (unit === "kg" ? 0.5 : 1),
+    // whole fish by the kilo: at least one fish at the lower bound of its size grade (gradeMinimum), else half a kilo
+    min_qty: opts.min_qty ?? gradeMin(label, unit, opts.step_qty ?? (unit === "kg" ? 0.5 : 1)) ?? (unit === "kg" ? 0.5 : 1),
     step_qty: opts.step_qty ?? (unit === "kg" ? 0.5 : 1),
     price_retail,
     price_business,

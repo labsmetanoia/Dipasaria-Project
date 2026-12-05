@@ -41,6 +41,12 @@ export interface Settings {
   /** the seller's tax number and registered name, printed on invoices, statements and quotations (optional) */
   npwp: string | null;
   legal_name: string | null;
+  /** seller identity shown in the footer and the terms of sale: business registration number (NIB, 13 digits) and
+   *  full business address. Both optional; the footer shows what is filled in. */
+  nib: string | null;
+  legal_address: string | null;
+  /** ISO weekdays (1 = Monday … 7 = Sunday) with no deliveries: not offered at checkout and refused by the database */
+  closed_weekdays: number[];
   /** gross margin (%) the household and wholesale prices aim for; Harga hari ini suggests prices to keep them */
   target_margin_retail: number;
   target_margin_business: number;
@@ -232,6 +238,9 @@ export interface OrderItem {
   line_total_final: number | null;
   /** the lot this line was packed from (set at packing, or filled in when the order leaves) */
   lot_code?: string | null;
+  /** photo of this line on the scale, taken when weighing: shown to the customer with the final invoice */
+  photo_url?: string | null;
+  photo_path?: string | null;
 }
 
 export interface StatusEvent {

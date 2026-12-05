@@ -64,8 +64,8 @@ export function AdminShell({ children, demo, user }: { children: React.ReactNode
             <form action={adminLogoutAction}><button aria-label={`Keluar (${user.name})`} className="rounded-lg p-2 text-ink/60"><LogOut className="h-4 w-4" /></button></form>
           </div>
         </header>
-        <main className="flex-1 px-4 py-5 pb-24 md:px-8 md:py-8 md:pb-10">{children}</main>
-        <nav aria-label="Menu cepat" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-safe backdrop-blur md:hidden">
+        <main className="flex-1 px-4 py-5 pb-[calc(6rem+var(--badge-space,0px))] md:px-8 md:py-8 md:pb-10">{children}</main>
+        <nav aria-label="Menu cepat" style={{ paddingBottom: "calc(var(--safe-bottom) + 0.5rem + var(--badge-space, 0px))" }} className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur md:hidden">
           <ul className="grid" style={{ gridTemplateColumns: `repeat(${Math.max(MOBILE.length, 1)}, minmax(0, 1fr))` }}>
             {NAV.filter((n) => MOBILE.includes(n.href)).map(({ href, label, Icon, exact }) => (
               <li key={href}><Link href={href} className={`flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium ${active(href, exact) ? "text-ocean-900" : "text-mute"}`}><Icon className="h-5 w-5" />{label}</Link></li>

@@ -53,3 +53,24 @@ export function safeMapsUrl(url: string | null | undefined): string | null {
   if (!u || u.length > 300) return null;
   return /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)\//i.test(u) ? u : null;
 }
+
+/**
+ * Whole fish sold by the kilo with a size per fish ("1–2 kg/ekor", "500–800 g/fish"): the smallest order is one fish at
+ * the lower bound of the grade, rounded up to the quantity step. Otherwise a customer can order half a 1–2 kg fish,
+ * which cannot be delivered whole. Null when the label is not a per-fish size (counts per kg, packs, cuts).
+ */
+export function gradeMinimum(v: { label: string; unit: string; step_qty: number }): number | null {
+  if (v.unit !== "kg") return null;
+  const m = v.label.match(/(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)\s*(kg|g)\s*\/\s*(ekor|fish)\b/i);
+  if (!m) return null;
+  const lower = Number(m[1].replace(",", ".")) / (m[3].toLowerCase() === "g" ? 1000 : 1);
+  const step = v.step_qty > 0 ? v.step_qty : 0.5;
+  return Math.round(Math.ceil(lower / step - 1e-9) * step * 1000) / 1000;
+}
+
+/** An error when a variant's minimum is below one fish of its grade (shown when the owner saves a size). */
+export function gradeMinimumError(v: { label: string; unit: string; step_qty: number; min_qty: number }): string | null {
+  const g = gradeMinimum(v);
+  if (g === null || v.min_qty >= g - 1e-9) return null;
+  return `Ukuran “${v.label}”: pembelian minimal harus minimal ${String(g).replace(".", ",")} kg (satu ekor di batas bawah ukuran), agar ikan dapat dikirim utuh.`;
+}

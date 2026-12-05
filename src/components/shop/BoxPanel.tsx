@@ -20,7 +20,7 @@ const DAY_NAMES = { id: ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "
 
 export function BoxPanel({ initial, runs, products, slots, addresses, areas, settings, firstDate, presets, preselect, phone }: {
   initial: StandingOrder[]; runs: StandingOrderRun[]; products: Product[]; slots: DeliverySlot[]; addresses: CustomerAddress[]; areas: DeliveryArea[];
-  settings: Pick<Settings, "min_order_retail" | "min_order_business" | "free_delivery_retail" | "free_delivery_business" | "cutoff_time">; firstDate: string;
+  settings: Pick<Settings, "min_order_retail" | "min_order_business" | "free_delivery_retail" | "free_delivery_business" | "cutoff_time"> & Partial<Pick<Settings, "closed_weekdays">>; firstDate: string;
   presets: BoxPreset[]; preselect?: string | null; phone: string;
 }) {
   const { t, locale } = useT();
@@ -143,8 +143,8 @@ export function BoxPanel({ initial, runs, products, slots, addresses, areas, set
           <fieldset className="mt-4"><legend className="label">{en ? "Delivery day" : "Hari pengiriman"}</legend>
             <div className="flex flex-wrap gap-2">
               {WEEKDAYS[locale].map((d, i) => { const n = i + 1; const on = draft.weekday === n; return (
-                <button key={d} type="button" aria-pressed={on} aria-label={DAY_NAMES[locale][i]} onClick={() => setDraft({ ...draft, weekday: n })}
-                  className={`h-10 w-12 border font-sans text-[12px] font-bold uppercase tracking-[0.1em] ${on ? "border-ocean-950 bg-ocean-950 text-coral-500" : "border-line bg-white hover:border-ocean-950"}`}>{d}</button>); })}
+                <button key={d} type="button" aria-pressed={on} aria-label={DAY_NAMES[locale][i]} disabled={(settings.closed_weekdays ?? []).includes(n) && !on} onClick={() => setDraft({ ...draft, weekday: n })}
+                  className={`h-10 w-12 border font-sans text-[12px] font-bold uppercase tracking-[0.1em] disabled:cursor-not-allowed disabled:opacity-35 disabled:line-through ${on ? "border-ocean-950 bg-ocean-950 text-coral-500" : "border-line bg-white hover:border-ocean-950"}`}>{d}</button>); })}
             </div>
           </fieldset>
           <fieldset className="mt-4"><legend className="label">{en ? "How often" : "Seberapa sering"}</legend>

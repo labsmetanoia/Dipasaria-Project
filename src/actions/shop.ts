@@ -18,6 +18,7 @@ import { notify } from "@/lib/notify/service";
 import { getCurrentCustomer } from "@/lib/customer";
 import { qrisAutoEnabled } from "@/lib/payments/service";
 import { normalizePhone } from "@/lib/format";
+import { contentsCurrent } from "@/lib/curated";
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -52,6 +53,9 @@ export async function placeOrderAction(input: PlaceOrderInput, opts?: { turnstil
   }
   if (!(await allow("order", ip))) return { ok: false, error: TOO_MANY };
   await expireIfDue(); // frees slots and stock held by orders that were never paid
+  // a trader's-pick box is sold only while this week's contents are written on its page
+  const stale = (await repo.getProducts()).find((p) => p.curated && input.lines.some((l) => l.product_id === p.id) && !contentsCurrent(p));
+  if (stale) return { ok: false, error: `${stale.name}: isi minggu ini belum ditulis, jadi kotak ini belum bisa dipesan. Hapus dari keranjang atau pilih kotak lain.` };
   try {
     const r = await repo.placeOrder(input, account);
     if (r.ok) { const order = r.data; after(() => notify(order, "received")); } // sent after the response: checkout stays fast

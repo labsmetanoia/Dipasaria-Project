@@ -454,6 +454,35 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
   const seedYields = (await repo.getProducts()).flatMap((p) => p.prep_options).map((o) => Y.yieldFromNote(o.note, o.note_en)).filter(Boolean);
   check(seedYields.length >= 4 && seedYields.every((v) => v >= 30 && v <= 70), "the catalogue's fillet notes give yields for the calculator: " + seedYields.join(", "));
 
+  // ---------- launch-readiness fixes (assessment of 5 Dec 2026) ----------
+  {
+  const SRCH = await jiti.import("../src/lib/search.ts");
+  const all = await repo.getProducts();
+  const names = (q) => SRCH.searchProducts(all, q).map((p) => p.name);
+  check(names("salmon fillet").includes("Fillet Salmon Beku"), "search: word order does not matter (salmon fillet finds Fillet Salmon Beku)");
+  check(names("bambangan")[0]?.startsWith("Kakap Merah"), "search: an alias finds its fish first (bambangan → kakap merah)");
+  check(names("kakaap").some((n) => n.startsWith("Kakap")) && names("udnag").length > 0, "search: a small typo is forgiven");
+  check(names("udang")[0].toLowerCase().includes("udang") && names("fillet").slice(0, 3).every((n) => /fillet/i.test(n)), "search: products named after the query rank before ones that only mention it");
+  check(names("zzqx kakap").length === 0 && SRCH.searchProducts(all, " ").length === 0, "search: every word must match; an empty query finds nothing");
+  const ORL = await jiti.import("../src/lib/orderRules.ts");
+  check(ORL.gradeMinimum({ label: "1–2 kg/ekor", unit: "kg", step_qty: 0.5 }) === 1 && ORL.gradeMinimum({ label: "600–900 g/fish", unit: "kg", step_qty: 0.5 }) === 1 && ORL.gradeMinimum({ label: "500–800 g/ekor", unit: "kg", step_qty: 0.5 }) === 0.5 && ORL.gradeMinimum({ label: "3–5 kg/ekor", unit: "kg", step_qty: 0.5 }) === 3, "grade minimum: one fish at the lower size bound, rounded up to the step");
+  check(ORL.gradeMinimum({ label: "40–50 ekor/kg", unit: "kg", step_qty: 0.5 }) === null && ORL.gradeMinimum({ label: "1 ekor (0,9–1,1 kg)", unit: "pack", step_qty: 1 }) === null, "grade minimum: counts per kg and packs are not per-fish grades");
+  const badSizes = all.flatMap((p) => p.variants.map((v) => ({ p, v }))).filter(({ v }) => ORL.gradeMinimumError(v) !== null);
+  check(badSizes.length === 0, "every seeded size can be delivered as whole fish" + (badSizes.length ? ": " + badSizes.map(({ p, v }) => `${p.name} ${v.label}`).join(", ") : ""));
+  check(ORL.gradeMinimumError({ label: "1–2 kg/ekor", unit: "kg", step_qty: 0.5, min_qty: 0.5 }) !== null, "saving half a 1–2 kg fish as the minimum is refused");
+  const sun = { ...(await repo.getSettings()), closed_weekdays: [7], max_days_ahead: 7 };
+  const open = availableDates(sun, { date: "2026-12-04", minutesOfDay: 600 });
+  check(open.length === 6 && !open.includes("2026-12-06") && open[0] === "2026-12-05", "closed Sunday: never offered at checkout, Saturday still is");
+  check(addDays("2026-12-05", 1) === "2026-12-06" && (await jiti.import("../src/lib/format.ts")).firstOpenDay("2026-12-06", [7]) === "2026-12-07", "the header's next delivery day skips a closed Sunday");
+  const CUR = await jiti.import("../src/lib/curated.ts");
+  const box = { curated: true, weekly_contents: "Kakap, udang", weekly_contents_at: new Date(Date.now() - 2 * 86400000).toISOString() };
+  check(CUR.contentsCurrent(box) && !CUR.contentsCurrent({ ...box, weekly_contents: " " }) && !CUR.contentsCurrent({ ...box, weekly_contents_at: new Date(Date.now() - 8 * 86400000).toISOString() }) && CUR.contentsCurrent({ curated: false }), "trader's pick: orderable only with this week's contents written (under 7 days old)");
+  const FMT = await jiti.import("../src/lib/format.ts");
+  check(FMT.isPlaceholderWhatsApp("6281100000000") && FMT.isPlaceholderWhatsApp("+62 811-0000-0000") && FMT.isPlaceholderWhatsApp("") && !FMT.isPlaceholderWhatsApp("6281234567890"), "the seed's WhatsApp number counts as not set; a real number does not");
+  const SL = await repo.getSlots({ includeInactive: true });
+  check(FMT.slotWindows(SL, "retail") === "10.00–13.00 atau 15.00–18.00" && FMT.slotWindows(SL.map((x) => x.id === "s_sore" ? { ...x, is_active: false } : x), "retail") === "10.00–13.00" && FMT.slotWindows(SL, "business", "en") === "05:00–08:00 or 10:00–13:00", "delivery windows on the site follow the slots switched on (pilot: one household window)");
+
+  }
   console.log(fails ? `\n${fails} FAILURES` : `\nALL RULES CHECKS PASSED (${oks})`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

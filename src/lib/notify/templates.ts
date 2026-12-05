@@ -16,7 +16,7 @@ export const TEMPLATES: Record<WaKind, Template> = {
   invoice: {
     name: "dipasaria_tagihan_akhir",
     label: "Tagihan akhir setelah ditimbang",
-    body: "Halo {{1}}, pesanan {{2}} sudah ditimbang. Total akhir {{3}}. {{4}}\n\nRincian per produk: {{5}}\n\nTerima kasih.",
+    body: "Halo {{1}}, pesanan {{2}} sudah ditimbang. Total akhir {{3}}. {{4}}\n\nRincian dan foto timbangan per produk: {{5}}\n\nTerima kasih.",
   },
   paid: {
     name: "dipasaria_pembayaran_diterima",

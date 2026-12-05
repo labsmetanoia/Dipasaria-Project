@@ -12,7 +12,8 @@ import { useCart } from "@/store/cart";
 import { StockAlert } from "./StockAlert";
 import { QtyStepper } from "./QtyStepper";
 
-export function ProductSheet({ product, account, locked = null }: { product: Product; account: BusinessAccount | null; locked?: string | null }) {
+/** `weeklyBox`: households can sign in (WhatsApp codes work), so "get this box every week" leads somewhere. */
+export function ProductSheet({ product, account, locked = null, weeklyBox = false }: { product: Product; account: BusinessAccount | null; locked?: string | null; weeklyBox?: boolean }) {
  const { t, locale } = useT();
  const segment = segmentOf(account);
  const variants = product.variants.filter((v) => v.is_active && (segment === "business" || !v.business_only));
@@ -23,13 +24,14 @@ export function ProductSheet({ product, account, locked = null }: { product: Pro
  const [added, setAdded] = useState(false);
  const [more, setMore] = useState(false);
  const { add, notify } = useCart();
- // Mobile: a sticky add-to-cart bar appears once the main button has scrolled out of view.
+ // Mobile: a sticky add-to-cart bar appears whenever the main button is out of view (above or below).
  const ctaRef = useRef<HTMLButtonElement>(null);
  const [showBar, setShowBar] = useState(false);
  useEffect(() => {
    const el = ctaRef.current;
    if (!el || typeof IntersectionObserver === "undefined") return;
-   const io = new IntersectionObserver(([e]) => setShowBar(!e.isIntersecting && e.boundingClientRect.top < 0));
+   // shown whenever the main button is off screen: on a phone it starts below the photo and the description
+   const io = new IntersectionObserver(([e]) => setShowBar(!e.isIntersecting));
    io.observe(el);
    return () => io.disconnect();
  }, []);
@@ -98,7 +100,7 @@ export function ProductSheet({ product, account, locked = null }: { product: Pro
       <button ref={ctaRef} type="button" disabled={off || outOfStock} onClick={doAdd} className="btn-accent w-full py-4 text-[13.5px]">
         {added ? <><Check className="h-4 w-4" /> {t.shop.added}</> : locked !== null ? locked : off ? t.shop.soldOut : outOfStock ? t.shop.outOfStock : <><ShoppingBag className="h-4 w-4" /> {t.shop.addToCart}</>}
       </button>
-      {product.category_id === "c_paket" && segment === "retail" && !product.campaign_id && (
+      {weeklyBox && locked === null && product.category_id === "c_paket" && segment === "retail" && !product.campaign_id && (
         <Link href={`/akun?langganan=${variant.id}#langganan`} className="-mt-2 flex items-center justify-center gap-2 border border-ocean-950 px-4 py-3 font-sans text-[12px] font-bold uppercase tracking-[0.14em] hover:bg-ocean-950 hover:text-coral-500">
           <Repeat className="h-4 w-4" /> {locale === "en" ? "Get this box every week" : "Langganan kotak ini tiap minggu"}
         </Link>
@@ -115,13 +117,15 @@ export function ProductSheet({ product, account, locked = null }: { product: Pro
         <p className="flex gap-2"><Snowflake className="h-4 w-4 flex-none text-gold-ink" />{pick(locale, product.storage_note, product.storage_note_en)}</p>
       </div>
       {product.is_catch_weight && <p className="flex gap-2 bg-sand-100 px-4 py-3 font-sans text-[12.5px] leading-relaxed text-ink/80"><Scale className="mt-0.5 h-4 w-4 flex-none text-gold-ink" />{t.shop.catchNote}</p>}
-      <div aria-hidden={!showBar} className={`no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(0,0,0,.08)] backdrop-blur transition-transform duration-300 md:hidden ${showBar ? "translate-y-0" : "translate-y-full"}`}>
+      <div aria-hidden={!showBar} style={{ paddingBottom: "calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--badge-space, 0px))" }} className={`no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-4 pt-3 shadow-[0_-8px_24px_rgba(0,0,0,.08)] backdrop-blur transition-transform duration-300 md:hidden ${showBar ? "translate-y-0" : "translate-y-full"}`}>
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate font-display text-[16px] font-bold uppercase leading-none">{locale === "en" && product.name_en ? product.name_en : product.name}</p>
             <p className="mt-1 font-sans text-[12px] text-mute">{pick(locale, variant.label, variant.label_en)} · <b className="text-ink">{rupiah(price)}</b>/{unit}</p>
           </div>
-          <button type="button" tabIndex={showBar ? 0 : -1} disabled={off || outOfStock} onClick={doAdd} className="btn-accent flex-none px-4 py-3 text-[12px]">
+          {/* its own spoken name, so a screen reader tells it apart from the quantity "Tambah" (+1) button above */}
+          <button type="button" tabIndex={showBar ? 0 : -1} disabled={off || outOfStock} onClick={doAdd} className="btn-accent flex-none px-4 py-3 text-[12px]"
+            aria-label={locale === "en" ? `Add ${product.name_en || product.name} to cart` : `Tambah ${product.name} ke keranjang`}>
             {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />} {added ? t.shop.added : t.shop.add}
           </button>
         </div>

@@ -238,6 +238,8 @@ export interface Repo {
   lotPhotos(date: string): Promise<Array<{ product_id: string; lot_code: string; photo_url: string; bought_at: string | null }>>;
   /** Choose the lot an order line was packed from (null clears it); it must be a lot of that product for the order's date. */
   setItemLot(orderId: string, itemId: string, lotCode: string | null): Promise<Result<Order>>;
+  /** photo of a line on the scale (null clears it) */
+  setItemPhoto(orderId: string, itemId: string, url: string | null, path: string | null): Promise<Result<Order>>;
   /** Core temperatures (°C, −30 to 15) at packing and dispatch; null clears. */
   setOrderTemps(orderId: string, packed: number | null, dispatch: number | null): Promise<Result<Order>>;
   listSupplierDocuments(): Promise<SupplierDocument[]>;
