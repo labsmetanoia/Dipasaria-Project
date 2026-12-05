@@ -10,6 +10,7 @@ import { nowJakarta } from "@/lib/format";
 import { yieldFromNote } from "@/lib/yieldCalc";
 import { pageMeta } from "@/lib/seo";
 import { YieldCalculator, type CalcItem } from "@/components/site/YieldCalculator";
+import { publicSettings } from "@/lib/contact";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = pageMeta({
@@ -46,7 +47,7 @@ export default async function YieldCalculatorPage() {
           ? "Fish is bought by the kilo but sold by the plate. Pick a fish, its preparation and your portion size to see what the meat on the plate really costs, and how much to order for the portions you sell."
           : "Ikan dibeli per kilo, tetapi dijual per piring. Pilih ikan, cara penyiapan dan berat porsi Anda untuk melihat biaya sebenarnya dari daging yang sampai ke piring, dan berapa yang perlu dipesan untuk porsi yang Anda jual."}</p>
       </div>
-      <YieldCalculator items={items} en={en} business={Boolean(account)} accountName={account?.business_name ?? null} whatsapp={settings.whatsapp_number} />
+      <YieldCalculator items={items} en={en} business={Boolean(account)} accountName={account?.business_name ?? null} whatsapp={publicSettings(settings).whatsapp_number} />
     </div>
   );
 }

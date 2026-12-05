@@ -67,7 +67,7 @@ export function YieldCalculator({ items, en, business, accountName, whatsapp }: 
             </dl>
             <p className="border-t border-white/15 pt-3 font-sans text-sm" data-calc="week">{en ? `For ${num(perWeek)} portions a week, order about ` : `Untuk ${num(perWeek)} porsi per minggu, pesan sekitar `}<b>{dec(kg)} kg</b>{en ? ` a week (${rupiah(Math.round(kg * input.pricePerKg))}).` : ` per minggu (${rupiah(Math.round(kg * input.pricePerKg))}).`}</p>
             <p className="font-sans text-xs text-white/60">{en ? "Fish is weighed and invoiced on the actual weight; yields vary by size and by cutter. Use your own trial figures when you have them." : "Ikan ditimbang dan ditagih sesuai berat sebenarnya; rendemen berbeda menurut ukuran dan pemotong. Pakai angka uji coba dapur Anda bila sudah ada."}</p>
-            <a href={waLink(whatsapp, ask)} target="_blank" rel="noreferrer" className="btn bg-coral-500 text-ocean-950 hover:bg-coral-500/90"><MessageCircle className="h-4 w-4" /> {en ? "Ask for a quotation" : "Minta penawaran"}</a>
+            {whatsapp && <a href={waLink(whatsapp, ask)} target="_blank" rel="noreferrer" className="btn bg-coral-500 text-ocean-950 hover:bg-coral-500/90"><MessageCircle className="h-4 w-4" /> {en ? "Ask for a quotation" : "Minta penawaran"}</a>}
           </>
         )}
       </div>

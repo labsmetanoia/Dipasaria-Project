@@ -23,6 +23,8 @@ import { putFile, removeFile } from "@/lib/media";
 import { buildBrief } from "@/lib/brief";
 import { alert } from "@/lib/monitor";
 import { cleanChannels } from "@/lib/notify/channels";
+import { gradeMinimumError } from "@/lib/orderRules";
+import { randomUUID } from "node:crypto";
 
 export type ActionResult<T = void> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -150,6 +152,11 @@ export async function updateVariantAction(id: string, patch: Partial<Variant>) {
   const repo = await getRepo();
   const before = (await repo.getProducts({ includeInactive: true })).find((p) => p.variants.some((v) => v.id === id));
   const wasOut = before?.variants.find((v) => v.id === id)?.stock_qty === 0;
+  const current = before?.variants.find((v) => v.id === id);
+  if (current) {
+    const gradeErr = gradeMinimumError({ ...current, ...patch, min_qty: Number(patch.min_qty ?? current.min_qty), step_qty: Number(patch.step_qty ?? current.step_qty) });
+    if (gradeErr) return wrap<Variant>({ ok: false, error: gradeErr });
+  }
   const r = await repo.updateVariant(id, patch);
   const old = before?.variants.find((v) => v.id === id);
   if (r.ok && before && old) await logActivity(me, "variant.update", `${before.name} ${old.label}`, changes(old, patch));
@@ -164,6 +171,8 @@ export async function updateVariantAction(id: string, patch: Partial<Variant>) {
 
 export async function createVariantAction(v: Omit<Variant, "id">) {
   const me = await guard("catalogue");
+  const gradeErr = gradeMinimumError({ ...v, min_qty: Number(v.min_qty), step_qty: Number(v.step_qty) });
+  if (gradeErr) return wrap<Variant>({ ok: false, error: gradeErr });
   const r = await (await getRepo()).createVariant(v);
   if (r.ok) await logActivity(me, "variant.create", v.label, { product_id: v.product_id, price_retail: v.price_retail, price_business: v.price_business });
   revalidatePath("/", "layout");
@@ -258,6 +267,17 @@ export async function updateSettingsAction(patch: Partial<Settings>) {
     patch = { ...patch, [k]: Math.round(m * 10) / 10 };
   }
   if (patch.legal_name !== undefined) patch = { ...patch, legal_name: String(patch.legal_name ?? "").trim().slice(0, 120) || null };
+  if (patch.nib !== undefined) {
+    const n = String(patch.nib ?? "").replace(/\D/g, "");
+    if (n && n.length !== 13) return wrap({ ok: false as const, error: "NIB terdiri dari 13 angka." });
+    patch = { ...patch, nib: n || null };
+  }
+  if (patch.legal_address !== undefined) patch = { ...patch, legal_address: String(patch.legal_address ?? "").trim().slice(0, 300) || null };
+  if (patch.closed_weekdays !== undefined) {
+    const days = [...new Set((Array.isArray(patch.closed_weekdays) ? patch.closed_weekdays : []).map(Number))].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort();
+    if (days.length >= 7) return wrap({ ok: false as const, error: "Minimal satu hari harus tetap buka untuk pengiriman." });
+    patch = { ...patch, closed_weekdays: days };
+  }
   if (patch.notify_channels !== undefined) patch = { ...patch, notify_channels: cleanChannels(patch.notify_channels) };
   if (patch.wa_cost_idr !== undefined) {
     const c = Math.round(Number(patch.wa_cost_idr));
@@ -542,6 +562,34 @@ export async function uploadLotPhotoAction(purchaseId: string, date: string, dat
   const r = await repo.setPurchasePhoto(p.id, file.url!, file.path);
   if (p.photo_path) await removeFile("lot-photos", p.photo_path).catch(() => undefined);
   revalidatePath("/admin/belanja-subuh");
+  return wrap(r);
+}
+
+/**
+ * Photo of an order line on the scale, taken when weighing (or null to remove it). Stored in the public photo bucket
+ * under a random name nobody can guess, and shown to the customer next to the weight on the order page (which needs the
+ * order code and their phone number) and referenced in the final-invoice message.
+ */
+export async function uploadItemPhotoAction(orderId: string, itemId: string, dataUrl: string | null): Promise<ActionResult<Order>> {
+  const me = await guard("weigh");
+  const repo = await getRepo();
+  const order = await repo.getOrder(String(orderId));
+  const item = order?.items.find((i) => i.id === String(itemId));
+  if (!order || !item) return { ok: false, error: "Item pesanan tidak ditemukan." };
+  if (order.status === "cancelled") return { ok: false, error: "Pesanan ini sudah dibatalkan." };
+  let file: { path: string; url: string | null } | null = null;
+  if (dataUrl !== null) {
+    const bytes = fromDataUrl(String(dataUrl), 900_000);
+    const mime = bytes ? sniffMime(bytes) : null;
+    if (!bytes || !mime || mime === "application/pdf") return { ok: false, error: "Foto tidak dapat dibaca. Coba foto lain." };
+    const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+    file = await putFile("lot-photos", `orders/${order.delivery_date}/${randomUUID()}.${ext}`, bytes, mime);
+  }
+  const r = await repo.setItemPhoto(order.id, item.id, file?.url ?? null, file?.path ?? null);
+  if (!r.ok && file) await removeFile("lot-photos", file.path).catch(() => undefined);
+  if (r.ok && item.photo_path) await removeFile("lot-photos", item.photo_path).catch(() => undefined);
+  if (r.ok) await logActivity(me, "order.photo", order.code, { item: `${item.product_name} ${item.variant_label}`, photo: file ? "baru" : "dihapus" });
+  revalidatePath(`/admin/pesanan/${order.id}`);
   return wrap(r);
 }
 

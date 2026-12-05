@@ -166,6 +166,8 @@ function mapItem(r: Row): OrderItem {
     line_total_est: num(r.line_total_est),
     line_total_final: numOrNull(r.line_total_final),
     lot_code: (r.lot_code as string | null) ?? null,
+    photo_url: (r.photo_url as string | null) ?? null,
+    photo_path: (r.photo_path as string | null) ?? null,
   };
 }
 
@@ -311,6 +313,9 @@ export const supabaseRepo: Repo = {
       terms_grace_days: r.terms_grace_days === undefined || r.terms_grace_days === null ? 3 : num(r.terms_grace_days),
       npwp: (r.npwp as string | null) ?? null,
       legal_name: (r.legal_name as string | null) ?? null,
+      nib: (r.nib as string | null) ?? null,
+      legal_address: (r.legal_address as string | null) ?? null,
+      closed_weekdays: Array.isArray(r.closed_weekdays) ? (r.closed_weekdays as unknown[]).map(Number) : [],
       target_margin_retail: r.target_margin_retail === undefined || r.target_margin_retail === null ? 20 : num(r.target_margin_retail),
       target_margin_business: r.target_margin_business === undefined || r.target_margin_business === null ? 12 : num(r.target_margin_business),
       notify_channels: (r.notify_channels as Settings["notify_channels"] | null) ?? {},
@@ -992,6 +997,12 @@ export const supabaseRepo: Repo = {
     }
     const { error } = await sb().from("order_items").update({ lot_code: code }).eq("id", itemId).eq("order_id", orderId);
     if (error) return fail(msg(error));
+    return ok((await fetchOrder(orderId))!);
+  },
+  async setItemPhoto(orderId, itemId, url, path) {
+    const { data, error } = await sb().from("order_items").update({ photo_url: url, photo_path: path }).eq("id", itemId).eq("order_id", orderId).select("id");
+    if (error) return fail(msg(error));
+    if (!(data as Row[]).length) return fail("Item pesanan tidak ditemukan.");
     return ok((await fetchOrder(orderId))!);
   },
   async setOrderTemps(orderId, packed, dispatch) {

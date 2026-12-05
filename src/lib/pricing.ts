@@ -16,7 +16,7 @@ import type {
   Settings,
   Variant,
 } from "./types";
-import { addDays, nowJakarta, parseTime, qtyUnit } from "./format";
+import { addDays, isoWeekday, nowJakarta, parseTime, qtyUnit } from "./format";
 
 export interface QuoteContext {
   settings: Settings;
@@ -220,7 +220,11 @@ export function availableDates(settings: Settings, now: { date: string; minutesO
   const cutoff = parseTime(settings.cutoff_time);
   const firstOffset = now.minutesOfDay < cutoff ? 1 : 2;
   const dates: string[] = [];
-  for (let i = firstOffset; i <= settings.max_days_ahead; i++) dates.push(addDays(now.date, i));
+  const closed = settings.closed_weekdays ?? [];
+  for (let i = firstOffset; i <= settings.max_days_ahead; i++) {
+    const d = addDays(now.date, i);
+    if (!closed.includes(isoWeekday(d))) dates.push(d); // weekdays without deliveries (Pengaturan) are never offered
+  }
   return dates;
 }
 

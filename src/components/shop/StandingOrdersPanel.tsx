@@ -12,9 +12,9 @@ import { deleteStandingOrderAction, saveStandingOrderAction, setStandingSkipActi
 interface Preset { label: string; lines: StandingOrderLine[] }
 interface Draft { id?: string; name: string; weekdays: number[]; slot_id: string; payment_method: PaymentMethod; lines: StandingOrderLine[]; note: string }
 
-export function StandingOrdersPanel({ initial, runs, products, slots, payments, account, firstDate, presets }: {
+export function StandingOrdersPanel({ initial, runs, products, slots, payments, account, firstDate, presets, closedDays = [] }: {
   initial: StandingOrder[]; runs: StandingOrderRun[]; products: Product[]; slots: DeliverySlot[]; payments: PaymentMethod[];
-  account: BusinessAccount; firstDate: string; presets: Preset[];
+  account: BusinessAccount; firstDate: string; presets: Preset[]; closedDays?: number[];
 }) {
   const { t, locale } = useT();
   const en = locale === "en";
@@ -86,8 +86,8 @@ export function StandingOrdersPanel({ initial, runs, products, slots, payments, 
           <fieldset className="mt-4"><legend className="label">{en ? "Delivery days" : "Hari pengiriman"}</legend>
             <div className="flex flex-wrap gap-2">
               {days.map((d, i) => { const n = i + 1; const on = draft.weekdays.includes(n); return (
-                <button key={d} type="button" aria-pressed={on} onClick={() => setDraft({ ...draft, weekdays: on ? draft.weekdays.filter((x) => x !== n) : [...draft.weekdays, n] })}
-                  className={`h-10 w-12 border font-sans text-[12px] font-bold uppercase tracking-[0.1em] ${on ? "border-ocean-950 bg-ocean-950 text-coral-500" : "border-line bg-white hover:border-ocean-950"}`}>{d}</button>); })}
+                <button key={d} type="button" aria-pressed={on} disabled={closedDays.includes(n) && !on} title={closedDays.includes(n) ? (en ? "No deliveries on this day" : "Tidak ada pengiriman di hari ini") : undefined} onClick={() => setDraft({ ...draft, weekdays: on ? draft.weekdays.filter((x) => x !== n) : [...draft.weekdays, n] })}
+                  className={`h-10 w-12 border font-sans text-[12px] font-bold uppercase tracking-[0.1em] disabled:cursor-not-allowed disabled:opacity-35 disabled:line-through ${on ? "border-ocean-950 bg-ocean-950 text-coral-500" : "border-line bg-white hover:border-ocean-950"}`}>{d}</button>); })}
             </div>
           </fieldset>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">

@@ -130,6 +130,12 @@ export function isValidPhone(raw: string): boolean {
   return /^62\d{8,13}$/.test(p);
 }
 
+/** The number shipped in the seed (+62 811-0000-0000), or nothing: not a real business number. */
+export function isPlaceholderWhatsApp(number: string | null | undefined): boolean {
+  const p = normalizePhone(number ?? "");
+  return !p || /^628110{6,}$/.test(p) || /^0+$/.test(p) || /^620+$/.test(p);
+}
+
 export function waLink(number: string, text: string): string {
   return `https://wa.me/${normalizePhone(number)}?text=${encodeURIComponent(text)}`;
 }
@@ -141,4 +147,26 @@ export function slugify(s: string): string {
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
+}
+
+/** ISO weekday (1 = Monday … 7 = Sunday) of a YYYY-MM-DD date. */
+export function isoWeekday(date: string): number {
+  const d = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return d === 0 ? 7 : d;
+}
+
+/** The first delivery day from `date` onwards that is not a closed weekday (at most a week ahead). */
+export function firstOpenDay(date: string, closed: number[] = []): string {
+  let d = date;
+  for (let i = 0; i < 7 && closed.includes(isoWeekday(d)); i++) d = addDays(d, 1);
+  return d;
+}
+
+/** The active delivery windows one kind of customer can pick, as text ("10.00–13.00 atau 15.00–18.00"), so the copy
+ *  on the site follows the slots switched on in the back-office instead of promising windows that are off. */
+export function slotWindows(slots: Array<{ start_time: string; end_time: string; segment: string; is_active: boolean; sort: number }>, segment: "retail" | "business", locale: "id" | "en" = "id"): string {
+  const fmt = (t: string) => (locale === "id" ? t.slice(0, 5).replace(":", ".") : t.slice(0, 5));
+  const list = slots.filter((s) => s.is_active && (s.segment === "all" || s.segment === segment)).sort((a, b) => a.sort - b.sort).map((s) => `${fmt(s.start_time)}–${fmt(s.end_time)}`);
+  if (list.length <= 1) return list[0] ?? "";
+  return `${list.slice(0, -1).join(", ")} ${locale === "id" ? "atau" : "or"} ${list[list.length - 1]}`;
 }

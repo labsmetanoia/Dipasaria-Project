@@ -22,7 +22,7 @@ const copy = {
     storyTitle: "Berawal dari satu pertanyaan: mengapa membeli ikan harus berarti bangun pukul dua pagi?",
     story: [
       "Di Jakarta, pemilik restoran atau juru masaknya menghabiskan dua hingga tiga jam setiap hari di pasar: memilih, menawar, menolak barang, lalu membawanya pulang. Rumah tangga mendapat sisanya, dari supermarket dengan pilihan terbatas atau dari penjual daring yang tidak dapat menjelaskan ikan apa yang mereka kirim.",
-      "Dipasaria dirintis oleh satu orang yang berdiri di lantai lelang Muara Baru, memotret setiap lot dan menuliskan nama ilmiah di setiap tagihan. Kami tumbuh rute demi rute, bukan kota demi kota: dimulai dari restoran di satu kawasan, lalu rumah tangga di sepanjang rute yang sama.",
+      "Dipasaria dirintis oleh satu orang yang berdiri di lantai lelang Muara Baru, memotret setiap lot dan menuliskan nama ilmiah di setiap tagihan. Kami memulai dengan satu rute dan akan tumbuh rute demi rute, bukan kota demi kota: restoran di satu kawasan lebih dulu, lalu rumah tangga di sepanjang rute yang sama.",
       "Seafood adalah inti sekaligus keunggulan kami. Ayam halal, telur, dan bumbu dapur kami tambahkan karena dapur Anda sudah membelinya setiap minggu, dan karena satu kotak yang lengkap membuat setiap pengiriman lebih efisien bagi semua pihak.",
     ],
     valuesEyebrow: "Empat pilar",
@@ -35,7 +35,7 @@ const copy = {
     ],
     cycleEyebrow: "Siklus harian",
     cycleTitle: "Dari pesanan hingga ke dapur dalam dua belas jam.",
-    cycle: [["20.00", "Pemesanan ditutup. Daftar belanja disusun per jenis dan ukuran, ditambah sedikit cadangan."], ["03.00", "Lelang Muara Baru: kami periksa mata, insang, aroma, dan suhu inti. Setiap lot difoto."], ["04.30", "Mitra pengolah menyiangi, memfillet, dan mengupas sesuai pesanan. Setelah produk ditimbang, tagihan akhir dikirim."], ["05.00–08.00", "Pengiriman ke dapur restoran. Pengiriman rumah tangga pukul 10.00–13.00 dan 15.00–18.00. Suhu diukur saat serah terima."]],
+    cycle: [["20.00", "Pemesanan ditutup. Daftar belanja disusun per jenis dan ukuran, ditambah sedikit cadangan."], ["03.00", "Lelang Muara Baru: kami periksa mata, insang, aroma, dan suhu inti. Setiap lot difoto."], ["04.30", "Mitra pengolah menyiangi, memfillet, dan mengupas sesuai pesanan. Setelah produk ditimbang, tagihan akhir dikirim."], ["05.00–08.00", "Pengiriman ke dapur restoran. Rumah tangga menerima pesanan pada jendela siang yang dipilih saat checkout. Suhu diukur saat serah terima."]],
     stdEyebrow: "Sumber dan standar",
     stdTitle: "Dari mana produk kami berasal, dan apa yang tidak akan Anda temukan di katalog kami.",
     sources: [
@@ -69,7 +69,7 @@ const copy = {
     storyTitle: "It started with one question: why should buying fish mean waking up at two in the morning?",
     story: [
       "In Jakarta, a restaurant owner or their cook spends two to three hours a day at the market: choosing, haggling, rejecting, carrying it home. Households get what's left, from supermarkets with a narrow range or online sellers who can't say which fish they are sending.",
-      "Dipasaria was built by one person standing on the Muara Baru auction floor, photographing every lot and writing the scientific name on every invoice. We grow route by route, not city by city: the restaurants of one neighbourhood first, then the households along the same route.",
+      "Dipasaria was built by one person standing on the Muara Baru auction floor, photographing every lot and writing the scientific name on every invoice. We are starting with one route and will grow route by route, not city by city: the restaurants of one neighbourhood first, then the households along the same route.",
       "Seafood is our core and our difference. Halal chicken, eggs and pantry staples were added because your kitchen already buys them every week, and because one complete box makes every delivery make more sense for everyone.",
     ],
     valuesEyebrow: "Four pillars",
@@ -82,7 +82,7 @@ const copy = {
     ],
     cycleEyebrow: "Daily cycle",
     cycleTitle: "From order to kitchen in twelve hours.",
-    cycle: [["20:00", "Orders close. The buying list is built per species and grade, with a small buffer."], ["03:00", "Muara Baru auction: eyes, gills, smell, core temperature. Every lot photographed."], ["04:30", "Our cleaning partner guts, fillets and peels to order. Weighed; the final invoice is sent."], ["05:00–08:00", "Restaurant kitchen slot. Households 10:00–13:00 and 15:00–18:00. Temperature reading at hand-off."]],
+    cycle: [["20:00", "Orders close. The buying list is built per species and grade, with a small buffer."], ["03:00", "Muara Baru auction: eyes, gills, smell, core temperature. Every lot photographed."], ["04:30", "Our cleaning partner guts, fillets and peels to order. Weighed; the final invoice is sent."], ["05:00–08:00", "Restaurant kitchen slot. Households receive theirs in the daytime window chosen at checkout. Temperature reading at hand-off."]],
     stdEyebrow: "Sourcing & standards",
     stdTitle: "Where our products come from, and what you will never find in the catalogue.",
     sources: [

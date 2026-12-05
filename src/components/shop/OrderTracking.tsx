@@ -85,7 +85,14 @@ export function OrderTracking({ order: initial, settings, isNew, qrisAuto, vaBan
           <tbody className="divide-y divide-line">
             {order.items.map((i) => (
               <tr key={i.id}>
-                <td className="py-2"><span className="font-semibold">{i.product_name}</span><span className="block text-xs text-mute">{i.variant_label}{i.prep_label ? ` · ${i.prep_label}` : ""} · {rupiah(i.unit_price)}/{unit(i.unit)}</span><span className="mt-0.5 block text-xs font-semibold text-ink sm:hidden">{t.tracking.ordered}: {qtyUnit(i.qty_ordered, i.unit, locale)}{i.qty_final !== null && i.is_catch_weight ? ` · ${t.tracking.weighed}: ${qtyUnit(i.qty_final, i.unit, locale)}` : ""}</span></td>
+                <td className="py-2"><span className="font-semibold">{i.product_name}</span><span className="block text-xs text-mute">{i.variant_label}{i.prep_label ? ` · ${i.prep_label}` : ""} · {rupiah(i.unit_price)}/{unit(i.unit)}</span><span className="mt-0.5 block text-xs font-semibold text-ink sm:hidden">{t.tracking.ordered}: {qtyUnit(i.qty_ordered, i.unit, locale)}{i.qty_final !== null && i.is_catch_weight ? ` · ${t.tracking.weighed}: ${qtyUnit(i.qty_final, i.unit, locale)}` : ""}</span>
+                  {i.photo_url && (
+                    <a href={i.photo_url} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2" data-weigh-photo>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={i.photo_url} alt={locale === "en" ? `${i.product_name} on the scale` : `${i.product_name} di timbangan`} loading="lazy" className="h-16 w-16 flex-none border border-line object-cover" />
+                      <span className="text-xs text-mute">{locale === "en" ? "Your item on the scale" : "Pesanan Anda di timbangan"}{i.qty_final !== null ? ` · ${qtyUnit(i.qty_final, i.unit, locale)}` : ""}</span>
+                    </a>
+                  )}</td>
                 <td className="hidden whitespace-nowrap py-2 pl-3 text-right sm:table-cell">{qtyUnit(i.qty_ordered, i.unit, locale)}</td>
                 {order.has_catch_weight && <td className="hidden whitespace-nowrap py-2 pl-3 text-right sm:table-cell">{i.qty_final !== null ? qtyUnit(i.qty_final, i.unit, locale) : i.is_catch_weight ? "—" : qtyUnit(i.qty_ordered, i.unit, locale)}</td>}
                 <td className="whitespace-nowrap py-2 pl-3 text-right font-bold">{rupiah(i.line_total_final ?? i.line_total_est)}</td>
@@ -125,7 +132,7 @@ export function OrderTracking({ order: initial, settings, isNew, qrisAuto, vaBan
           )}
           <div className="mt-4 flex flex-wrap gap-2">
             {order.payment_status === "unpaid" && !auto && <button onClick={markPaid} disabled={pending} className="btn-primary">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : t.tracking.paid}</button>}
-            {!auto && <a href={waLink(settings.whatsapp_number, msgCustomerPaid(order, settings))} target="_blank" rel="noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" /> {t.tracking.sendProof}</a>}
+            {settings.whatsapp_number && !auto && <a href={waLink(settings.whatsapp_number, msgCustomerPaid(order, settings))} target="_blank" rel="noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" /> {t.tracking.sendProof}</a>}
           </div>
           {msg && <p className="mt-2 text-sm text-tide-700">{msg}</p>}
         </div>
@@ -147,7 +154,7 @@ export function OrderTracking({ order: initial, settings, isNew, qrisAuto, vaBan
       ))}
       {claimUntil && claims.length < 3 && <ClaimForm order={order} until={claimUntil} />}
       <div className="flex flex-wrap gap-2">
-        <a href={waLink(settings.whatsapp_number, msgCustomerAsk(order.code, settings))} target="_blank" rel="noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" /> {t.tracking.ask}</a>
+        {settings.whatsapp_number && <a href={waLink(settings.whatsapp_number, msgCustomerAsk(order.code, settings))} target="_blank" rel="noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" /> {t.tracking.ask}</a>}
         <ReorderButton order={order} className="btn-secondary" />
       </div>
     </div>

@@ -62,6 +62,14 @@ begin
   perform _expect_error(format($q$select place_order('{"customer_name":"A","phone":"081200000000","address":"x","area_id":"a_utara","delivery_date":"%s","slot_id":"s_pagi","payment_method":"qris","lines":[{"variant_id":"v_salmon","qty":99}]}'::jsonb)$q$, _date()), 'stok tersisa');
   perform _expect_error(format($q$select place_order('{"customer_name":"A","phone":"081200000000","address":"x","area_id":"a_utara","delivery_date":"%s","slot_id":"s_pagi","payment_method":"qris","lines":[{"variant_id":"v_baronang","qty":2}]}'::jsonb)$q$, _date()), 'habis hari ini');
   perform _expect_error($q$select place_order(('{"customer_name":"A","phone":"081200000000","address":"x","area_id":"a_utara","delivery_date":"' || jakarta_now()::date || '","slot_id":"s_pagi","payment_method":"qris","lines":[{"variant_id":"v_salmon","qty":2}]}')::jsonb)$q$, 'Tanggal pengiriman');
+  -- a weekday without deliveries (Pengaturan) is refused by the database, whatever the page offered
+  update settings set closed_weekdays = array[extract(isodow from _date()::date)::smallint];
+  perform _expect_error(format($q$select place_order('{"customer_name":"A","phone":"081200000000","address":"Jl. Contoh 1","area_id":"a_utara","delivery_date":"%s","slot_id":"s_pagi","payment_method":"qris","lines":[{"variant_id":"v_salmon","qty":2}]}'::jsonb)$q$, _date()), 'Tidak ada pengiriman pada tanggal');
+  update settings set closed_weekdays = '{}';
+  -- whole fish: the starter sizes start at one fish at the lower bound of their grade (orders below are rounded up to it)
+  if (select min_qty from variants where id = 'v_kakap_l') <> 1 or (select min_qty from variants where id = 'v_tutuh') <> 3 then
+    raise exception 'whole-fish minimums: 1–2 kg kakap must start at 1 kg and 3–5 kg tenggiri at 3 kg';
+  end if;
   perform _expect_error(format($q$select place_order('{"customer_name":"A","phone":"081200000000","address":"x","area_id":"a_utara","delivery_date":"%s","slot_id":"s_dapur","payment_method":"qris","lines":[{"variant_id":"v_salmon","qty":2}]}'::jsonb)$q$, _date()), 'Jam pengiriman');
   perform _expect_error(format($q$select place_order('{"customer_name":"A","phone":"081200000000","address":"x","area_id":"a_utara","delivery_date":"%s","slot_id":"s_pagi","payment_method":"cod","lines":[{"variant_id":"v_salmon","qty":2}]}'::jsonb)$q$, _date()), 'Bayar di tempat');
 

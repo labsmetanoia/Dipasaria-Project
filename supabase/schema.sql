@@ -686,6 +686,9 @@ create index if not exists orders_gift_batch_idx on orders(gift_batch_id) where 
 -- Lot on each order line (chosen at packing when a product has several lots that day; filled in automatically when it
 -- has one, at the latest when the order leaves). Core temperature at packing and at dispatch, per order.
 alter table order_items add column if not exists lot_code text;
+-- photo of the line on the scale, taken when weighing and shown to the customer with the final invoice
+alter table order_items add column if not exists photo_url text;
+alter table order_items add column if not exists photo_path text;
 alter table orders add column if not exists temp_packed numeric;
 alter table orders add column if not exists temp_dispatch numeric;
 do $$ begin
@@ -718,6 +721,10 @@ do $$ begin
 end $$;
 alter table settings add column if not exists npwp text;
 alter table settings add column if not exists legal_name text;
+-- seller identity (footer, terms of sale) and weekdays without deliveries (1 = Monday … 7 = Sunday)
+alter table settings add column if not exists nib text;
+alter table settings add column if not exists legal_address text;
+alter table settings add column if not exists closed_weekdays smallint[] not null default '{}';
 
 -- Quotations for restaurants, hotels and caterers: agreed prices per size, an acceptance deadline and a price period.
 -- Accepting from the signed link turns the lines into contract prices (creating a pending account for a prospect).
@@ -982,6 +989,8 @@ begin
     end if;
   elsif d < first_date or d > jnow::date + s.max_days_ahead then
     raise exception 'Tanggal pengiriman tidak tersedia. Batas pemesanan untuk pengiriman besok pukul % WIB.', replace(s.cutoff_time, ':', '.');
+  elsif extract(isodow from d)::smallint = any(coalesce(s.closed_weekdays, '{}')) then
+    raise exception 'Tidak ada pengiriman pada tanggal %. Pilih hari lain.', to_char(d, 'DD/MM/YYYY');
   end if;
 
   select * into area from delivery_areas where id = p->>'area_id' and is_active;

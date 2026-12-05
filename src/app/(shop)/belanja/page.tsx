@@ -42,8 +42,8 @@ const copy = {
     steps: ["Pilih produk, ukuran, dan cara penyiapan", "Tentukan hari dan jam pengiriman", "Kami pilih, siapkan, dan timbang saat subuh", "Diantar dingin sampai ke pintu Anda"],
     gradeEyebrow: "Standar Dipasaria", gradeTitle: "Segar dari lelang. Jelas jenisnya. Tepat ukurannya.", gradeBody: "Setiap ikan dilengkapi nama ilmiah, ukuran per ekor, dan pilihan cara penyiapan. Suhu inti dijaga ≤4 °C sejak lelang dan dicatat di setiap rute. Kami hanya membeli sesuai pesanan, sehingga tidak ada ikan segar yang menginap.", gradeCta: "Belanja ikan segar", gradeCta2: "Lihat standar kami", gradeTag: "Langsung dari lelang, bukan dari gudang",
     catchTitle: "Tangkapan hari ini", catchSub: "Harga per kg, ditimbang setelah disiapkan.",
-    storyEyebrow: "Cerita kami", storyTitle: "Standar dapur profesional, untuk dapur rumah Anda.", storyBody: "Dipasaria berawal sebagai pedagang prinsipal di lantai lelang Muara Baru. Kini kami memasok restoran independen di sepanjang satu rute dan rumah tangga di sekitarnya, dengan standar yang sama untuk keduanya.", storyCard: "Pedagang prinsipal", storyCardSub: "Kami membeli dan memiliki barang sebelum menjualnya, sehingga kami bertanggung jawab penuh atas ukuran, berat, dan suhunya.", storyFacts: [["Lelang pukul 03.00", "Di Muara Baru, dipilih dan difoto per lot."], ["Rantai dingin", "0–4 °C untuk produk segar, −18 °C untuk produk beku, dicatat di setiap rute."], ["Ayam halal", "Dari RPHU bersertifikat halal dan NKV, dengan dokumen per lot."]], storyCta: "Baca cerita kami", storyCta2: "Belanja",
-    specialsEyebrow: "Pilihan minggu ini", specialsTitle: "Paling sering dipesan", specialsSub: "Produk yang dipesan ulang oleh dapur langganan kami setiap minggu.", specialsCta: "Semua produk",
+    storyEyebrow: "Cerita kami", storyTitle: "Standar dapur profesional, untuk dapur rumah Anda.", storyBody: "Dipasaria berawal sebagai pedagang prinsipal di lantai lelang Muara Baru. Kami memulai dengan satu rute: restoran independen lebih dulu, lalu rumah tangga di sekitarnya, dengan standar yang sama untuk keduanya.", storyCard: "Pedagang prinsipal", storyCardSub: "Kami membeli dan memiliki barang sebelum menjualnya, sehingga kami bertanggung jawab penuh atas ukuran, berat, dan suhunya.", storyFacts: [["Lelang pukul 03.00", "Di Muara Baru, dipilih dan difoto per lot."], ["Rantai dingin", "0–4 °C untuk produk segar, −18 °C untuk produk beku, dicatat di setiap rute."], ["Ayam halal", "Dari RPHU bersertifikat halal dan NKV, dengan dokumen per lot."]], storyCta: "Baca cerita kami", storyCta2: "Belanja",
+   
     freezerTitle: "Stok seminggu, siap di freezer", freezerSub: "Produk beku yang tahan lama, dengan harga tetap.",
     minNote: (min: string, free: string) => `Minimal pesanan ${min} · gratis ongkos kirim mulai ${free}`,
   },
@@ -66,8 +66,8 @@ const copy = {
     steps: ["Choose products, sizes and preparation", "Pick a delivery day and slot", "We auction, weigh and prepare at dawn", "Delivered cold to your door"],
     gradeEyebrow: "The Dipasaria standard", gradeTitle: "Fresher. Graded. Named.", gradeBody: "Every fish carries its scientific name, a size grade per fish and preparation options. Core temperature ≤4 °C from the auction, logged on every route. We buy only to order: no fish is held overnight.", gradeCta: "Shop fresh fish", gradeCta2: "Our standards", gradeTag: "From the auction, not a warehouse",
     catchTitle: "Today's catch", catchSub: "Price per kg, weighed after preparation.",
-    storyEyebrow: "Our story", storyTitle: "Built for chefs. Made for home.", storyBody: "Dipasaria began as a principal trader on the Muara Baru auction floor. Today we supply independent restaurants along one route and the households around them, to the same standard for both.", storyCard: "Principal trader", storyCardSub: "We buy and own the goods before selling them, so we answer for grade, weight and temperature.", storyFacts: [["3 a.m. auction", "Muara Baru, selected and photographed per lot."], ["Cold chain", "0–4 °C fresh, −18 °C frozen, logged on every route."], ["Halal chicken", "Halal-certified, NKV-registered slaughterhouses, documents per lot."]], storyCta: "Read our story", storyCta2: "Shop",
-    specialsEyebrow: "This week's picks", specialsTitle: "Most reordered", specialsSub: "The products our own kitchens reorder every week.", specialsCta: "All products",
+    storyEyebrow: "Our story", storyTitle: "Built for chefs. Made for home.", storyBody: "Dipasaria began as a principal trader on the Muara Baru auction floor. We are starting with one route: independent restaurants first, then the households around them, to the same standard for both.", storyCard: "Principal trader", storyCardSub: "We buy and own the goods before selling them, so we answer for grade, weight and temperature.", storyFacts: [["3 a.m. auction", "Muara Baru, selected and photographed per lot."], ["Cold chain", "0–4 °C fresh, −18 °C frozen, logged on every route."], ["Halal chicken", "Halal-certified, NKV-registered slaughterhouses, documents per lot."]], storyCta: "Read our story", storyCta2: "Shop",
+   
     freezerTitle: "Stock the freezer", freezerSub: "Frozen packs, no spoilage risk, fixed prices.",
     minNote: (min: string, free: string) => `Minimum order ${min} · free delivery from ${free}`,
   },
@@ -85,7 +85,6 @@ export default async function BelanjaPage() {
   const seasons = campaigns.filter((x) => isListed(x, now, settings.cutoff_time) && campaignState(x, now, settings.cutoff_time) !== "closed").sort((a, b) => a.deliver_from.localeCompare(b.deliver_from));
   const seafood = new Set(categories.filter((x) => x.is_seafood).map((x) => x.id));
   const catchToday = products.filter((p) => p.storage_class === "chilled" && p.is_catch_weight && seafood.has(p.category_id)).slice(0, 5);
-  const featured = products.filter((p) => p.is_featured && p.available_today).slice(0, 8);
   const freezer = products.filter((p) => p.storage_class === "frozen" && p.available_today).slice(0, 5);
   const slides = c.slides.map((s, i) => ({ ...s, image: IMAGES.hero[i] ?? (i === 0 ? settings.hero_image_url : null) }));
   const minOrder = segment === "business" ? settings.min_order_business : settings.min_order_retail;
@@ -183,11 +182,9 @@ export default async function BelanjaPage() {
         </div>
       </Band>
 
-      {/* Specials */}
+      {/* Freezer stock (the old "most reordered" row was removed: it repeated products and claimed regular customers) */}
       <Band tone="cream">
-        <SectionHead eyebrow={c.specialsEyebrow} title={c.specialsTitle} sub={c.specialsSub} action={{ href: "/belanja/semua", label: c.specialsCta }} />
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">{featured.slice(0, 8).map((p) => <ProductCard key={p.id} p={p} segment={segment} discountPct={account?.discount_pct} locale={locale} size="lg" />)}</div>
-        <div className="mt-14 flex flex-wrap items-end justify-between gap-4"><div><p className="eyebrow">{t.shop.fillFreezer}</p><h2 className="mt-2 text-[2rem] sm:text-[2.6rem]">{c.freezerTitle}</h2><p className="mt-2 font-sans text-[13.5px] text-mute">{c.freezerSub}</p></div><Link href="/belanja/kategori/seafood-beku" className="btn-link">{t.common.viewAll} <ArrowRight className="h-4 w-4" /></Link></div>
+        <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="eyebrow">{t.shop.fillFreezer}</p><h2 className="mt-2 text-[2rem] sm:text-[2.6rem]">{c.freezerTitle}</h2><p className="mt-2 font-sans text-[13.5px] text-mute">{c.freezerSub}</p></div><Link href="/belanja/kategori/seafood-beku" className="btn-link">{t.common.viewAll} <ArrowRight className="h-4 w-4" /></Link></div>
         <div className={`mt-6 ${grid}`}>{freezer.map((p) => <ProductCard key={p.id} p={p} segment={segment} discountPct={account?.discount_pct} locale={locale} />)}</div>
       </Band>
 

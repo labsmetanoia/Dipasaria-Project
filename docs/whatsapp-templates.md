@@ -53,7 +53,7 @@ Body:
 ```
 Halo {{1}}, pesanan {{2}} sudah ditimbang. Total akhir {{3}}. {{4}}
 
-Rincian per produk: {{5}}
+Rincian dan foto timbangan per produk: {{5}}
 
 Terima kasih.
 ```

@@ -151,6 +151,11 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await a.screenshot({ path: `${OUT}/15-admin-orders-desktop.png` });
   await a.getByText("Ibu Rina Uji").first().click();
   await a.waitForSelector("text=Simpan berat");
+  // photograph the first weighed line on the scale (a real JPEG, shrunk in the browser like a phone photo)
+  const scalePhoto = await require("sharp")({ create: { width: 640, height: 480, channels: 3, background: { r: 210, g: 120, b: 70 } } }).jpeg().toBuffer();
+  await a.locator('input[type="file"][aria-label^="Foto timbangan "]').first().setInputFiles({ name: "timbangan.jpg", mimeType: "image/jpeg", buffer: scalePhoto });
+  await a.waitForSelector('img[alt^="Foto timbangan "]', { timeout: 15000 });
+  check((await a.locator('img[alt^="Foto timbangan "]').count()) === 1, "packer photographs a line on the scale from the order page");
   // weigh the shrimp line
   const ws = a.locator('input[aria-label^="Berat "]');
   const wn = await ws.count();
@@ -202,6 +207,9 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await t.goto(BASE + `/pesanan/${code}?hp=6281377770001`, { waitUntil: "networkidle" });
   check((await t.getByText("1.08 kg").count()) >= 1 || (await t.getByText("1,08 kg").count()) >= 1, "customer sees weighed kg");
   check((await t.getByText("Lunas").count()) >= 1, "customer sees paid status");
+  const custPhoto = t.locator("[data-weigh-photo] img").first();
+  const custSrc = (await custPhoto.count()) ? await custPhoto.getAttribute("src") : null;
+  check(Boolean(custSrc) && (await t.request.get(new URL(custSrc, BASE).href)).ok(), "customer sees the photo of their own item on the scale, next to the weight");
   await t.screenshot({ path: `${OUT}/23-tracking-after-weigh-desktop.png`, fullPage: true });
 
   // admin processes standing orders with eggs sold out tonight: the rest still goes out, the missing item is noted
@@ -1538,6 +1546,32 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   }
   check(limited, "business login is rate-limited per device");
   await rl.close();
+
+  {
+  // ---------- launch readiness: terms, seller identity, search links, honest photos, admin login ----------
+  const lxc = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const lx = await lxc.newPage();
+  lx.on("pageerror", (e) => fails.push("pageerror(launch) at " + lx.url() + ": " + e.message));
+  await lx.goto(BASE + "/syarat-ketentuan", { waitUntil: "networkidle" });
+  check((await lx.getByRole("heading", { name: /Harga dan berat/ }).count()) === 1 && (await lx.getByText(/Tagihan akhir dihitung dari berat setelah disiapkan/).count()) === 1, "terms of sale explain the weighed price and the final invoice");
+  await lx.goto(BASE + "/garansi-pengembalian", { waitUntil: "networkidle" });
+  check((await lx.getByText(/dalam 2 jam setelah pesanan diterima/).count()) >= 1 && (await lx.getByRole("link", { name: "syarat dan ketentuan" }).count()) >= 1, "guarantee page states the 2-hour window and links the terms");
+  const foot = lx.locator("[data-seller-identity]");
+  check((await foot.getByRole("link", { name: "Syarat & ketentuan" }).count()) === 1 && (await foot.getByRole("link", { name: "Garansi & pengembalian" }).count()) === 1 && /Jakarta Utara/.test(await foot.innerText()), "footer names the seller and links the terms, guarantee and privacy pages");
+  await lx.goto(BASE + "/belanja/cari?q=salmon%20fillet", { waitUntil: "networkidle" });
+  check((await lx.locator('input[placeholder]').first().inputValue()) === "salmon fillet" && (await lx.locator('a[href="/belanja/produk/salmon-fillet"]').count()) >= 1, "a shared search link (?q=) opens with its results; word order does not matter");
+  await lx.locator('input[placeholder]').first().fill("udang");
+  await lx.waitForTimeout(300);
+  check(new URL(lx.url()).searchParams.get("q") === "udang", "the address follows the search, so it can be shared");
+  await lx.goto(BASE + "/belanja/produk/kakap-merah", { waitUntil: "networkidle" });
+  check((await lx.locator("[data-photo-caption]").count()) === 1 && (await lx.getByRole("button", { name: /Kakap Merah 2/ }).count()) === 0, "product page shows only the product's own photo, labelled as an illustration");
+  check((await lx.getByText("Langganan dapur para koki Jakarta").count()) === 0, "no claim of regular kitchens on the product page");
+  await lx.goto(BASE + "/belanja", { waitUntil: "networkidle" });
+  check((await lx.getByText(/Kini kami memasok|dapur langganan kami/).count()) === 0 && (await lx.getByText("Paling sering dipesan").count()) === 0, "shop home makes no claim of existing customers or reorders");
+  await lx.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
+  check((await lx.getByText("DEMO_ADMIN_PASSWORD").count()) === 0, "admin login does not name configuration variables");
+  await lxc.close();
+  }
 
   await browser.close();
   if (fails.length) console.log("\nFailed:\n- " + fails.join("\n- ")); // includes page errors, which are not printed as they happen

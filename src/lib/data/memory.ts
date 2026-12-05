@@ -1358,6 +1358,14 @@ export const memoryRepo: Repo = {
     it.lot_code = code;
     return ok(clone(o));
   },
+  async setItemPhoto(orderId, itemId, url, path) {
+    const o = getStore().orders.find((x) => x.id === orderId);
+    const it = o?.items.find((x) => x.id === itemId);
+    if (!o || !it) return fail("Item pesanan tidak ditemukan.");
+    it.photo_url = url;
+    it.photo_path = path;
+    return ok(clone(o));
+  },
   async setOrderTemps(orderId, packed, dispatch) {
     const o = getStore().orders.find((x) => x.id === orderId);
     if (!o) return fail("Pesanan tidak ditemukan.");

@@ -1,7 +1,7 @@
 -- Generated from src/lib/data/seed.ts. Edit the TS file and re-run `node scripts/gen-seed.mts`.
 -- Prices are launch placeholders: replace them with your own price list before sharing the link.
 
-insert into settings (id, store_name, tagline, tagline_en, whatsapp_number, bank_name, bank_account, bank_holder, qris_image_url, cutoff_time, min_order_retail, min_order_business, free_delivery_retail, free_delivery_business, catch_weight_buffer_pct, max_days_ahead, instagram, address_line, announcement, announcement_en, hero_image_url, payment_window_minutes, wa_events, terms_grace_days, about_image_url, npwp, legal_name, target_margin_retail, target_margin_business, notify_channels, wa_cost_idr) values (1, 'Dipasaria', 'Protein pilihan untuk dapur Jakarta', 'Trusted protein for Jakarta''s kitchens', '6281100000000', 'BCA', '0000000000', 'PT Dipasaria', null, '20:00', 150000, 750000, 250000, 750000, 5, 6, 'dipasaria.id', 'Jakarta Utara', null, null, null, 120, array['received','invoice','paid','delivering','reminder','cancelled','standing','delivered','claim','restock']::text[], 3, null, null, null, 20, 12, '{}'::jsonb, 396)
+insert into settings (id, store_name, tagline, tagline_en, whatsapp_number, bank_name, bank_account, bank_holder, qris_image_url, cutoff_time, min_order_retail, min_order_business, free_delivery_retail, free_delivery_business, catch_weight_buffer_pct, max_days_ahead, instagram, address_line, announcement, announcement_en, hero_image_url, payment_window_minutes, wa_events, terms_grace_days, about_image_url, npwp, legal_name, nib, legal_address, closed_weekdays, target_margin_retail, target_margin_business, notify_channels, wa_cost_idr) values (1, 'Dipasaria', 'Protein pilihan untuk dapur Jakarta', 'Trusted protein for Jakarta''s kitchens', '6281100000000', 'BCA', '0000000000', 'PT Dipasaria', null, '20:00', 150000, 750000, 250000, 750000, 5, 6, 'dipasaria.id', 'Jakarta Utara', null, null, null, 120, array['received','invoice','paid','delivering','reminder','cancelled','standing','delivered','claim','restock']::text[], 3, null, null, null, null, null, '{}', 20, 12, '{}'::jsonb, 396)
 on conflict (id) do nothing;
 
 insert into categories (id, slug, name, name_en, description, description_en, sort, icon, image_url, is_seafood) values
@@ -81,19 +81,19 @@ insert into products (id, slug, category_id, name, name_en, scientific_name, ali
 on conflict (id) do nothing;
 
 insert into variants (id, product_id, label, label_en, unit, min_qty, step_qty, price_retail, price_business, cost, stock_qty, business_only, is_active, sort) values
-  ('v_kakap_l', 'p_kakap', '1–2 kg/ekor', '1–2 kg/fish', 'kg', 0.5, 0.5, 115000, 92000, 78000, null, false, true, 1),
+  ('v_kakap_l', 'p_kakap', '1–2 kg/ekor', '1–2 kg/fish', 'kg', 1, 0.5, 115000, 92000, 78000, null, false, true, 1),
   ('v_kakap_s', 'p_kakap', '500–800 g/ekor', '500–800 g/fish', 'kg', 0.5, 0.5, 98000, 80000, 68000, null, false, true, 2),
-  ('v_kerapu', 'p_kerapu', '600–900 g/ekor', '600–900 g/fish', 'kg', 0.5, 0.5, 165000, 135000, 118000, null, false, true, 1),
+  ('v_kerapu', 'p_kerapu', '600–900 g/ekor', '600–900 g/fish', 'kg', 1, 0.5, 165000, 135000, 118000, null, false, true, 1),
   ('v_kembung', 'p_kembung', '6–8 ekor/kg', '6–8 pcs/kg', 'kg', 0.5, 0.5, 48000, 36000, 30000, null, false, true, 1),
   ('v_tongkol', 'p_tongkol', '300–500 g/ekor', '300–500 g/fish', 'kg', 0.5, 0.5, 42000, 33000, 28000, null, false, true, 1),
   ('v_bandeng', 'p_bandeng', '400–600 g/ekor', '400–600 g/fish', 'kg', 0.5, 0.5, 45000, 35000, 29000, null, false, true, 1),
   ('v_baronang', 'p_baronang', '300–500 g/ekor', '300–500 g/fish', 'kg', 0.5, 0.5, 60000, 48000, 40000, null, false, true, 1),
   ('v_bawal', 'p_bawal', '400–600 g/ekor', '400–600 g/fish', 'kg', 0.5, 0.5, 150000, 125000, 105000, null, false, true, 1),
   ('v_nila', 'p_nila', '500–700 g/ekor', '500–700 g/fish', 'kg', 0.5, 0.5, 42000, 35000, 29000, null, false, true, 1),
-  ('v_kputih_l', 'p_kakap_putih', '1–2 kg/ekor', '1–2 kg/fish', 'kg', 0.5, 0.5, 105000, 88000, 75000, null, false, true, 1),
-  ('v_kputih_s', 'p_kakap_putih', '600–900 g/ekor', '600–900 g/fish', 'kg', 0.5, 0.5, 92000, 78000, 66000, null, false, true, 2),
-  ('v_tutuh', 'p_tenggiri_utuh', '3–5 kg/ekor', '3–5 kg/fish', 'kg', 0.5, 0.5, 125000, 105000, 90000, null, false, true, 1),
-  ('v_kuwe', 'p_kuwe', '1–2 kg/ekor', '1–2 kg/fish', 'kg', 0.5, 0.5, 85000, 72000, 60000, null, false, true, 1),
+  ('v_kputih_l', 'p_kakap_putih', '1–2 kg/ekor', '1–2 kg/fish', 'kg', 1, 0.5, 105000, 88000, 75000, null, false, true, 1),
+  ('v_kputih_s', 'p_kakap_putih', '600–900 g/ekor', '600–900 g/fish', 'kg', 1, 0.5, 92000, 78000, 66000, null, false, true, 2),
+  ('v_tutuh', 'p_tenggiri_utuh', '3–5 kg/ekor', '3–5 kg/fish', 'kg', 3, 0.5, 125000, 105000, 90000, null, false, true, 1),
+  ('v_kuwe', 'p_kuwe', '1–2 kg/ekor', '1–2 kg/fish', 'kg', 1, 0.5, 85000, 72000, 60000, null, false, true, 1),
   ('v_selar', 'p_selar', '15–20 ekor/kg', '15–20 pcs/kg', 'kg', 0.5, 0.5, 48000, 40000, 34000, null, false, true, 1),
   ('v_udang_40', 'p_udang', '40–50 ekor/kg', '40–50 pcs/kg', 'kg', 0.5, 0.5, 118000, 96000, 84000, null, false, true, 1),
   ('v_udang_60', 'p_udang', '60–70 ekor/kg', '60–70 pcs/kg', 'kg', 0.5, 0.5, 105000, 88000, 76000, null, false, true, 2),

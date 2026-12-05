@@ -12,6 +12,7 @@ import { formatDate, formatDateTime, rupiah } from "@/lib/format";
 import { PAYMENT_LABEL, STATUS_LABEL, UNIT_LABEL, TERMS_LABEL } from "@/lib/config";
 import { StatusBadge, PaymentBadge, StorageBadge } from "@/components/ui";
 import { FLOW, nextStatuses, parseWeight, paymentChangeError, safeMapsUrl, weighError } from "@/lib/orderRules";
+import { ItemPhoto } from "./ItemPhoto";
 
 const PAY_LABEL: Record<Payment["status"], string> = { pending: "menunggu", paid: "dibayar", expired: "kedaluwarsa", failed: "gagal", cancelled: "dibatalkan" };
 
@@ -88,7 +89,7 @@ export function OrderAdmin({ order: initial, settings, accountTerms, payments = 
             <tbody className="divide-y divide-line">
               {order.items.map((i) => (
                 <tr key={i.id}>
-                  <td className="py-2"><p className="font-medium">{i.product_name} <span className="text-mute">{i.variant_label}</span></p><p className="flex flex-wrap items-center gap-1 text-xs text-mute">{i.prep_label && <span className="bg-warn-50 px-1.5 py-0.5 font-semibold text-warn-600">{i.prep_label}</span>}<StorageBadge storage={i.storage_class} /> {rupiah(i.unit_price)}/{UNIT_LABEL[i.unit]}{money ? ` · modal ${rupiah(i.unit_cost)}` : ""}</p></td>
+                  <td className="py-2"><p className="font-medium">{i.product_name} <span className="text-mute">{i.variant_label}</span></p><p className="flex flex-wrap items-center gap-1 text-xs text-mute">{i.prep_label && <span className="bg-warn-50 px-1.5 py-0.5 font-semibold text-warn-600">{i.prep_label}</span>}<StorageBadge storage={i.storage_class} /> {rupiah(i.unit_price)}/{UNIT_LABEL[i.unit]}{money ? ` · modal ${rupiah(i.unit_cost)}` : ""}</p>{(i.is_catch_weight || i.photo_url) && <ItemPhoto orderId={order.id} itemId={i.id} url={i.photo_url ?? null} label={`${i.product_name} ${i.variant_label}`} canEdit={mayWeigh && order.status !== "cancelled"} />}</td>
                   <td className="py-2 text-right">{i.qty_ordered} {UNIT_LABEL[i.unit]}</td>
                   {order.has_catch_weight && (
                     <td className="py-2 text-right">
@@ -104,7 +105,7 @@ export function OrderAdmin({ order: initial, settings, accountTerms, payments = 
           </table>
           {order.has_catch_weight && !weighBlocked && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 bg-sand-100 px-4 py-3">
-              <p className="text-xs text-mute">Isi berat hasil timbangan (kg, boleh memakai koma). Harga dan promo dihitung ulang; ongkos kirim tidak pernah bertambah.</p>
+              <p className="text-xs text-mute">Foto setiap ikan di atas timbangan (tombol Foto timbangan), lalu isi berat hasil timbangan (kg, boleh memakai koma) dan simpan: pelanggan melihat foto dan beratnya di halaman pesanan bersama tagihan akhir. Harga dan promo dihitung ulang; ongkos kirim tidak pernah bertambah.</p>
               <button disabled={pending} onClick={saveWeights} className="btn-primary"><Scale className="h-4 w-4" /> Simpan berat dan hitung ulang</button>
             </div>
           )}

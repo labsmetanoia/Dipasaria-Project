@@ -22,9 +22,11 @@ import { campaignDates, campaignState, cartCampaign, dayRange, preorderDateError
 export interface Household { phone: string; name: string; addresses: CustomerAddress[] }
 /** A restaurant's tempo position at checkout: what it owes now, its limit, and an overdue invoice that blocks tempo. */
 export interface TermsInfo { balance: number; limit: number | null; overdue: string | null }
-interface Props { products: Product[]; settings: Settings; areas: DeliveryArea[]; slots: DeliverySlot[]; slotUsage: Record<string, number>; campaigns?: Campaign[]; account: BusinessAccount | null; household?: Household | null; termsInfo?: TermsInfo | null }
+interface Props {
+  /** households can sign in with a WhatsApp code; otherwise the "shopped before? sign in" hint is a dead end */
+  loginAvailable?: boolean; products: Product[]; settings: Settings; areas: DeliveryArea[]; slots: DeliverySlot[]; slotUsage: Record<string, number>; campaigns?: Campaign[]; account: BusinessAccount | null; household?: Household | null; termsInfo?: TermsInfo | null }
 
-export function CheckoutForm({ products, settings, areas, slots, slotUsage, campaigns = [], account, household = null, termsInfo = null }: Props) {
+export function CheckoutForm({ products, settings, areas, slots, slotUsage, campaigns = [], account, household = null, termsInfo = null, loginAvailable = false }: Props) {
  const { t, locale } = useT();
  const en = locale === "en";
  const router = useRouter();
@@ -177,7 +179,7 @@ export function CheckoutForm({ products, settings, areas, slots, slotUsage, camp
                   <span><b>{en ? "Send as a gift" : "Kirim sebagai hadiah"}</b><span className="block text-xs text-mute">{en ? "We deliver to someone else with your card message and no prices in the parcel. You pay; order updates come to your WhatsApp." : "Kami antar ke orang lain dengan kartu ucapan Anda dan tanpa nota harga di dalam paket. Anda yang membayar; kabar pesanan dikirim ke WhatsApp Anda."}</span></span>
                 </label>
               )}
-              {!account && !household && <p className="mt-1 text-xs text-mute">{t.checkout.loginHint} <Link href="/akun?next=/checkout" className="font-semibold text-gold-ink">{t.checkout.loginLink}</Link></p>}
+              {loginAvailable && !account && !household && <p className="mt-1 text-xs text-mute">{t.checkout.loginHint} <Link href="/akun?next=/checkout" className="font-semibold text-gold-ink">{t.checkout.loginLink}</Link></p>}
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field label={gift ? (en ? "Recipient's name" : "Nama penerima hadiah") : segment === "business" ? t.checkout.businessName : t.checkout.name}><input className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete={gift ? "off" : "name"} /></Field>
                 <Field label={gift ? (en ? "Your WhatsApp number (for order updates)" : "Nomor WhatsApp Anda (untuk kabar pesanan)") : t.checkout.phone} hint={gift ? undefined : t.checkout.phoneHint}><input className="input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08xx xxxx xxxx" autoComplete="tel" disabled={Boolean(account || household)} /></Field>
@@ -317,6 +319,8 @@ export function CheckoutForm({ products, settings, areas, slots, slotUsage, camp
             <>
               {needHuman && <div className="mt-4"><Turnstile action="checkout" onToken={setTsToken} resetKey={tsReset} /></div>}
               <button type="button" onClick={submit} disabled={!canSubmit} className="btn-accent mt-4 w-full py-3 text-base">{pending ? <Loader2 className="h-5 w-5 animate-spin" /> : t.checkout.placeOrder}</button>
+              {q.has_catch_weight && <p className="mt-2 text-xs text-mute" data-final-invoice-note>{en ? "Weighed items: your final invoice, with the weight and a photo of each line, reaches you before delivery. You pay the weighed amount." : "Produk timbang: tagihan akhir, dengan berat dan foto setiap baris, Anda terima sebelum pesanan diantar. Anda membayar sesuai hasil timbangan."}</p>}
+              <p className="mt-2 text-xs text-mute" data-terms-consent>{en ? "By placing the order you accept our " : "Dengan membuat pesanan, Anda menyetujui "}<Link href="/syarat-ketentuan" target="_blank" className="font-semibold text-gold-ink underline">{en ? "terms of sale" : "syarat dan ketentuan"}</Link>{en ? " and " : " serta "}<Link href="/garansi-pengembalian" target="_blank" className="font-semibold text-gold-ink underline">{en ? "guarantee" : "garansi"}</Link>.</p>
             </>
           ) : (
             <p className="mt-4 text-xs text-mute">{steps[step + 1] ? `${t.checkout.next}: ${steps[step + 1]}` : ""}</p>
