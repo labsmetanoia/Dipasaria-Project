@@ -78,7 +78,7 @@ export function CreditForm({ account }: { account: BusinessAccount }) {
     <form className="card space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); run(() => updateCreditAction(account.id, { credit_limit: limit, payment_terms: terms }), "Tersimpan."); }}>
       <h2 className="text-[1.15rem]">Tempo dan batas kredit</h2>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-xs font-semibold">Tempo pembayaran<select className="input mt-1" value={terms} onChange={(e) => setTerms(e.target.value as BusinessAccount["payment_terms"])}><option value="prepaid">Bayar di muka (tanpa tempo)</option><option value="days3">Tempo 3 hari</option><option value="weekly">Tempo 7 hari</option></select></label>
+        <label className="block text-xs font-semibold">Tempo pembayaran<select className="input mt-1" value={terms} onChange={(e) => setTerms(e.target.value as BusinessAccount["payment_terms"])}><option value="prepaid">Bayar di muka (tanpa tempo)</option><option value="days3">Tempo 3 hari</option><option value="weekly">Tempo mingguan</option></select></label>
         <label className="block text-xs font-semibold">Batas kredit (Rp)<input className="input mt-1" inputMode="numeric" value={grouped(limit)} onChange={(e) => setLimit(digits(e.target.value))} placeholder="Kosong = tanpa batas" /></label>
       </div>
       <p className="text-[11px] text-mute">Pesanan tempo baru ditolak bila sisa tagihan (termasuk pesanan yang belum dikirim) ditambah pesanan itu melebihi batas, atau bila ada tagihan yang lewat jatuh tempo melebihi toleransi di Pengaturan. Restoran tetap bisa membayar dengan transfer atau QRIS.</p>

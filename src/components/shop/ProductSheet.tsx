@@ -70,7 +70,7 @@ export function ProductSheet({ product, account, locked = null, weeklyBox = fals
         <p className="pb-1 font-sans text-[13px] font-semibold text-mute">/{unit}{product.is_catch_weight ? ` · ± ${t.shop.weighed.toLowerCase()}` : ""}</p>
         {retail !== null && <p className="pb-1 font-sans text-[14px] text-mute line-through">{rupiah(retail)}</p>}
         {segment === "business" && variant && contractPrice(variant, account) && <p className="mb-1 bg-coral-50 px-2 py-0.5 font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-gold-ink">{locale === "en" ? "Your contract price" : "Harga kontrak Anda"}</p>}
-        {segment === "business" && variant && !contractPrice(variant, account) && bandUntil(variant, nowJakarta().date) && <p className="mb-1 bg-sand-100 px-2 py-0.5 font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-ocean-950" data-band-note>{locale === "en" ? `Fixed price until ${formatDate(variant.business_price_until!, "short", "en")}` : `Harga tetap s/d ${formatDate(variant.business_price_until!, "short")}`}</p>}
+        {segment === "business" && variant && !contractPrice(variant, account) && bandUntil(variant, nowJakarta().date) && <p className="mb-1 bg-sand-100 px-2 py-0.5 font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-ocean-950" data-band-note>{locale === "en" ? `Fixed price until ${formatDate(variant.business_price_until!, "short", "en")}` : `Harga tetap sampai ${formatDate(variant.business_price_until!, "short")}`}</p>}
       </div>
 
       {variants.length > 1 && (

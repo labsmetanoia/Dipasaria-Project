@@ -7,7 +7,7 @@ import { formatDate, rupiah } from "@/lib/format";
 import { Logo } from "@/components/Logo";
 import { BuyerTax, SellerTax } from "./InvoiceDoc";
 
-const TERMS: Record<BusinessAccount["payment_terms"], string> = { prepaid: "Bayar di muka", days3: "Tempo 3 hari", weekly: "Tempo 7 hari" };
+const TERMS: Record<BusinessAccount["payment_terms"], string> = { prepaid: "Bayar di muka", days3: "Tempo 3 hari", weekly: "Tempo mingguan" };
 
 export function StatementDoc({ account, settings, ledger, statement, today, invoiceHref }: {
   account: BusinessAccount;
@@ -30,7 +30,7 @@ export function StatementDoc({ account, settings, ledger, statement, today, invo
         <div><dt className="text-mute">Kontak</dt><dd className="font-semibold">{account.contact_name}</dd></div>
         <div><dt className="text-mute">Tempo</dt><dd className="font-semibold">{TERMS[account.payment_terms]}</dd></div>
         <div><dt className="text-mute">Batas kredit</dt><dd className="font-semibold">{account.credit_limit === null ? "Tanpa batas" : rupiah(account.credit_limit)}</dd></div>
-        <div><dt className="text-mute">Sisa batas</dt><dd className="font-semibold">{ledger.available === null ? "—" : rupiah(ledger.available)}</dd></div>
+        <div><dt className="text-mute">Sisa batas kredit</dt><dd className="font-semibold">{ledger.available === null ? "—" : rupiah(ledger.available)}</dd></div>
       </dl>
 
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -64,13 +64,13 @@ export function StatementDoc({ account, settings, ledger, statement, today, invo
         <h2 className="text-[1.15rem]">Tagihan belum lunas</h2>
         {ledger.open.length === 0 ? <p className="mt-1 text-xs text-mute">Semua tagihan sudah lunas. Terima kasih.</p> : (
           <div className="overflow-x-auto"><table className="mt-2 w-full text-xs">
-            <thead><tr className="border-b border-ink text-left"><th className="py-1.5 pr-2 font-semibold">Pesanan</th><th className="hidden py-1.5 pr-2 font-semibold sm:table-cell">Dikirim</th><th className="py-1.5 pr-2 font-semibold">Jatuh tempo</th><th className="py-1.5 pr-2 text-right font-semibold">Sisa</th></tr></thead>
+            <thead><tr className="border-b border-ink text-left"><th className="py-1.5 pr-2 font-semibold">Pesanan</th><th className="hidden py-1.5 pr-2 font-semibold sm:table-cell">Tanggal kirim</th><th className="py-1.5 pr-2 font-semibold">Jatuh tempo</th><th className="py-1.5 pr-2 text-right font-semibold">Sisa</th></tr></thead>
             <tbody>
               {ledger.open.map((i) => {
                 const href = invoiceHref ? invoiceHref(i.order.id, i.order.code) : null;
                 return (
                   <tr key={i.order.id} className="border-b border-line">
-                    <td className="py-1.5 pr-2">{href ? <Link href={href} className="font-semibold text-ocean-900 underline-offset-2 hover:underline">{i.order.code}</Link> : i.order.code}{i.estimate ? <span className="text-mute"> · perkiraan</span> : null}<span className="block text-mute sm:hidden">dikirim {formatDate(i.order.delivery_date, "short")}{i.delivered ? "" : " (belum)"}</span></td>
+                    <td className="py-1.5 pr-2">{href ? <Link href={href} className="font-semibold text-ocean-900 underline-offset-2 hover:underline">{i.order.code}</Link> : i.order.code}{i.estimate ? <span className="text-mute"> · perkiraan</span> : null}<span className="block text-mute sm:hidden">tanggal kirim {formatDate(i.order.delivery_date, "short")}{i.delivered ? "" : " (belum dikirim)"}</span></td>
                     <td className="hidden py-1.5 pr-2 sm:table-cell">{formatDate(i.order.delivery_date, "short")}{i.delivered ? "" : " (belum dikirim)"}</td>
                     <td className={`py-1.5 pr-2 ${i.days_past_due > 0 ? "font-semibold text-gold-ink" : ""}`}>{i.due_date ? formatDate(i.due_date, "short") : "—"}{i.days_past_due > 0 ? <span className="block sm:inline"> · lewat {i.days_past_due} hari</span> : null}</td>
                     <td className="py-1.5 pr-2 text-right tabular-nums">{rupiah(i.remaining)}</td>
@@ -80,11 +80,11 @@ export function StatementDoc({ account, settings, ledger, statement, today, invo
             </tbody>
           </table></div>
         )}
-        {ledger.credit > 0 && <p className="mt-2 text-xs">Kelebihan bayar tersimpan sebagai saldo kredit {rupiah(ledger.credit)} dan dipakai otomatis untuk tagihan berikutnya.</p>}
+        {ledger.credit > 0 && <p className="mt-2 text-xs">Kelebihan bayar {rupiah(ledger.credit)} kami simpan sebagai saldo kredit. Saldo ini otomatis dipakai untuk tagihan berikutnya.</p>}
       </section>
 
       <footer className="mt-6 border-t border-line pt-3 text-xs text-mute">
-        <p>Pembayaran ke <b className="text-ink">{settings.bank_name} {settings.bank_account}</b> a.n. {settings.bank_holder}. Cantumkan nama usaha atau nomor pesanan di berita transfer. Pembayaran dicocokkan ke tagihan paling lama lebih dulu.</p>
+        <p>Transfer ke <b className="text-ink">{settings.bank_name} {settings.bank_account}</b> a.n. {settings.bank_holder}. Tulis nama usaha atau kode pesanan di berita transfer. Kami mencocokkan pembayaran dengan tagihan terlama lebih dulu.</p>
         <p className="mt-1">Pertanyaan tentang tagihan: WhatsApp +{settings.whatsapp_number}.</p>
       </footer>
     </article>

@@ -52,7 +52,7 @@ export default async function ReceivablesPage() {
               <tr key={a.id} className="border-t border-line align-top">
                 <td className="px-4 py-3">
                   <Link href={`/admin/piutang/${a.id}`} className="font-semibold text-ocean-900">{a.business_name}</Link>
-                  <p className="text-xs text-mute">{a.payment_terms === "days3" ? "Tempo 3 hari" : a.payment_terms === "weekly" ? "Tempo 7 hari" : "Bayar di muka"}{l.credit > 0 ? ` · kredit ${rupiah(l.credit)}` : ""}</p>
+                  <p className="text-xs text-mute">{a.payment_terms === "days3" ? "Tempo 3 hari" : a.payment_terms === "weekly" ? "Tempo mingguan" : "Bayar di muka"}{l.credit > 0 ? ` · kredit ${rupiah(l.credit)}` : ""}</p>
                   {blocked && <p className="mt-1 text-xs font-semibold text-gold-ink">Tempo ditahan: {blocked.includes("batas kredit") ? "batas kredit penuh" : "tagihan lewat jatuh tempo"}</p>}
                 </td>
                 {BUCKETS.map(([k]) => <td key={k} className={`px-3 py-3 text-right tabular-nums ${k !== "current" && l.aging[k] > 0 ? "font-semibold text-gold-ink" : l.aging[k] ? "" : "text-mute"}`}>{l.aging[k] ? rupiah(l.aging[k]) : "—"}</td>)}

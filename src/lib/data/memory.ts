@@ -450,16 +450,16 @@ export const memoryRepo: Repo = {
     // Idempotency: a retried or double-tapped submit returns the order already created for this checkout.
     const ref = input.client_ref?.trim();
     if (ref) {
-      if (ref.length > 64) return fail("Permintaan tidak valid.");
+      if (ref.length > 64) return fail("Permintaan tidak valid. Muat ulang halaman, lalu coba lagi.");
       const existing = store.orders.find((o) => o.client_ref === ref);
       if (existing) return ok(clone(existing));
     }
     if (!input.customer_name?.trim()) return fail("Nama penerima wajib diisi.");
-    if (!isValidPhone(input.phone)) return fail("Nomor WhatsApp tidak valid.");
+    if (!isValidPhone(input.phone)) return fail("Nomor WhatsApp tidak valid. Periksa lagi nomor Anda.");
     if (!input.address?.trim()) return fail("Alamat pengiriman wajib diisi.");
-    if (!input.lines?.length) return fail("Keranjang Anda masih kosong.");
+    if (!input.lines?.length) return fail("Keranjang Anda masih kosong. Tambahkan produk terlebih dahulu.");
     if (input.customer_name.length > TEXT_LIMITS.name || input.address.length > TEXT_LIMITS.address || (input.customer_note ?? "").length > TEXT_LIMITS.note) {
-      return fail("Teks terlalu panjang. Nama maksimal 80, alamat dan catatan maksimal 400 karakter.");
+      return fail("Teks terlalu panjang. Nama maksimal 80 karakter, alamat dan catatan maksimal 400 karakter.");
     }
     const phone = normalizePhone(input.phone);
     const isFirst = !(await this.hasOrderedBefore(phone));
@@ -479,23 +479,23 @@ export const memoryRepo: Repo = {
     if (pre.campaign) {
       const e = preorderDateError(pre.campaign, store.settings, now, input.delivery_date);
       if (e) return fail(e);
-    } else if (!availableDates(store.settings, now).includes(input.delivery_date)) return fail(`Tanggal pengiriman tidak tersedia. Batas pemesanan untuk pengiriman besok pukul ${jam(store.settings.cutoff_time)} WIB.`);
+    } else if (!availableDates(store.settings, now).includes(input.delivery_date)) return fail(`Tanggal pengiriman tidak tersedia. Pilih tanggal lain. Untuk pengiriman besok, pesan sebelum pukul ${jam(store.settings.cutoff_time)} WIB.`);
     const slot = slotsForSegment(store.slots, segment).find((s) => s.id === input.slot_id);
-    if (!slot) return fail("Jam pengiriman ini tidak tersedia untuk pesanan Anda.");
+    if (!slot) return fail("Jam pengiriman ini tidak tersedia untuk pesanan Anda. Pilih jam lain.");
     const used = (await this.getSlotUsage([input.delivery_date]))[`${input.delivery_date}|${slot.id}`] ?? 0;
-    if (used >= slot.capacity) return fail("Kuota jam pengiriman ini sudah penuh. Silakan pilih jam lain.");
+    if (used >= slot.capacity) return fail("Jam pengiriman ini sudah penuh. Pilih jam lain.");
     const pm = input.payment_method;
-    if (!["qris", "transfer", "cod", "terms"].includes(pm)) return fail("Metode pembayaran tidak valid.");
+    if (!["qris", "transfer", "cod", "terms"].includes(pm)) return fail("Metode pembayaran tidak valid. Pilih metode pembayaran lain.");
     if (pre.campaign && pm === "cod") return fail(PREORDER_COD_ERROR);
     // a gift is paid by the sender: the recipient must never be asked for money at the door (as in SQL place_order)
     const gift = input.gift ?? null;
     if (gift) {
-      if (pm === "cod") return fail("Hadiah dibayar oleh pengirim: pilih QRIS atau transfer.");
-      if (!isValidPhone(String(gift.recipient_phone ?? ""))) return fail("Nomor WhatsApp penerima hadiah tidak valid.");
-      if (String(gift.message ?? "").length > 300 || String(gift.from ?? "").length > 60) return fail("Pesan kartu maksimal 300 karakter dan nama pengirim maksimal 60 karakter.");
+      if (pm === "cod") return fail("Hadiah dibayar oleh pengirim. Pilih QRIS atau transfer.");
+      if (!isValidPhone(String(gift.recipient_phone ?? ""))) return fail("Nomor WhatsApp penerima hadiah tidak valid. Periksa lagi nomornya.");
+      if (String(gift.message ?? "").length > 300 || String(gift.from ?? "").length > 60) return fail("Pesan kartu maksimal 300 karakter. Nama pengirim maksimal 60 karakter.");
     }
-    if (pm === "cod" && !(segment === "business" && account?.allow_cod)) return fail("Bayar di tempat (COD) hanya tersedia untuk akun bisnis yang telah disetujui.");
-    if (pm === "terms" && !(segment === "business" && account && account.payment_terms !== "prepaid")) return fail("Pembayaran tempo hanya tersedia untuk akun bisnis dengan fasilitas tempo.");
+    if (pm === "cod" && !(segment === "business" && account?.allow_cod)) return fail("Bayar di tempat (COD) hanya tersedia untuk akun bisnis yang telah disetujui. Pilih metode pembayaran lain.");
+    if (pm === "terms" && !(segment === "business" && account && account.payment_terms !== "prepaid")) return fail("Pembayaran tempo hanya tersedia untuk akun bisnis dengan fasilitas tempo. Pilih metode pembayaran lain.");
     if (pm === "terms" && account) {
       const block = termsBlock(buildLedger(account, store.orders, store.accPayments, store.allocations, now.date), account, store.settings, q.total, now.date);
       if (block) return fail(block);
@@ -602,7 +602,7 @@ export const memoryRepo: Repo = {
   },
   async customerConfirmPayment(code, phone) {
     const o = getStore().orders.find((x) => x.code.toUpperCase() === code.trim().toUpperCase() && x.phone === normalizePhone(phone));
-    if (!o) return fail("Pesanan tidak ditemukan.");
+    if (!o) return fail("Pesanan tidak ditemukan. Periksa kode pesanan dan nomor WhatsApp Anda.");
     // only once the final amount is known (weighed orders are paid on the final invoice)
     if (o.payment_status === "unpaid" && o.total_final !== null && o.status !== "cancelled") {
       o.payment_status = "awaiting_confirmation";
@@ -617,7 +617,7 @@ export const memoryRepo: Repo = {
   async applyAccount(input) {
     const store = getStore();
     if (!input.business_name?.trim() || !input.contact_name?.trim()) return fail("Nama usaha dan nama kontak wajib diisi.");
-    if (!isValidPhone(input.phone)) return fail("Nomor WhatsApp tidak valid.");
+    if (!isValidPhone(input.phone)) return fail("Nomor WhatsApp tidak valid. Periksa lagi nomor Anda.");
     const phone = normalizePhone(input.phone);
     if (store.accounts.some((a) => a.phone === phone)) return fail("Nomor ini sudah terdaftar. Hubungi kami melalui WhatsApp untuk mendapatkan kode akses.");
     const npwpErr = npwpError(input.npwp);
@@ -1184,9 +1184,9 @@ export const memoryRepo: Repo = {
   },
   async customerRequestCode(phone, codeHash) {
     const p = normalizePhone(phone);
-    if (!/^62\d{8,13}$/.test(p)) return fail("Nomor WhatsApp tidak valid.");
+    if (!/^62\d{8,13}$/.test(p)) return fail("Nomor WhatsApp tidak valid. Periksa lagi nomor Anda.");
     const cur = codes.get(p);
-    if (cur && Date.now() - cur.created < 60_000) return fail("Kode baru saja dikirim. Tunggu satu menit sebelum meminta lagi.");
+    if (cur && Date.now() - cur.created < 60_000) return fail("Kode baru saja kami kirim. Tunggu satu menit sebelum meminta kode baru.");
     // a new code keeps the wrong-try count of the last 15 minutes (mirrors customer_request_code)
     codes.set(p, { hash: codeHash, expires: Date.now() + 600_000, attempts: cur && Date.now() - cur.created < 900_000 ? cur.attempts : 0, created: Date.now() });
     return ok(p);
@@ -1246,7 +1246,7 @@ export const memoryRepo: Repo = {
     const mine = addresses.filter((x) => x.customer_id === customerId);
     const existing = a.id ? mine.find((x) => x.id === a.id) : undefined;
     if (a.id && !existing) return fail("Alamat tidak ditemukan.");
-    if (!existing && mine.length >= 10) return fail("Maksimal 10 alamat tersimpan.");
+    if (!existing && mine.length >= 10) return fail("Maksimal 10 alamat tersimpan. Hapus alamat lama untuk menambah alamat baru.");
     if (a.is_default || mine.length === 0) for (const x of mine) x.is_default = false;
     const row: CustomerAddress = existing ?? { id: newId("ca"), customer_id: customerId, label: "", recipient: "", address: "", area_id: null, maps_url: null, is_default: false, created_at: new Date().toISOString() };
     Object.assign(row, { label: a.label, recipient: a.recipient, address: a.address, area_id: a.area_id, maps_url: safeMapsUrl(a.maps_url), is_default: a.is_default || mine.length === 0 });
@@ -1285,11 +1285,11 @@ export const memoryRepo: Repo = {
   },
   async createClaim(code, phone, c, windowHours) {
     const o = getStore().orders.find((x) => x.code === code.trim().toUpperCase() && x.phone === normalizePhone(phone));
-    if (!o) return fail("Pesanan tidak ditemukan.");
+    if (!o) return fail("Pesanan tidak ditemukan. Periksa kode pesanan dan nomor WhatsApp Anda.");
     if (o.status !== "completed" || !o.delivered_at) return fail("Laporan dapat dikirim setelah pesanan diterima.");
     if (Date.now() > Date.parse(o.delivered_at) + windowHours * 3600_000) return fail("Batas waktu laporan sudah lewat. Hubungi kami melalui WhatsApp.");
     if (!c.items.length) return fail("Pilih produk yang bermasalah.");
-    if (c.photos.length > 3 || JSON.stringify(c.photos).length > 2_400_000) return fail("Maksimal 3 foto.");
+    if (c.photos.length > 3 || JSON.stringify(c.photos).length > 2_400_000) return fail("Maksimal 3 foto per laporan.");
     if (c.items.some((it) => !o.items.some((i) => i.id === it.item_id))) return fail("Produk tidak ada di pesanan ini.");
     if (claims.filter((x) => x.order_id === o.id).length >= 3) return fail("Laporan untuk pesanan ini sudah kami terima. Hubungi kami melalui WhatsApp.");
     const row: Claim = { id: newId("cl"), order_id: o.id, items: c.items, reason: c.reason, note: c.note.slice(0, 500), photos: c.photos, status: "open", resolution_note: "", refund_amount: null, created_at: new Date().toISOString(), resolved_at: null };
@@ -1437,7 +1437,7 @@ export const memoryRepo: Repo = {
     const store = getStore();
     store.giftBatches ??= [];
     const ref = String(b.client_ref ?? "").trim();
-    if (!ref || ref.length > 64) return fail("Permintaan tidak valid.");
+    if (!ref || ref.length > 64) return fail("Permintaan tidak valid. Muat ulang halaman, lalu coba lagi.");
     const existing = store.giftBatches.find((x) => x.client_ref === ref);
     if (existing) return ok(clone(existing));
     if (orders.length < 1 || orders.length > 300) return fail("Satu kiriman hadiah berisi 1 sampai 300 penerima.");
@@ -1496,10 +1496,10 @@ export const memoryRepo: Repo = {
   },
   async staffRequestCode(phone, codeHash) {
     const p = normalizePhone(phone);
-    if (!/^62\d{8,13}$/.test(p)) return fail("Nomor WhatsApp tidak valid.");
+    if (!/^62\d{8,13}$/.test(p)) return fail("Nomor WhatsApp tidak valid. Periksa lagi nomor Anda.");
     if (!team.staff.some((x) => x.phone === p && x.active)) return ok(false);
     const cur = team.codes.get(p);
-    if (cur && Date.now() - cur.created < 60_000) return fail("Kode baru saja dikirim. Tunggu satu menit sebelum meminta lagi.");
+    if (cur && Date.now() - cur.created < 60_000) return fail("Kode baru saja kami kirim. Tunggu satu menit sebelum meminta kode baru.");
     team.codes.set(p, { hash: codeHash, expires: Date.now() + 600_000, attempts: cur && Date.now() - cur.created < 900_000 ? cur.attempts : 0, created: Date.now() });
     return ok(true);
   },
@@ -1697,7 +1697,7 @@ export const memoryRepo: Repo = {
     if (q.status !== "sent") return fail("Penawaran ini tidak berlaku lagi. Hubungi kami untuk penawaran baru.");
     if (today > q.valid_until) return fail("Masa berlaku penawaran ini sudah lewat. Hubungi kami untuk penawaran baru.");
     if (String(name ?? "").trim().length < 2 || String(name).length > 80) return fail("Tulis nama Anda (2–80 karakter).");
-    if (!q.lines.length) return fail("Penawaran ini belum berisi produk.");
+    if (!q.lines.length) return fail("Penawaran ini belum berisi produk. Hubungi kami.");
     if (q.lines.some((l) => !store.products.some((p) => p.variants.some((v) => v.id === l.variant_id)) || !(l.price > 0))) return fail("Salah satu produk pada penawaran sudah tidak tersedia. Hubungi kami.");
     let acc = q.account_id ? store.accounts.find((a) => a.id === q.account_id) : undefined;
     if (!acc) {
@@ -1722,7 +1722,7 @@ export const memoryRepo: Repo = {
 
   async createRating(code, phone, r, windowDays) {
     const o = getStore().orders.find((x) => x.code.toUpperCase() === code.trim().toUpperCase() && x.phone === normalizePhone(phone));
-    if (!o) return fail("Pesanan tidak ditemukan.");
+    if (!o) return fail("Pesanan tidak ditemukan. Periksa kode pesanan dan nomor WhatsApp Anda.");
     if (o.status !== "completed") return fail("Penilaian dapat diberikan setelah pesanan diterima.");
     const delivered = o.delivered_at ? Date.parse(o.delivered_at) : Date.parse(`${o.delivery_date}T12:00:00+07:00`);
     if (Date.now() > delivered + windowDays * 86400_000) return fail("Batas waktu penilaian untuk pesanan ini sudah lewat.");

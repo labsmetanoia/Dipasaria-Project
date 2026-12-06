@@ -31,11 +31,11 @@ export function ClaimForm({ order, until }: { order: Order; until: string }) {
   const [pending, start] = useTransition();
   const [reading, setReading] = useState(false);
 
-  if (done) return <div className="card flex items-start gap-3 bg-success-50 p-5 text-success-600" role="status"><CheckCircle2 className="mt-0.5 h-5 w-5 flex-none" /><p className="text-sm font-semibold">{en ? "Report received. We will reply on WhatsApp, usually within the hour." : "Laporan diterima. Kami membalas lewat WhatsApp, biasanya dalam satu jam."}</p></div>;
+  if (done) return <div className="card flex items-start gap-3 bg-success-50 p-5 text-success-600" role="status"><CheckCircle2 className="mt-0.5 h-5 w-5 flex-none" /><p className="text-sm font-semibold">{en ? "Report received. We will reply on WhatsApp, usually within the hour." : "Laporan diterima. Kami akan membalas lewat WhatsApp, biasanya dalam satu jam."}</p></div>;
   if (!open) {
     return (
       <div className="card flex flex-wrap items-center justify-between gap-3 p-5">
-        <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 flex-none text-tide-600" /><div><p className="font-bold text-ocean-950">{en ? "Freshness guarantee" : "Garansi kesegaran"}</p><p className="text-sm text-mute">{en ? `Something not right? Report it with a photo until ${formatDateTime(until, locale)} WIB and we replace it or refund.` : `Ada yang kurang sesuai? Laporkan dengan foto sampai ${formatDateTime(until, locale)} WIB, kami ganti atau kembalikan dananya.`}</p></div></div>
+        <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 flex-none text-tide-600" /><div><p className="font-bold text-ocean-950">{en ? "Freshness guarantee" : "Jaminan kesegaran"}</p><p className="text-sm text-mute">{en ? `Something not right? Report it with a photo until ${formatDateTime(until, locale)} WIB and we replace it or refund.` : `Ada yang tidak sesuai? Laporkan dengan foto paling lambat ${formatDateTime(until, locale)} WIB. Kami akan mengganti produknya atau mengembalikan dana Anda.`}</p></div></div>
         <button onClick={() => setOpen(true)} className="btn-secondary">{en ? "Report a problem" : "Laporkan masalah"}</button>
       </div>
     );

@@ -17,13 +17,14 @@ export const guides: Guide[] = [
     icon: "fish",
     tag: { id: "Mengenal ikan", en: "Know your fish" },
     id: {
-      title: "Cara membedakan kakap merah asli dari ikan yang hanya mirip",
-      excerpt: "Di pasar, tiga jenis ikan yang berbeda dijual dengan nama “kakap merah”. Hanya satu yang benar-benar Lutjanus malabaricus.",
+      title: "Cara membedakan kakap merah asli dari ikan yang mirip",
+      excerpt: "Di pasar, tiga jenis ikan dijual dengan nama “kakap merah”. Hanya satu yang benar-benar kakap merah: Lutjanus malabaricus.",
       body: [
-        "Nama dagang “kakap merah” digunakan secara longgar di pasar Jakarta. Yang paling sering tertukar adalah Red Bass (Lutjanus bohar), ikan karang yang di beberapa perairan berisiko mengandung racun ciguatera, serta humpback red snapper (Lutjanus gibbus) yang lebih kecil dan dagingnya lebih lembek. Kakap merah yang kami jual adalah Malabar snapper, Lutjanus malabaricus.",
-        "Ciri-cirinya: tubuh memanjang dengan punggung merah muda cerah yang memudar ke arah perut keperakan, sirip ekor merah tanpa tepi hitam, dan mata berukuran sedang. Red Bass berwarna lebih gelap, sirip ekornya bertepi hitam, dan kepalanya lebih tumpul.",
-        "Di lelang pukul tiga pagi, kami memeriksa empat hal pada setiap lot: mata cembung dan jernih, insang merah segar tanpa lendir, daging kenyal yang kembali saat ditekan, serta aroma laut, bukan bau amonia. Suhu inti diukur dengan termometer tusuk; lot dengan suhu di atas 4 °C kami tolak.",
-        "Pada tagihan Anda, setiap jenis ikan dicantumkan dengan nama ilmiahnya. Itu bukan sekadar gaya, melainkan cara Anda memastikan kami menjual persis apa yang kami janjikan.",
+        "Di pasar Jakarta, nama “kakap merah” dipakai untuk beberapa jenis ikan. Yang paling sering tertukar adalah Red Bass (Lutjanus bohar) dan humpback red snapper (Lutjanus gibbus). Kakap merah yang kami jual adalah Malabar snapper, Lutjanus malabaricus.",
+        "Red Bass adalah ikan karang. Di beberapa perairan, ikan ini berisiko mengandung racun ciguatera. Humpback red snapper lebih kecil, dan dagingnya lebih lembek.",
+        "Kenali kakap merah asli dari tubuhnya yang memanjang dan punggungnya yang merah muda cerah, memudar ke perut yang keperakan. Sirip ekornya merah tanpa tepi hitam, dan matanya berukuran sedang. Red Bass berwarna lebih gelap, sirip ekornya bertepi hitam, dan kepalanya lebih tumpul.",
+        "Di lelang pukul 03.00, kami memeriksa empat hal pada setiap lot: mata cembung dan jernih, insang merah segar tanpa lendir, daging kenyal yang kembali saat ditekan, dan bau laut, bukan bau amonia. Kami juga mengukur suhu inti ikan dengan termometer tusuk. Lot yang suhunya di atas 4 °C kami tolak.",
+        "Di tagihan Anda, setiap jenis ikan tercantum bersama nama ilmiahnya. Itu bukan hiasan. Dengan nama itu, Anda bisa memastikan kami menjual persis yang kami janjikan.",
       ],
     },
     en: {
@@ -43,13 +44,13 @@ export const guides: Guide[] = [
     icon: "shrimp",
     tag: { id: "Mengenal produk", en: "Know your product" },
     id: {
-      title: "Ukuran 40–50 atau 60–70? Cara membaca ukuran udang vaname",
-      excerpt: "Angka pada udang menunjukkan jumlah ekor per kilogram. Makin kecil angkanya, makin besar udangnya.",
+      title: "Isi 40–50 atau 60–70 per kg? Cara membaca ukuran udang vaname",
+      excerpt: "Ukuran udang ditulis sebagai isi per kg, yaitu jumlah ekor dalam 1 kg. Makin kecil angkanya, makin besar udangnya.",
       body: [
-        "Udang vaname dijual berdasarkan ukuran, yaitu jumlah ekor dalam satu kilogram. Ukuran 40–50 berarti 40 hingga 50 ekor per kg, atau sekitar 20–25 gram per ekor. Ukuran 60–70 lebih kecil, sekitar 14–17 gram per ekor, dan lebih murah per kilogramnya.",
-        "Untuk tumisan dan udang goreng tepung di rumah, ukuran 60–70 lebih ekonomis dan cepat matang. Restoran yang menyajikan udang bakar atau udang saus Padang biasanya memilih ukuran 40–50 agar tampilannya lebih penuh di piring.",
-        "Waspadai udang yang terlalu berat untuk ukurannya: sebagian pedagang merendam udang dalam larutan fosfat agar menyerap air. Udang kami tidak direndam, sehingga berat yang Anda bayar adalah berat udang itu sendiri, dan dagingnya tidak berair saat dimasak.",
-        "Udang yang dipesan dalam keadaan dikupas ditimbang sebelum dikupas, karena kulit dan kepala mencapai 35–40% dari beratnya. Harga per kg yang Anda bayar tetap mengacu pada udang utuh, ditambah biaya kupas per kg.",
+        "Udang vaname dijual menurut isi per kg, yaitu jumlah ekor dalam 1 kg. Isi 40–50 berarti 40 sampai 50 ekor per kg, sekitar 20–25 g per ekor. Isi 60–70 lebih kecil, sekitar 14–17 g per ekor, dan harga per kg-nya lebih murah.",
+        "Untuk tumisan dan udang goreng tepung di rumah, isi 60–70 lebih hemat dan cepat matang. Restoran yang menyajikan udang bakar atau udang saus Padang biasanya memilih isi 40–50. Udang yang lebih besar membuat piring tampak lebih penuh.",
+        "Waspadai udang yang terasa terlalu berat untuk ukurannya. Sebagian pedagang merendam udang dalam larutan fosfat agar udang menyerap air. Udang kami tidak direndam: berat yang Anda bayar adalah berat udangnya, dan dagingnya tidak berair saat dimasak.",
+        "Bila Anda memilih Kupas, udang ditimbang sebelum dikupas, karena kepala dan kulitnya mencapai 35–40% dari berat udang. Harga per kg tetap harga udang utuh, ditambah biaya kupas per kg.",
       ],
     },
     en: {
@@ -69,13 +70,13 @@ export const guides: Guide[] = [
     icon: "snow",
     tag: { id: "Dapur rumah", en: "Home kitchen" },
     id: {
-      title: "Menyimpan ikan segar di rumah tanpa bau amis dan tanpa merusak teksturnya",
-      excerpt: "Ikan yang tiba pada suhu 0–4 °C masih layak dimasak dalam 24 jam, atau dapat dibekukan dengan benar hingga 2–3 bulan.",
+      title: "Menyimpan ikan segar di rumah agar tidak amis dan teksturnya terjaga",
+      excerpt: "Ikan yang tiba pada suhu 0–4 °C masih layak dimasak dalam 24 jam. Bila dibekukan dengan benar, ikan tahan 2–3 bulan.",
       body: [
-        "Begitu kotak tiba, pindahkan ikan ke bagian kulkas yang paling dingin, biasanya rak bawah bagian belakang, dalam wadah tertutup berisi es gel atau es batu dalam kantong. Suhu idealnya 0–4 °C, sedangkan kulkas rumah rata-rata bersuhu 5–7 °C, sehingga es tambahan sangat membantu.",
-        "Jika tidak dimasak hari itu, segera bekukan; jangan menunggu hingga besok. Keringkan permukaan ikan dengan tisu, bungkus rapat dengan plastik pembungkus makanan hingga tidak ada udara, lalu masukkan ke kantong plastik berpengunci. Penyebab freezer burn (permukaan beku yang kering dan pucat) adalah udara, bukan suhu dinginnya.",
-        "Cairkan semalaman di rak bawah kulkas, bukan pada suhu ruang dan bukan dengan air panas. Pencairan yang lambat menjaga tekstur dan mencegah bakteri berkembang di permukaan selagi bagian dalamnya masih beku.",
-        "Ikan yang sudah kami siangi atau fillet lebih mudah disimpan, karena isi perut, sumber bau yang paling cepat muncul, sudah dibuang di meja pengolahan kami.",
+        "Begitu kotak tiba, pindahkan ikan ke bagian kulkas yang paling dingin, biasanya rak bawah bagian belakang. Taruh ikan dalam wadah tertutup bersama es gel atau es batu dalam kantong. Suhu idealnya 0–4 °C, sedangkan kulkas rumah rata-rata 5–7 °C, jadi es tambahan sangat membantu.",
+        "Bila ikan tidak dimasak hari itu, bekukan sekarang juga, jangan tunggu besok. Keringkan permukaannya dengan tisu, bungkus rapat dengan plastik pembungkus makanan sampai tidak ada udara, lalu masukkan ke kantong plastik berpengunci. Freezer burn (permukaan beku yang kering dan pucat) disebabkan oleh udara, bukan oleh dinginnya freezer.",
+        "Cairkan ikan semalaman di rak bawah kulkas. Jangan cairkan pada suhu ruang atau dengan air panas. Pencairan yang lambat menjaga tekstur dan mencegah bakteri tumbuh di permukaan selagi bagian dalam ikan masih beku.",
+        "Ikan yang sudah kami siangi atau fillet lebih mudah disimpan. Isi perutnya, sumber bau yang paling cepat muncul, sudah dibuang di meja penyiapan kami.",
       ],
     },
     en: {
@@ -95,13 +96,13 @@ export const guides: Guide[] = [
     icon: "chicken",
     tag: { id: "Standar", en: "Standards" },
     id: {
-      title: "Apa arti RPHU bersertifikat halal dan NKV, dan mengapa restoran perlu menanyakannya",
-      excerpt: "Dua dokumen yang membedakan ayam yang dapat Anda pertanggungjawabkan dari ayam yang sekadar murah.",
+      title: "Arti RPHU bersertifikat halal dan NKV, dan mengapa restoran perlu menanyakannya",
+      excerpt: "Dua dokumen ini membedakan ayam yang bisa Anda pertanggungjawabkan dari ayam yang sekadar murah. Ini arti keduanya.",
       body: [
-        "RPHU adalah Rumah Potong Hewan Unggas. Sertifikat halal dari BPJPH memastikan tata cara penyembelihan sesuai syariat dan rantai penanganannya terjaga, sedangkan NKV (Nomor Kontrol Veteriner) membuktikan bahwa unit usaha tersebut memenuhi standar higiene dan sanitasi dari Kementerian Pertanian.",
-        "Kewajiban sertifikasi halal diberlakukan secara bertahap, termasuk bagi usaha mikro dan kecil, tetapi pelanggan Anda tidak menunggu tenggat itu. Restoran yang ditanya tamunya “Ayamnya halal?” perlu dapat menjawab dengan dokumen, bukan sekadar keyakinan.",
-        "Kami hanya membeli ayam beku dan ayam potong segar dari RPHU yang memiliki kedua dokumen tersebut, menyimpan salinannya untuk setiap pemasok, dan dapat menunjukkannya per lot bila Anda memintanya sebagai pemilik akun bisnis.",
-        "Saat pengiriman, ayam dikemas dalam kantong tertutup dan ditempatkan terpisah dari ikan, tidak pernah dalam es yang sama. Hal ini penting untuk keamanan pangan, sekaligus agar dapur Anda bebas dari bau yang tercampur.",
+        "RPHU adalah singkatan dari Rumah Potong Hewan Unggas. Sertifikat halal dari BPJPH memastikan penyembelihan sesuai syariat dan rantai penanganannya terjaga. NKV (Nomor Kontrol Veteriner) membuktikan bahwa rumah potong itu memenuhi standar higiene dan sanitasi Kementerian Pertanian.",
+        "Kewajiban sertifikasi halal berlaku bertahap, termasuk untuk usaha mikro dan kecil. Namun, pelanggan Anda tidak menunggu tenggat itu. Bila tamu bertanya “Ayamnya halal?”, restoran perlu bisa menjawab dengan dokumen, bukan hanya dengan keyakinan.",
+        "Kami hanya membeli ayam beku dan ayam potong segar dari RPHU yang memiliki kedua dokumen itu. Kami menyimpan salinannya untuk setiap pemasok. Sebagai pemilik akun bisnis, Anda dapat meminta kami menunjukkannya per lot.",
+        "Saat dikirim, ayam dikemas dalam kantong tertutup dan ditaruh terpisah dari ikan, tidak pernah dalam es yang sama. Ini penting untuk keamanan pangan, dan juga agar bau ikan dan ayam tidak bercampur di dapur Anda.",
       ],
     },
     en: {
@@ -122,12 +123,12 @@ export const guides: Guide[] = [
     tag: { id: "Untuk restoran", en: "For restaurants" },
     id: {
       title: "Harga per kg bukan harga sebenarnya: menghitung biaya ikan untuk restoran",
-      excerpt: "Ikan yang 5% lebih murah di pasar bisa 10% lebih mahal di piring setelah barang tidak layak, susut, dan jam kerja ikut dihitung.",
+      excerpt: "Ikan yang 5% lebih murah di pasar bisa 10% lebih mahal di piring setelah ikan yang ditolak, susut, dan jam kerja ikut dihitung.",
       body: [
-        "Pemilik restoran biasanya membandingkan harga per kilogram. Padahal, yang menentukan margin menu adalah biaya per porsi yang tersaji, dan di antara keduanya ada tiga faktor pengurang: ikan yang ditolak saat tiba, susut saat dibersihkan, dan waktu kerja staf.",
-        "Barang tidak layak di pasar tradisional berkisar 5–8% bagi pembeli yang tidak memeriksa setiap ekor. Ukuran yang tidak konsisten menambah susut: kakap 700 g dan 1,4 kg yang sama-sama dijual sebagai “kakap 1 kg” menghasilkan fillet dengan jumlah yang berbeda.",
-        "Kemudian soal waktu: perjalanan ke Muara Baru pukul tiga pagi menyita 2–3 jam seorang kepala dapur atau pemilik, setiap hari. Dengan standar upah di kota, nilainya Rp80.000–120.000 per hari, belum termasuk bensin dan parkir.",
-        "Cara kami: ukuran tertulis jelas, produk ditimbang setelah disiapkan, tagihan mencantumkan jenis ikan, dan pesanan diantar pukul 05.00–08.00. Harga per kg kami memang 5–10% di atas pasar, tetapi biaya per porsinya biasanya lebih rendah. Minta sampel dan hitung sendiri berdasarkan menu Anda.",
+        "Pemilik restoran biasanya membandingkan harga per kg. Padahal, margin menu ditentukan oleh biaya per porsi yang tersaji. Di antara keduanya ada tiga pengurang: ikan yang ditolak saat tiba, susut saat dibersihkan, dan waktu kerja staf.",
+        "Di pasar tradisional, ikan yang tidak layak bisa mencapai 5–8% bagi pembeli yang tidak memeriksa setiap ekor. Ukuran yang tidak seragam menambah susut. Kakap 700 g dan 1,4 kg yang sama-sama dijual sebagai “kakap 1 kg” menghasilkan jumlah fillet yang berbeda.",
+        "Lalu soal waktu. Perjalanan ke Muara Baru pukul 03.00 menyita 2–3 jam kepala dapur atau pemilik, setiap hari. Dengan upah standar di kota, nilainya Rp80.000–120.000 per hari, belum termasuk bensin dan parkir.",
+        "Cara kami: ukuran tertulis jelas, ikan ditimbang setelah disiapkan, jenis ikan tercantum di tagihan, dan pesanan diantar pukul 05.00–08.00. Harga per kg kami memang 5–10% di atas pasar, tetapi biaya per porsinya biasanya lebih rendah. Minta sampel, lalu hitung sendiri dengan menu Anda.",
       ],
     },
     en: {
@@ -150,10 +151,11 @@ export const guides: Guide[] = [
       title: "Mengisi freezer untuk seminggu: lima protein, lima malam, satu pesanan",
       excerpt: "Udang kupas, fillet dori, dada ayam, sosis, dan sayap ayam: rencana makan malam yang tidak bergantung pada belanja harian.",
       body: [
-        "Keluarga yang sibuk bekerja jarang kekurangan niat untuk memasak; yang sering kurang adalah bahan yang siap diolah pukul enam sore. Freezer yang diisi dengan tepat menutup celah itu.",
-        "Senin: udang kupas ditumis dengan bawang putih dan kecap, hanya 12 menit dari freezer ke meja makan bila sudah dicairkan di kulkas sejak pagi. Selasa: fillet dori goreng tepung atau panggang dengan perasan jeruk nipis. Rabu: fillet dada ayam untuk ayam katsu atau ayam geprek. Kamis: sosis dan telur untuk nasi goreng kilat. Jumat: sayap ayam panggang kecap.",
-        "Aturannya hanya satu: cairkan di rak bawah kulkas, bukan di meja dapur. Keluarkan bahan untuk esok hari sambil Anda merapikan dapur malam ini.",
-        "Kotak Freezer Keluarga kami berisi empat dari lima bahan tersebut dengan harga lebih murah daripada membeli satuan, dan dikirim dalam kantong berinsulasi terpisah agar tetap beku sampai ke pintu rumah Anda.",
+        "Keluarga yang sibuk jarang kekurangan niat untuk memasak. Yang sering kurang adalah bahan yang siap diolah pukul 18.00. Freezer yang terisi dengan tepat menutup celah itu.",
+        "Senin: udang kupas ditumis dengan bawang putih dan kecap. Hanya 12 menit dari freezer ke meja makan, asal sudah dicairkan di kulkas sejak pagi. Selasa: fillet dori goreng tepung, atau dipanggang dengan perasan jeruk nipis.",
+        "Rabu: fillet dada ayam untuk ayam katsu atau ayam geprek. Kamis: sosis dan telur untuk nasi goreng kilat. Jumat: sayap ayam panggang kecap.",
+        "Aturannya hanya satu: cairkan di rak bawah kulkas, bukan di meja dapur. Keluarkan bahan untuk besok sambil Anda merapikan dapur malam ini.",
+        "Kotak Freezer Keluarga kami berisi empat dari lima bahan itu, dengan harga lebih murah daripada membeli satuan. Kotak dikirim dalam kantong berinsulasi terpisah agar tetap beku sampai di depan pintu Anda.",
       ],
     },
     en: {

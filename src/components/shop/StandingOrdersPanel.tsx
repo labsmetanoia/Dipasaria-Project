@@ -65,7 +65,7 @@ export function StandingOrdersPanel({ initial, runs, products, slots, payments, 
         <div>
           <p className="eyebrow flex items-center gap-1.5"><Repeat className="h-3.5 w-3.5" />{en ? "Standing orders" : "Pesanan rutin"}</p>
           <h2 className="mt-1 text-[1.9rem] leading-none">{en ? "Your kitchen, restocked automatically" : "Stok dapur terisi otomatis"}</h2>
-          <p className="mt-2 max-w-xl font-sans text-[13.5px] text-mute">{en ? "Set the items and days once. Each evening at 19.45 WIB we place the next day's order for you; change or skip a delivery until 19.30." : "Atur produk dan hari pengirimannya sekali saja. Setiap malam pukul 19.45 WIB kami membuatkan pesanan untuk esok hari; ubah atau lewati pengiriman paling lambat pukul 19.30."}</p>
+          <p className="mt-2 max-w-xl font-sans text-[13.5px] text-mute">{en ? "Set the items and days once. Each evening at 19.45 WIB we place the next day's order for you; change or skip a delivery until 19.30." : "Atur produk dan hari pengirimannya sekali saja. Setiap malam pukul 19.45 WIB, kami membuat pesanan untuk pengiriman besok. Ubah atau lewati pengiriman paling lambat pukul 19.30 WIB."}</p>
         </div>
         {!draft && <button type="button" onClick={() => newDraft()} className="btn-accent text-[12px]"><Plus className="h-4 w-4" /> {en ? "New standing order" : "Buat pesanan rutin"}</button>}
       </div>
@@ -166,7 +166,7 @@ export function StandingOrdersPanel({ initial, runs, products, slots, payments, 
             </li>
           );
         })}
-        {list.length === 0 && !draft && <li className="bg-sand-50 p-5 font-sans text-[13.5px] text-mute">{en ? "No standing orders yet. Create one from your last order in a few taps." : "Belum ada pesanan rutin. Buat dari pesanan terakhir Anda dalam beberapa sentuhan."}</li>}
+        {list.length === 0 && !draft && <li className="bg-sand-50 p-5 font-sans text-[13.5px] text-mute">{en ? "No standing orders yet. Create one from your last order in a few taps." : "Belum ada pesanan rutin. Buat dari pesanan terakhir Anda dengan beberapa ketukan."}</li>}
       </ul>
     </section>
   );

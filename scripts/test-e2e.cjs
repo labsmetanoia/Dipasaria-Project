@@ -21,7 +21,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await p.screenshot({ path: `${OUT}/02-shop-home-mobile.png` });
   await p.goto(BASE + "/belanja/produk/udang-vaname", { waitUntil: "networkidle" });
   await p.getByRole("button", { name: /60–70 ekor/ }).click();
-  await p.locator("label", { hasText: "Dikupas" }).first().click();
+  await p.locator("label", { hasText: "Kupas" }).first().click();
   await p.getByRole("button", { name: "Tambah ke keranjang" }).click();
   await p.screenshot({ path: `${OUT}/03-product-sheet-mobile.png`, fullPage: true });
   // add chicken fillet x2, nuggets, salmon
@@ -245,7 +245,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   // 4) Branded 404
   const nf = await d.newPage();
   const nr = await nf.goto(BASE + "/halaman-yang-tidak-ada", { waitUntil: "networkidle" });
-  check(nr.status() === 404 && (await nf.getByText("Halaman ini sudah berenang pergi.").count()) >= 1, "branded Indonesian 404 page");
+  check(nr.status() === 404 && (await nf.getByText("Halaman ini tidak ditemukan.").count()) >= 1, "branded Indonesian 404 page");
   await nf.screenshot({ path: `${OUT}/40-not-found-desktop.png` });
   // 5) Triple-tap on "Buat pesanan" creates one order; saved customer details are pre-filled
   const dm = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -408,7 +408,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await h.waitForSelector("text=Jl. Senopati No. 21, Kebayoran Baru");
   check(await h.getByText("Utama", { exact: true }).waitFor({ timeout: 8000 }).then(() => true).catch(() => false), "first saved address becomes the default");
   await h.getByLabel("Nama", { exact: true }).fill("Ibu Rina Uji");
-  await h.getByLabel(/Kirimi saya info tangkapan harian/).check();
+  await h.getByLabel(/Kirimi saya kabar ikan segar harian/).check();
   await h.getByRole("button", { name: "Simpan", exact: true }).click();
   await h.waitForSelector("text=Tersimpan");
   await h.screenshot({ path: `${OUT}/52-household-account-mobile.png`, fullPage: true });
@@ -543,7 +543,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await v.goto(BASE + "/belanja/produk/telur-ayam", { waitUntil: "networkidle" });
   await v.getByLabel("Nomor WhatsApp").fill("0813 9999 0006");
   await v.getByRole("button", { name: "Kabari" }).click();
-  await v.waitForSelector("text=Kami kabari lewat WhatsApp");
+  await v.waitForSelector("text=Kami akan mengabari Anda lewat WhatsApp");
   check(true, "a sold-out product offers 'Kabari saya' and records the request");
   await a.goto(BASE + "/admin/produk", { waitUntil: "networkidle" });
   const egg = a.locator("tr", { hasText: "Telur Ayam Negeri" }).first();
@@ -634,7 +634,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await a.waitForSelector("text=Buka WhatsApp untuk mengirim", { timeout: 15000 });
   const stHref = decodeURIComponent(await a.getByRole("link", { name: "Buka WhatsApp untuk mengirim" }).getAttribute("href"));
   const stUrl = (stHref.match(/https?:\/\/[^\s]+\/tagihan\/[A-Za-z0-9_.-]+/) || [])[0];
-  check(Boolean(stUrl) && /sisa tagihan Rp/.test(stHref), "statement summary prepared for WhatsApp with a signed link");
+  check(Boolean(stUrl) && /[Ss]isa tagihan Rp/.test(stHref), "statement summary prepared for WhatsApp with a signed link");
   const sc = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   const sp = await sc.newPage();
   await sp.goto(stUrl.replace(/^https?:\/\/[^/]+/, BASE), { waitUntil: "networkidle" });

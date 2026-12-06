@@ -15,7 +15,7 @@ import { publicSettings } from "@/lib/contact";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = pageMeta({
   title: "Kalkulator rendemen dan biaya per porsi ikan",
-  description: "Hitung biaya per porsi ikan dan udang untuk restoran: rendemen fillet, biaya per kg daging yang terpakai, dan berapa kg yang perlu dibeli untuk sejumlah porsi, dengan harga Dipasaria hari ini.",
+  description: "Hitung biaya per porsi ikan dan udang untuk restoran: rendemen fillet, biaya per kg daging terpakai, dan kebutuhan kg, dengan harga Dipasaria hari ini.",
   path: "/restoran/kalkulator",
 });
 
@@ -34,7 +34,7 @@ export default async function YieldCalculatorPage() {
       label: `${en && p.name_en ? p.name_en : p.name} · ${en && v.label_en ? v.label_en : v.label}`,
       price: unitPrice(v, segment, account, today),
       preps: [
-        { id: "", label: en ? "Whole, as delivered" : "Utuh, seperti diterima", surcharge: 0, yieldPct: null },
+        { id: "", label: en ? "Whole, as delivered" : "Utuh, seperti saat diterima", surcharge: 0, yieldPct: null },
         ...p.prep_options.map((o) => ({ id: o.id, label: en && o.label_en ? o.label_en : o.label, surcharge: o.surcharge, yieldPct: yieldFromNote(o.note, o.note_en) })),
       ],
     })));
@@ -45,7 +45,7 @@ export default async function YieldCalculatorPage() {
         <h1 className="mt-2 text-[2.6rem] sm:text-[3.2rem]">{en ? "Yield and cost per portion" : "Rendemen dan biaya per porsi"}</h1>
         <p className="max-w-3xl font-sans text-sm text-mute">{en
           ? "Fish is bought by the kilo but sold by the plate. Pick a fish, its preparation and your portion size to see what the meat on the plate really costs, and how much to order for the portions you sell."
-          : "Ikan dibeli per kilo, tetapi dijual per piring. Pilih ikan, cara penyiapan dan berat porsi Anda untuk melihat biaya sebenarnya dari daging yang sampai ke piring, dan berapa yang perlu dipesan untuk porsi yang Anda jual."}</p>
+          : "Ikan dibeli per kg, tetapi dijual per piring. Pilih ikan, cara penyiapan, dan berat porsi Anda. Kalkulator ini menunjukkan biaya sebenarnya dari daging di piring, dan berapa kg yang perlu Anda pesan."}</p>
       </div>
       <YieldCalculator items={items} en={en} business={Boolean(account)} accountName={account?.business_name ?? null} whatsapp={publicSettings(settings).whatsapp_number} />
     </div>

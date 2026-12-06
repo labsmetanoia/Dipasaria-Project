@@ -39,7 +39,7 @@ export async function quoteCart(input: { lines: CartLine[]; area_id?: string | n
 
 export async function placeOrderAction(input: PlaceOrderInput, opts?: { turnstileToken?: string | null; saveAddress?: { label?: string } | null }): Promise<ActionResult<Order>> {
   // Server actions are public endpoints: reject malformed payloads before any work.
-  if (!input || !Array.isArray(input.lines) || input.lines.length === 0 || input.lines.length > 60 || typeof input.phone !== "string") return { ok: false, error: "Isi keranjang tidak valid." };
+  if (!input || !Array.isArray(input.lines) || input.lines.length === 0 || input.lines.length > 60 || typeof input.phone !== "string") return { ok: false, error: "Isi keranjang tidak valid. Muat ulang halaman, lalu coba lagi." };
   const repo = await getRepo();
   const account = await getCurrentAccount();
   const ip = await clientIp();
@@ -49,13 +49,13 @@ export async function placeOrderAction(input: PlaceOrderInput, opts?: { turnstil
   // Signed-in business accounts are vetted; households prove they are human and are rate-limited per device and per phone.
   if (!account) {
     if (!customer && !(await verifyHuman(opts?.turnstileToken, ip))) return { ok: false, error: NOT_HUMAN };
-    if (!(await allow("orderPhone", normalizePhone(input.phone)))) return { ok: false, error: "Nomor WhatsApp ini sudah membuat banyak pesanan hari ini. Hubungi kami melalui WhatsApp bila ingin menambah pesanan." };
+    if (!(await allow("orderPhone", normalizePhone(input.phone)))) return { ok: false, error: "Sudah banyak pesanan dari nomor WhatsApp ini hari ini. Untuk menambah pesanan, hubungi kami melalui WhatsApp." };
   }
   if (!(await allow("order", ip))) return { ok: false, error: TOO_MANY };
   await expireIfDue(); // frees slots and stock held by orders that were never paid
   // a trader's-pick box is sold only while this week's contents are written on its page
   const stale = (await repo.getProducts()).find((p) => p.curated && input.lines.some((l) => l.product_id === p.id) && !contentsCurrent(p));
-  if (stale) return { ok: false, error: `${stale.name}: isi minggu ini belum ditulis, jadi kotak ini belum bisa dipesan. Hapus dari keranjang atau pilih kotak lain.` };
+  if (stale) return { ok: false, error: `Isi ${stale.name} untuk minggu ini belum kami cantumkan, jadi kotak ini belum bisa dipesan. Hapus dari keranjang atau pilih kotak lain.` };
   try {
     const r = await repo.placeOrder(input, account);
     if (r.ok) { const order = r.data; after(() => notify(order, "received")); } // sent after the response: checkout stays fast
@@ -75,7 +75,7 @@ export async function placeOrderAction(input: PlaceOrderInput, opts?: { turnstil
     return r.ok ? { ok: true, data: r.data } : { ok: false, error: r.error };
   } catch (e) {
     await reportError("action", e, { path: "/checkout (placeOrder)" });
-    return { ok: false, error: "Pesanan belum dapat dibuat karena gangguan sistem. Coba lagi sebentar, atau pesan melalui WhatsApp." };
+    return { ok: false, error: "Pesanan belum dapat dibuat karena gangguan sistem. Coba lagi beberapa saat lagi, atau pesan melalui WhatsApp." };
   }
 }
 
@@ -107,7 +107,7 @@ export async function confirmPaymentAction(code: string, phone: string): Promise
   if (!(await allow("lookup", await clientIp()))) return { ok: false, error: TOO_MANY };
   // QRIS through the gateway confirms itself; a manual "I have paid" there would only park the order outside the deadline.
   const o = typeof code === "string" && typeof phone === "string" ? await repo.lookupOrder(code, phone) : null;
-  if (o && o.payment_method === "qris" && qrisAutoEnabled()) return { ok: false, error: "Pembayaran QRIS terkonfirmasi otomatis. Tunggu beberapa detik setelah membayar." };
+  if (o && o.payment_method === "qris" && qrisAutoEnabled()) return { ok: false, error: "Pembayaran QRIS dikonfirmasi otomatis. Tunggu beberapa detik setelah Anda membayar." };
   const r = await repo.customerConfirmPayment(code, phone);
   return r.ok ? { ok: true, data: r.data } : { ok: false, error: r.error };
 }

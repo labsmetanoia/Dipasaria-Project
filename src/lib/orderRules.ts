@@ -72,5 +72,5 @@ export function gradeMinimum(v: { label: string; unit: string; step_qty: number 
 export function gradeMinimumError(v: { label: string; unit: string; step_qty: number; min_qty: number }): string | null {
   const g = gradeMinimum(v);
   if (g === null || v.min_qty >= g - 1e-9) return null;
-  return `Ukuran “${v.label}”: pembelian minimal harus minimal ${String(g).replace(".", ",")} kg (satu ekor di batas bawah ukuran), agar ikan dapat dikirim utuh.`;
+  return `Ukuran “${v.label}”: jumlah minimal harus ${String(g).replace(".", ",")} kg atau lebih (satu ekor di batas bawah ukuran), agar ikan dapat dikirim utuh.`;
 }

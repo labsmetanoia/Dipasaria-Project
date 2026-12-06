@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 const FAQ = {
-  id: [["Bagaimana cara menyimpannya?", "Ikan segar disimpan pada suhu 0–4 °C dan sebaiknya dimasak dalam 24 jam atau segera dibekukan. Produk beku disimpan pada suhu −18 °C; cairkan semalaman di rak bawah kulkas, bukan pada suhu ruang."], ["Mengapa total pesanan masih berupa perkiraan?", "Produk bertanda “ditimbang” dijual per kg dan ditimbang setelah disiapkan. Tagihan akhir dikirim melalui WhatsApp sebelum pengiriman, dan Anda membayar sesuai berat akhirnya."], ["Bisakah saya memilih hari pengiriman?", "Bisa. Pesan sebelum pukul 20.00 WIB untuk pengiriman besok, atau pilih hingga 6 hari ke depan. Rumah tangga: pukul {retail}. Dapur dengan akun bisnis: pukul {business}."], ["Bagaimana jika produk kurang segar?", "Kirimkan foto melalui WhatsApp dalam 2 jam setelah pesanan diterima. Kami ganti pada pengiriman berikutnya atau kami kembalikan uang Anda."]],
+  id: [["Bagaimana cara menyimpannya?", "Simpan ikan segar pada suhu 0–4 °C. Masak dalam 24 jam, atau segera bekukan. Simpan produk beku pada suhu −18 °C. Cairkan semalaman di rak bawah kulkas, jangan pada suhu ruang."], ["Mengapa total pesanan masih perkiraan?", "Produk bertanda “Ditimbang” dijual per kg dan ditimbang setelah disiapkan. Tagihan akhir kami kirim lewat WhatsApp sebelum pesanan berangkat. Anda membayar sesuai berat akhir."], ["Bisakah saya memilih hari pengiriman?", "Bisa. Pesan sebelum pukul 20.00 WIB untuk pengiriman besok, atau pilih hingga 6 hari ke depan. Jam pengiriman rumah tangga: pukul {retail}. Dapur usaha dengan akun bisnis: pukul {business}."], ["Bagaimana jika produk kurang segar?", "Kirim foto lewat WhatsApp dalam 2 jam setelah pesanan diterima. Kami ganti pada pengiriman berikutnya, atau kami kembalikan dana Anda."]],
   en: [["How should I store it?", "Fresh fish: 0–4 °C, cook within 24 hours or freeze right away. Frozen products: −18 °C, thaw overnight in the fridge, never at room temperature."], ["Why is my order total “estimated”?", "Weighed items are sold per kg and weighed after preparation. The final invoice is sent on WhatsApp before dispatch; you pay the final weight."], ["Can I choose my delivery day?", "Yes. Order before 20:00 WIB for tomorrow, or pick up to 6 days ahead. Households: {retail}. Kitchens with a business account: {business}."], ["What if it isn't fresh?", "Send a photo on WhatsApp within 2 hours of delivery. We replace on the next delivery or refund."]],
 };
 
@@ -105,7 +105,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <div className="px-5 py-8 sm:px-10 lg:px-14 lg:py-14">
             <nav aria-label="Breadcrumb" className="font-sans text-[10.5px] font-bold uppercase tracking-[0.18em] text-mute"><Link href="/belanja" className="hover:text-gold-ink">{t.common.shop}</Link> / {cat && <Link href={`/belanja/kategori/${cat.slug}`} className="hover:text-gold-ink">{catName}</Link>}</nav>
             <h1 className="mt-3 text-[2.6rem] sm:text-[3.4rem]">{name}</h1>
-            {rated && <p className="mt-2 flex items-center gap-2 font-sans text-[13px]"><Stars value={rated.average} /><b>{rated.average.toFixed(1).replace(".", en ? "." : ",")}</b><span className="text-mute">{en ? `from ${rated.count} customers who received it` : `dari ${rated.count} pelanggan yang menerimanya`}</span></p>}
+            {rated && <p className="mt-2 flex items-center gap-2 font-sans text-[13px]"><Stars value={rated.average} /><b>{rated.average.toFixed(1).replace(".", en ? "." : ",")}</b><span className="text-mute">{en ? `from ${rated.count} customers who received it` : `dari ${rated.count} pelanggan yang sudah menerimanya`}</span></p>}
             <p className="mt-1 font-sans text-[13px] text-mute">{en ? product.name : product.name_en}{product.scientific_name && <i> · {product.scientific_name}</i>}</p>
             <WeeklyContents product={product} en={en} />
             {lot && (
@@ -126,7 +126,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <Link href={`/belanja/musim/${campaign.slug}`} className="mt-2 inline-block font-sans text-[12px] font-bold text-gold-ink underline">{en ? `All ${campaign.name_en || campaign.name} pre-orders` : `Semua pre-order ${campaign.name}`} →</Link>
               </div>
             )}
-            <div className="mt-6"><ProductSheet product={product} account={account} locked={badge && !badge.open ? badge.text : !contentsCurrent(product) ? (en ? "Contents not written yet" : "Isi minggu ini belum ditulis") : null} weeklyBox={otpChannel() !== null} specPrep={specPrep} /></div>
+            <div className="mt-6"><ProductSheet product={product} account={account} locked={badge && !badge.open ? badge.text : !contentsCurrent(product) ? (en ? "Contents not written yet" : "Isi minggu ini belum tersedia") : null} weeklyBox={otpChannel() !== null} specPrep={specPrep} /></div>
             {pairs.length > 0 && (
               <div className="mt-8">
                 <p className="eyebrow">{en ? "Often bought together" : "Sering dibeli bersama"}</p>
@@ -174,7 +174,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </Band>
       {cookWith.length > 0 && (
         <Band tone="parchment">
-          <SectionHead eyebrow={en ? "Recipe bundles" : "Paket resep"} title={en ? "Cook with this" : "Masak dengan ini"} action={{ href: "/resep", label: en ? "All recipes" : "Semua resep" }} />
+          <SectionHead eyebrow={en ? "Recipe bundles" : "Paket resep"} title={en ? "Cook with this" : "Masak dengan bahan ini"} action={{ href: "/resep", label: en ? "All recipes" : "Semua resep" }} />
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{cookWith.map((r) => <RecipeCard key={r.slug} recipe={r} locale={locale} total={recipeTotal(resolveRecipe(r, products), segment, account)} />)}</div>
         </Band>
       )}

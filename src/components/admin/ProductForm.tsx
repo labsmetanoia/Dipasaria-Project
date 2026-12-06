@@ -49,7 +49,7 @@ export function ProductForm({ product, categories, campaigns = [] }: { product: 
         <Field label="Deskripsi (ID)"><textarea className="input" rows={3} value={p.description} onChange={(e) => set("description", e.target.value)} /></Field>
         <Field label="Description (EN)"><textarea className="input" rows={2} value={p.description_en ?? ""} onChange={(e) => set("description_en", e.target.value)} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Asal (ID)"><input className="input" value={p.origin} onChange={(e) => set("origin", e.target.value)} placeholder="Muara Baru, didaratkan menjelang subuh" /></Field>
+          <Field label="Asal (ID)"><input className="input" value={p.origin} onChange={(e) => set("origin", e.target.value)} placeholder="Lelang subuh di Muara Baru" /></Field>
           <Field label="Origin (EN)"><input className="input" value={p.origin_en ?? ""} onChange={(e) => set("origin_en", e.target.value)} /></Field>
           <Field label="Catatan penyimpanan (ID)"><input className="input" value={p.storage_note} onChange={(e) => set("storage_note", e.target.value)} /></Field>
           <Field label="Storage note (EN)"><input className="input" value={p.storage_note_en ?? ""} onChange={(e) => set("storage_note_en", e.target.value)} /></Field>
@@ -58,7 +58,7 @@ export function ProductForm({ product, categories, campaigns = [] }: { product: 
         </div>
         <div className="flex flex-wrap gap-5 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" checked={p.is_catch_weight} onChange={(e) => set("is_catch_weight", e.target.checked)} className="accent-ocean-900" /> Ditimbang (harga per kg, total akhir setelah ditimbang)</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={p.is_featured} onChange={(e) => set("is_featured", e.target.checked)} className="accent-ocean-900" /> Tampilkan di “Pilihan dapur”</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={p.is_featured} onChange={(e) => set("is_featured", e.target.checked)} className="accent-ocean-900" /> Tampilkan di “Favorit dapur”</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={p.is_active} onChange={(e) => set("is_active", e.target.checked)} className="accent-ocean-900" /> Aktif di katalog</label>
         </div>
         {err && <p className="text-sm text-gold-ink">{err}</p>}

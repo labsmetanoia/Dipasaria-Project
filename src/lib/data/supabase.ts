@@ -59,8 +59,9 @@ const ok = <T,>(data: T): Result<T> => ({ ok: true, data });
 const fail = <T,>(error: string): Result<T> => ({ ok: false, error });
 const msg = (e: unknown): string => {
   const m = (e as { message?: string })?.message ?? String(e);
-  // PostgREST wraps raised exceptions; keep the human message only.
-  return m.replace(/^.*?:\s*/, "").trim() || "Terjadi kesalahan.";
+  // A raised exception arrives as its own text ("Kakap Merah: jumlah tidak valid."): keep it whole, product name and
+  // row number included. Strip only a technical prefix such as "ERROR:" or an SQLSTATE code ("P0001:").
+  return m.replace(/^(?:ERROR|[0-9A-Z]{5}):\s*/, "").trim() || "Terjadi kesalahan. Coba lagi beberapa saat lagi.";
 };
 
 /** Escape LIKE wildcards so user input matches literally (case-insensitive exact match with ilike). */
@@ -912,7 +913,7 @@ export const supabaseRepo: Repo = {
   async saveAddress(customerId, a) {
     const mine = await this.listAddresses(customerId);
     if (a.id && !mine.some((x) => x.id === a.id)) return fail("Alamat tidak ditemukan.");
-    if (!a.id && mine.length >= 10) return fail("Maksimal 10 alamat tersimpan.");
+    if (!a.id && mine.length >= 10) return fail("Maksimal 10 alamat tersimpan. Hapus alamat lama untuk menambah alamat baru.");
     const isDefault = a.is_default || mine.length === 0;
     if (isDefault) await sb().from("customer_addresses").update({ is_default: false }).eq("customer_id", customerId);
     const row = { customer_id: customerId, label: a.label, recipient: a.recipient, address: a.address, area_id: a.area_id, maps_url: a.maps_url, is_default: isDefault };

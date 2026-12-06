@@ -70,7 +70,7 @@ export function productDescription(p: Product, cutoff: string): string {
   const price = fromPrice(p);
   const base = p.description.replace(/\s+/g, " ").trim().replace(/[.!]?$/, ".");
   const en = p.name_en && !base.toLowerCase().includes(p.name_en.toLowerCase()) ? ` (${p.name_en})` : "";
-  return clip(`${p.name}${en}: ${base.charAt(0).toLowerCase()}${base.slice(1)}${price ? ` ${price}${p.is_catch_weight ? ", ditimbang setelah disiapkan" : ""}.` : ""} Pesan sebelum pukul ${cutoff.replace(":", ".")}, diantar dingin besok ke Jakarta dan Tangerang.`);
+  return clip(`${p.name}${en}: ${base.charAt(0).toLowerCase()}${base.slice(1)}${price ? ` ${price}${p.is_catch_weight ? ", ditimbang setelah disiapkan" : ""}.` : ""} Pesan sebelum pukul ${cutoff.replace(":", ".")} WIB, diantar dingin besok ke Jakarta dan Tangerang.`);
 }
 
 /**

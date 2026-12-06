@@ -20,7 +20,7 @@ export function SourcingDesk({ requests, locale, minDate }: { requests: Sourcing
     const r = await requestSourcingAction(f);
     if (!r.ok) { setMsg({ ok: false, text: r.error }); return; }
     setF({ item: "", qty: "", needed_by: "", note: "" });
-    setMsg({ ok: true, text: en ? "Sent. We answer the same day, here and on WhatsApp." : "Terkirim. Kami menjawab hari ini juga, di sini dan lewat WhatsApp." });
+    setMsg({ ok: true, text: en ? "Sent. We answer the same day, here and on WhatsApp." : "Terkirim. Kami akan menjawab hari ini juga, di halaman ini dan lewat WhatsApp." });
     router.refresh();
   });
   const label = en ? SOURCING_STATUS_LABEL_EN : SOURCING_STATUS_LABEL;
@@ -28,7 +28,7 @@ export function SourcingDesk({ requests, locale, minDate }: { requests: Sourcing
     <section className="card p-5" data-sourcing-desk>
       <p className="eyebrow"><PackageSearch className="mr-1 inline h-3 w-3" />{en ? "Sourcing desk" : "Minta dicarikan"}</p>
       <h2 className="mt-1 text-[1.5rem] leading-tight">{en ? "Need something outside our range?" : "Butuh jenis atau ukuran di luar katalog?"}</h2>
-      <p className="mt-1 text-sm text-mute">{en ? "Tell us the species, size and quantity. We check the auction and our farms and answer the same day with a price, or tell you plainly that we cannot get it." : "Tulis jenis, ukuran dan jumlahnya. Kami cek di lelang dan tambak mitra, lalu menjawab hari ini juga dengan harga, atau bilang terus terang bila tidak bisa."}</p>
+      <p className="mt-1 text-sm text-mute">{en ? "Tell us the species, size and quantity. We check the auction and our farms and answer the same day with a price, or tell you plainly that we cannot get it." : "Tulis jenis, ukuran, dan jumlahnya. Kami akan mengecek di lelang dan tambak mitra. Hari ini juga kami jawab dengan harganya, atau kami sampaikan terus terang bila tidak bisa mendapatkannya."}</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="block sm:col-span-2"><span className="label">{en ? "Species and size" : "Jenis dan ukuran"}</span><input className="input" value={f.item} maxLength={200} onChange={(e) => setF({ ...f, item: e.target.value })} placeholder={en ? "Tiger grouper, 1.5–2 kg each" : "Kerapu macan 1,5–2 kg/ekor"} /></label>
         <label className="block"><span className="label">{en ? "Quantity" : "Jumlah"}</span><input className="input" value={f.qty} maxLength={60} onChange={(e) => setF({ ...f, qty: e.target.value })} placeholder={en ? "3 fish" : "3 ekor"} /></label>

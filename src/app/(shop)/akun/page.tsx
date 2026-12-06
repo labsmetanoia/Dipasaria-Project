@@ -105,7 +105,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           {sp.dihapus === "1" && <p className="bg-success-50 px-4 py-3 text-sm text-success-600">{en ? "Your account has been deleted." : "Akun Anda sudah dihapus."}</p>}
           {sp.langganan && <p className="bg-sand-100 px-4 py-3 text-sm">{en ? "Sign in with WhatsApp to start your weekly box." : "Masuk dengan WhatsApp untuk memulai kotak mingguan Anda."}</p>}
           <CustomerLogin next={sp.next ?? (sp.langganan && /^[a-z0-9_]{1,40}$/.test(sp.langganan) ? `/akun?langganan=${sp.langganan}#langganan` : undefined)} available={otpChannel() !== null} />
-          <div className="pt-2"><p className="eyebrow">{en ? "Restaurants & caterers" : "Restoran & katering"}</p><p className="mt-1 font-sans text-sm text-mute">{t.account.sub}</p></div>
+          <div className="pt-2"><p className="eyebrow">{en ? "Restaurants & caterers" : "Restoran dan katering"}</p><p className="mt-1 font-sans text-sm text-mute">{t.account.sub}</p></div>
           <BusinessLogin demoHint={repo.mode === "memory"} />
         </div>
       );
@@ -170,14 +170,14 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       {orders[0] && <div className="card flex flex-wrap items-center justify-between gap-3 p-5"><div><p className="font-bold text-ocean-950">{fmt(t.account.reorderLike, { date: formatDate(orders[0].delivery_date, "short", locale) })}</p><p className="text-xs text-mute">{orders[0].items.map((i) => `${i.product_name} ${i.qty_ordered} ${i.unit}`).join(" · ")}</p></div><ReorderButton order={orders[0]} /></div>}
       <TermsCard account={account} ledger={ledger} blocked={blocked} products={products} locale={locale} />
       {vapid() && <PushOptIn publicKey={vapid()!.publicKey} scope={null} />}
-      {account.status === "approved" && <Link href="/akun/hadiah" className="card flex items-center justify-between gap-3 p-5" data-gift-link><span><b className="text-ocean-950">{en ? "Send a gift to many recipients" : "Kirim hadiah ke banyak penerima"}</b><span className="block text-xs text-mute">{en ? "Corporate gifts for Lebaran, Chinese New Year or year end: one list, a card for each recipient, one bill." : "Hadiah perusahaan untuk Lebaran, Imlek atau akhir tahun: satu daftar, kartu untuk setiap penerima, satu tagihan."}</span></span><span className="text-gold-ink">→</span></Link>}
+      {account.status === "approved" && <Link href="/akun/hadiah" className="card flex items-center justify-between gap-3 p-5" data-gift-link><span><b className="text-ocean-950">{en ? "Send a gift to many recipients" : "Kirim hadiah ke banyak penerima"}</b><span className="block text-xs text-mute">{en ? "Corporate gifts for Lebaran, Chinese New Year or year end: one list, a card for each recipient, one bill." : "Hadiah perusahaan untuk Lebaran, Imlek, atau akhir tahun: satu daftar, kartu ucapan untuk setiap penerima, dan satu tagihan."}</span></span><span className="text-gold-ink">→</span></Link>}
       {specs.length > 0 && (
         <section className="card p-5" data-my-specs>
           <p className="eyebrow">{en ? "Your kitchen's spec cards" : "Kartu spesifikasi dapur Anda"}</p>
           <ul className="mt-2 divide-y divide-line text-sm">
             {specs.map((sp) => { const p = products.find((x) => x.variants.some((v) => v.id === sp.variant_id)); const v = p?.variants.find((x) => x.id === sp.variant_id); return p && v ? <li key={sp.id} className="py-2"><b className="text-ocean-950">{en && p.name_en ? p.name_en : p.name}</b> <span className="text-mute">{en && v.label_en ? v.label_en : v.label}</span><span className="block text-xs">{specLine(sp, p)}</span></li> : null; })}
           </ul>
-          <p className="mt-2 text-xs text-mute">{en ? "We cut and pack every order of these sizes this way. To change a card, message us." : "Setiap pesanan ukuran ini kami siapkan dan kemas seperti ini. Untuk mengubahnya, hubungi kami."}</p>
+          <p className="mt-2 text-xs text-mute">{en ? "We cut and pack every order of these sizes this way. To change a card, message us." : "Setiap pesanan untuk ukuran ini kami siapkan dan kemas sesuai kartu ini. Untuk mengubah kartu, hubungi kami."}</p>
         </section>
       )}
       {account.status === "approved" && <SourcingDesk requests={sourcing.slice(0, 5)} locale={locale} minDate={addDays(nowJakarta().date, 1)} />}

@@ -29,7 +29,7 @@ export function msgOrderConfirmed(o: Order, s: Settings): string {
     itemLines(o),
     ``,
     `Total${est}: *${rupiah(o.total_est)}*`,
-    o.has_catch_weight ? `\nIkan segar ditimbang saat subuh; tagihan akhir akan kami kirim sebelum pengiriman.` : "",
+    o.has_catch_weight ? `\nBerat produk timbang kami ukur saat subuh. Tagihan akhir kami kirim sebelum pesanan diantar.` : "",
     `Lacak pesanan: ${trackingUrl(o)}`,
   ].join("\n");
 }
@@ -37,9 +37,9 @@ export function msgOrderConfirmed(o: Order, s: Settings): string {
 export function msgFinalInvoice(o: Order, s: Settings): string {
   const total = o.total_final ?? o.total_est;
   const pay =
-    o.payment_method === "qris" ? `Pembayaran QRIS atas nama ${s.bank_holder}. Pindai kode QR di halaman pesanan, lalu tekan “Saya sudah membayar”.`
+    o.payment_method === "qris" ? `Bayar dengan QRIS atas nama ${s.bank_holder}. Pindai kode QR di halaman pesanan, lalu ketuk “Saya sudah membayar”.`
     : o.payment_method === "transfer" ? `Transfer ke ${s.bank_name} ${s.bank_account} atas nama ${s.bank_holder}.`
-    : o.payment_method === "cod" ? `Pembayaran dilakukan saat pesanan diterima (COD).`
+    : o.payment_method === "cod" ? `Bayar di tempat (COD) saat pesanan tiba.`
     : `Ditagihkan sesuai ketentuan tempo akun Anda.`;
   return [
     `Tagihan akhir ${s.store_name} — *${o.code}*`,
@@ -57,7 +57,7 @@ export function msgFinalInvoice(o: Order, s: Settings): string {
 }
 
 export function msgOutForDelivery(o: Order, s: Settings): string {
-  return `Halo ${o.customer_name}, pesanan *${o.code}* dari ${s.store_name} sedang dalam perjalanan (jadwal ${o.slot_label}). Mohon pastikan ada yang dapat menerima pesanan di ${o.address}. Terima kasih! 🐟`;
+  return `Halo ${o.customer_name}, pesanan *${o.code}* dari ${s.store_name} sedang diantar (jam pengiriman ${o.slot_label}). Mohon pastikan ada yang dapat menerima pesanan di ${o.address}. Terima kasih! 🐟`;
 }
 
 export function msgAccessCode(a: BusinessAccount, s: Settings): string {
@@ -68,7 +68,7 @@ export function msgAccessCode(a: BusinessAccount, s: Settings): string {
     `• Nomor WhatsApp: ${a.phone}`,
     `• Kode akses: *${a.access_code}*`,
     ``,
-    `Setelah masuk, Anda dapat melihat harga grosir, memilih pengiriman dapur pukul 05.00–08.00, dan menggunakan “Pesan lagi” dari pesanan sebelumnya. Batas pemesanan untuk pengiriman besok: pukul 20.00 WIB.`,
+    `Setelah masuk, Anda dapat melihat harga grosir, memilih jam pengiriman dapur pukul 05.00–08.00, dan memakai tombol “Pesan lagi” pada pesanan sebelumnya. Batas pesan untuk pengiriman besok: pukul 20.00 WIB.`,
   ].join("\n");
 }
 

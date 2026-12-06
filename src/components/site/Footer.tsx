@@ -16,7 +16,7 @@ export function Footer({ settings, t, locale }: { settings: Settings; t: Dict; l
       <div className="container-x grid gap-10 py-14 md:grid-cols-12">
         <div className="md:col-span-4">
           <Logo dark size="lg" tagline />
-          <p className="mt-5 max-w-xs font-sans text-[13.5px] leading-relaxed text-white/70">{en ? "A principal trader on the Muara Baru auction floor at 3 a.m. Named, size-graded seafood and halal chicken for Jakarta's restaurants and homes, delivered cold the next morning." : "Pedagang prinsipal yang hadir di lantai lelang Muara Baru sejak pukul tiga pagi. Seafood dengan jenis dan ukuran yang jelas serta ayam halal untuk restoran dan rumah tangga di Jakarta dan Tangerang, diantar dingin keesokan paginya."}</p>
+          <p className="mt-5 max-w-xs font-sans text-[13.5px] leading-relaxed text-white/70">{en ? "A principal trader on the Muara Baru auction floor at 3 a.m. Named, size-graded seafood and halal chicken for Jakarta's restaurants and homes, delivered cold the next morning." : "Kami membeli sendiri ikan di lantai lelang Muara Baru sejak pukul 03.00. Kami memasok seafood yang jelas jenis dan ukurannya, serta ayam halal, untuk restoran dan rumah tangga di Jakarta dan Tangerang. Pesanan diantar dingin keesokan paginya."}</p>
           <div className="mt-5 flex gap-2">
             {settings.whatsapp_number && <a href={waLink(settings.whatsapp_number, fmt(t.common.chatDefault, { store: settings.store_name }))} target="_blank" rel="noreferrer" aria-label="WhatsApp" className="flex h-9 w-9 items-center justify-center border border-white/20 hover:border-coral-500 hover:text-coral-500"><MessageCircle className="h-4 w-4" /></a>}
             {settings.instagram && <a href={`https://instagram.com/${settings.instagram}`} target="_blank" rel="noreferrer" aria-label="Instagram" className="flex h-9 w-9 items-center justify-center border border-white/20 hover:border-coral-500 hover:text-coral-500"><Instagram className="h-4 w-4" /></a>}
@@ -46,9 +46,9 @@ export function Footer({ settings, t, locale }: { settings: Settings; t: Dict; l
         </div>
         <div className="md:col-span-4">
 {settings.whatsapp_number && (<>
-          <h2 className="mb-2 font-sans text-[11px] font-bold uppercase tracking-[0.22em] text-coral-500">{en ? "Daily catch on WhatsApp" : "Kabar tangkapan harian"}</h2>
-          <p className="font-sans text-[12.5px] text-white/60">{en ? "Get the morning's species, grades and prices before the 20:00 cut-off." : "Terima daftar jenis, ukuran, dan harga tangkapan hari ini sebelum batas pemesanan pukul 20.00 WIB."}</p>
-          <form action={waLink(settings.whatsapp_number, en ? `Hello ${settings.store_name}, please add me to the daily catch broadcast.` : `Halo ${settings.store_name}, mohon daftarkan saya untuk menerima kabar tangkapan harian.`)} method="get" target="_blank" className="mt-4 flex border-b border-white/30">
+          <h2 className="mb-2 font-sans text-[11px] font-bold uppercase tracking-[0.22em] text-coral-500">{en ? "Daily catch on WhatsApp" : "Kabar ikan segar harian"}</h2>
+          <p className="font-sans text-[12.5px] text-white/60">{en ? "Get the morning's species, grades and prices before the 20:00 cut-off." : "Terima daftar jenis, ukuran, dan harga ikan hari ini sebelum batas pesan pukul 20.00 WIB."}</p>
+          <form action={waLink(settings.whatsapp_number, en ? `Hello ${settings.store_name}, please add me to the daily catch broadcast.` : `Halo ${settings.store_name}, mohon daftarkan saya untuk menerima kabar ikan segar harian.`)} method="get" target="_blank" className="mt-4 flex border-b border-white/30">
             <input className="w-full bg-transparent py-2 font-sans text-[13px] uppercase tracking-wider text-white placeholder:text-white/60 focus:outline-none" placeholder={en ? "Your WhatsApp number" : "Nomor WhatsApp Anda"} />
             <button className="px-2 text-white/70 hover:text-coral-500" aria-label={en ? "Subscribe" : "Daftar"}><Send className="h-4 w-4" /></button>
           </form>

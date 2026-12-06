@@ -133,7 +133,7 @@ export async function startAccountVa(account: BusinessAccount, owed: number, amo
   if (!gw) return { ok: false, error: "Virtual account otomatis belum aktif." };
   if (!vaBanks().includes(bank)) return { ok: false, error: "Bank ini tidak tersedia untuk virtual account." };
   if (!Number.isFinite(amount) || amount !== Math.round(amount) || amount < MIN_ACCOUNT_VA || amount > owed) {
-    return { ok: false, error: owed < MIN_ACCOUNT_VA ? "Tidak ada tagihan yang perlu dibayar." : `Jumlah pembayaran antara ${rupiah(MIN_ACCOUNT_VA)} dan ${rupiah(owed)}.` };
+    return { ok: false, error: owed < MIN_ACCOUNT_VA ? "Tidak ada tagihan yang perlu dibayar." : `Jumlah pembayaran harus antara ${rupiah(MIN_ACCOUNT_VA)} dan ${rupiah(owed)}.` };
   }
   const repo = await getRepo();
   const list = await repo.listAccountGatewayPayments(account.id);

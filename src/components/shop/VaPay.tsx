@@ -73,7 +73,7 @@ export function VaPay({ banks, target, onDone, fallback }: { banks: Array<{ id: 
         <CheckCircle2 className="mt-0.5 h-5 w-5 flex-none" />
         <p className="text-sm font-semibold">{target.kind === "statement"
           ? (en ? "Payment received and matched to your oldest invoices. Thank you!" : "Pembayaran diterima dan dicocokkan ke faktur terlama. Terima kasih!")
-          : done === "paid" ? (en ? "Payment received. Thank you! We'll pack your order." : "Pembayaran diterima. Terima kasih! Pesanan Anda segera kami siapkan.") : (en ? "Payment received. We are checking the amount and will confirm on WhatsApp." : "Pembayaran diterima. Kami sedang memeriksa nominalnya dan akan mengabari melalui WhatsApp.")}</p>
+          : done === "paid" ? (en ? "Payment received. Thank you! We'll pack your order." : "Pembayaran diterima. Terima kasih! Pesanan Anda segera kami siapkan.") : (en ? "Payment received. We are checking the amount and will confirm on WhatsApp." : "Pembayaran diterima. Kami sedang memeriksa nominalnya dan akan mengabari Anda lewat WhatsApp.")}</p>
       </div>
     );
   }
@@ -83,7 +83,7 @@ export function VaPay({ banks, target, onDone, fallback }: { banks: Array<{ id: 
     <div className="mt-3 space-y-3" data-va>
       <div>
         <p className="text-sm font-semibold">{en ? "Pay by bank transfer to a virtual account" : "Bayar dengan transfer ke virtual account"}</p>
-        <p className="text-xs text-mute">{en ? "Confirmed automatically, no need to send proof. Choose the bank you transfer from or to:" : "Terkonfirmasi otomatis, tanpa perlu kirim bukti. Pilih bank tujuan:"}</p>
+        <p className="text-xs text-mute">{en ? "Confirmed automatically, no need to send proof. Choose the bank you transfer from or to:" : "Pembayaran terkonfirmasi otomatis, tanpa perlu mengirim bukti. Pilih bank tujuan:"}</p>
         <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={en ? "Bank" : "Bank"}>
           {banks.map((b) => <button key={b.id} type="button" disabled={busy} onClick={() => open(b.id)} className={`chip ${bank === b.id ? "chip-on" : ""}`}>{b.label}</button>)}
         </div>
@@ -105,7 +105,7 @@ export function VaPay({ banks, target, onDone, fallback }: { banks: Array<{ id: 
               <ol className="mt-2 list-decimal space-y-1 pl-4 text-sm text-ink/80">
                 <li>{en ? `In ${label(pay.va_bank)} m-banking, internet banking or an ATM, choose Transfer → Virtual Account.` : `Di m-banking, internet banking, atau ATM ${label(pay.va_bank)}, pilih Transfer → Virtual Account.`}</li>
                 <li>{en ? `From another bank: an interbank transfer to ${label(pay.va_bank)} with this number as the account.` : `Dari bank lain: transfer antarbank ke ${label(pay.va_bank)} dengan nomor ini sebagai rekening tujuan.`}</li>
-                <li>{en ? "Transfer the exact amount. This page confirms it by itself." : "Transfer tepat sejumlah nominal. Halaman ini mengonfirmasinya sendiri."}</li>
+                <li>{en ? "Transfer the exact amount. This page confirms it by itself." : "Transfer tepat sesuai nominal. Halaman ini akan mengonfirmasinya secara otomatis."}</li>
               </ol>
               {pay.demo && <button type="button" onClick={simulate} className="btn-outline mt-3 py-2 text-xs">{en ? "Simulate transfer (demo)" : "Simulasikan transfer (demo)"}</button>}
               <p className="mt-2 flex items-center gap-1.5 text-xs text-mute" aria-live="polite"><Loader2 className="h-3 w-3 animate-spin" />{en ? "Waiting for the transfer…" : "Menunggu transfer…"}</p>

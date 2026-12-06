@@ -51,9 +51,9 @@ Samples:
 Body:
 
 ```
-Halo {{1}}, pesanan {{2}} sudah ditimbang. Total akhir {{3}}. {{4}}
+Halo {{1}}, pesanan {{2}} sudah ditimbang. Tagihan akhir {{3}}. {{4}}
 
-Rincian dan foto timbangan per produk: {{5}}
+Rincian dan foto timbangan setiap produk: {{5}}
 
 Terima kasih.
 ```
@@ -63,7 +63,7 @@ Samples:
 - `{{1}}`: Ibu Rina
 - `{{2}}`: DP-261116-AB2C
 - `{{3}}`: Rp248.500
-- `{{4}}`: Silakan bayar dengan QRIS di tautan di bawah; pembayaran terkonfirmasi otomatis.
+- `{{4}}`: Silakan bayar dengan QRIS lewat tautan di bawah. Pembayaran terkonfirmasi otomatis.
 - `{{5}}`: https://dipasaria.com/pesanan/DP-261116-AB2C?hp=6281300000001
 
 ## Pembayaran diterima: `dipasaria_pembayaran_diterima`
@@ -71,7 +71,7 @@ Samples:
 Body:
 
 ```
-Terima kasih {{1}}, pembayaran {{2}} untuk pesanan {{3}} sudah kami terima. Pesanan dikirim {{4}}.
+Terima kasih, {{1}}. Pembayaran {{2}} untuk pesanan {{3}} sudah kami terima. Pesanan Anda kami kirim {{4}}.
 
 Salam segar, Dipasaria.
 ```
@@ -88,7 +88,7 @@ Samples:
 Body:
 
 ```
-Halo {{1}}, pesanan {{2}} sedang diantar ke alamat Anda ({{3}}).
+Halo {{1}}, pesanan {{2}} sedang diantar ke alamat Anda. Jam pengiriman: {{3}}.
 
 Lacak pesanan: {{4}}
 
@@ -107,7 +107,7 @@ Samples:
 Body:
 
 ```
-Halo {{1}}, pesanan {{2}} sebesar {{3}} belum dibayar. Mohon selesaikan sebelum {{4}} WIB agar pesanan tidak dibatalkan otomatis.
+Halo {{1}}, pesanan {{2}} sebesar {{3}} belum dibayar. Mohon bayar sebelum {{4}} WIB agar pesanan tidak dibatalkan otomatis.
 
 Bayar di sini: {{5}}
 
@@ -127,9 +127,9 @@ Samples:
 Body:
 
 ```
-Halo {{1}}, pesanan {{2}} dibatalkan karena {{3}}. Bila Anda sudah membayar, dana akan kami kembalikan.
+Halo {{1}}, pesanan {{2}} dibatalkan karena {{3}}. Bila Anda sudah membayar, dana Anda akan kami kembalikan.
 
-Pesan kembali: {{4}}
+Pesan lagi: {{4}}
 
 Terima kasih.
 ```
@@ -148,7 +148,9 @@ Body:
 ```
 Halo {{1}}, pesanan {{2}} sudah diterima. Terima kasih!
 
-Beri nilai pesanan Anda di tautan ini. Bila ada produk yang kurang segar atau tidak sesuai, laporkan dengan foto dalam 2 jam di tautan yang sama dan kami ganti atau kembalikan dananya: {{3}}
+Beri nilai pesanan Anda lewat tautan di bawah. Ada produk yang kurang segar atau tidak sesuai? Laporkan dengan foto dalam 2 jam lewat tautan yang sama. Kami akan mengganti produknya atau mengembalikan dana Anda.
+
+Tautan pesanan: {{3}}
 
 Salam segar, Dipasaria.
 ```
@@ -164,7 +166,7 @@ Samples:
 Body:
 
 ```
-Halo {{1}}, laporan Anda untuk pesanan {{2}} sudah kami proses: {{3}}
+Halo {{1}}, laporan garansi Anda untuk pesanan {{2}} sudah kami proses: {{3}}
 
 Terima kasih sudah memberi tahu kami.
 ```
@@ -199,7 +201,7 @@ Meta may classify back-in-stock messages as **Marketing**: they are sent only to
 Body:
 
 ```
-Halo {{1}}, pesanan rutin untuk pengiriman {{2}} sudah dibuat dengan nomor {{3}}. {{4}}
+Halo {{1}}, pesanan terjadwal Anda untuk pengiriman {{2}} sudah kami buat dengan nomor {{3}}. {{4}}
 
 Rincian: {{5}}
 
@@ -214,18 +216,18 @@ Samples:
 - `{{4}}`: Tidak tersedia malam ini: Telur Ayam Negeri habis hari ini. Produk lainnya tetap dikirim.
 - `{{5}}`: https://dipasaria.com/pesanan/DP-261116-BHR1?hp=6281200000001
 
-The same template announces a household's weekly box. No new approval is needed: only variable `{{4}}` differs, for example `Semua produk tersedia. Total Rp244.000. Mohon bayar sebelum 25 Nov, 20.00 WIB, atau lewati minggu ini lewat tautan di bawah.`
+The same template announces a household's weekly box. No new approval is needed: only variable `{{4}}` differs, for example `Semua produk tersedia. Total Rp244.000. Mohon bayar sebelum 25 Nov, 20.00 WIB, atau lewati minggu ini melalui tautan di bawah.`
 
 ## Ringkasan tagihan tempo: `dipasaria_ringkasan_tagihan`
 
 Body:
 
 ```
-Halo {{1}}, ringkasan tagihan tempo {{2}} per {{3}}: sisa tagihan {{4}}, termasuk {{5}} yang sudah lewat jatuh tempo.
+Halo {{1}}, berikut ringkasan tagihan tempo {{2}} per {{3}}. Sisa tagihan {{4}}, termasuk {{5}} yang sudah lewat jatuh tempo.
 
 Rincian tagihan dan rekening koran: {{6}}
 
-Pembayaran ke {{7}}. Terima kasih.
+Bayar ke rekening {{7}}. Terima kasih.
 ```
 
 Samples:

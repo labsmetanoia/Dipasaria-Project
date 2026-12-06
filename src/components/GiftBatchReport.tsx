@@ -13,13 +13,13 @@ export function GiftBatchReport({ batch, orders, giftLabel, csvHref, admin = fal
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="card p-3"><dt className="text-xs text-mute">Penerima</dt><dd className="text-xl font-bold">{live.length}</dd></div>
         <div className="card p-3"><dt className="text-xs text-mute">Sudah sampai</dt><dd className="text-xl font-bold" data-gift-arrived>{arrived}/{live.length}</dd></div>
-        <div className="card p-3"><dt className="text-xs text-mute">Hari kirim</dt><dd className="text-sm font-bold">{days.map((d) => formatDate(d, "short")).join(", ") || "—"}</dd></div>
-        <div className="card p-3"><dt className="text-xs text-mute">Total tagihan</dt><dd className="text-xl font-bold">{rupiah(total)}</dd><dd className="text-xs text-mute">{batch.payment_method === "terms" ? "tempo, lewat tagihan piutang" : batch.paid_at ? `lunas ${formatDateTime(batch.paid_at)}` : "transfer, belum lunas"}</dd></div>
+        <div className="card p-3"><dt className="text-xs text-mute">Hari pengiriman</dt><dd className="text-sm font-bold">{days.map((d) => formatDate(d, "short")).join(", ") || "—"}</dd></div>
+        <div className="card p-3"><dt className="text-xs text-mute">Total tagihan</dt><dd className="text-xl font-bold">{rupiah(total)}</dd><dd className="text-xs text-mute">{batch.payment_method === "terms" ? "bayar tempo, lewat ringkasan tagihan" : batch.paid_at ? `lunas ${formatDateTime(batch.paid_at)}` : "transfer, belum lunas"}</dd></div>
       </dl>
       <p className="text-sm text-ink/80">{giftLabel} · kartu dari <b>{batch.sender_name}</b> · dibuat {formatDateTime(batch.created_at)} oleh {batch.created_by || "—"}</p>
       <div className="card overflow-x-auto p-0">
         <table className="w-full min-w-[760px] text-sm">
-          <thead><tr className="border-b border-line text-left text-xs text-mute"><th className="px-3 py-2">#</th><th className="py-2 pr-2">Penerima</th><th className="py-2 pr-2">Kirim</th><th className="py-2 pr-2">Status</th><th className="py-2 pr-3">Diterima</th></tr></thead>
+          <thead><tr className="border-b border-line text-left text-xs text-mute"><th className="px-3 py-2">#</th><th className="py-2 pr-2">Penerima</th><th className="py-2 pr-2">Dikirim</th><th className="py-2 pr-2">Status</th><th className="py-2 pr-3">Diterima</th></tr></thead>
           <tbody>
             {orders.map((o, i) => (
               <tr key={o.id} className="border-b border-line/60 align-top" data-gift-order={o.status}>

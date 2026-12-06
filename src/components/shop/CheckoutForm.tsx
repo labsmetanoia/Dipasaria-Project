@@ -180,7 +180,7 @@ export function CheckoutForm({ products, settings, areas, slots, slotUsage, camp
               <h2 className="text-lg text-ocean-950">{gift ? (en ? "Recipient and sender" : "Penerima dan pengirim") : t.checkout.recipient}</h2>
               {segment === "retail" && (
                 <label className="mt-3 flex items-start gap-2 border border-line bg-sand-50 px-3 py-2.5 text-sm"><input type="checkbox" checked={gift} onChange={(e) => { setGift(e.target.checked); if (e.target.checked && payment === "cod") setPayment("qris"); }} className="mt-0.5 accent-ocean-950" />
-                  <span><b>{en ? "Send as a gift" : "Kirim sebagai hadiah"}</b><span className="block text-xs text-mute">{en ? "We deliver to someone else with your card message and no prices in the parcel. You pay; order updates come to your WhatsApp." : "Kami antar ke orang lain dengan kartu ucapan Anda dan tanpa nota harga di dalam paket. Anda yang membayar; kabar pesanan dikirim ke WhatsApp Anda."}</span></span>
+                  <span><b>{en ? "Send as a gift" : "Kirim sebagai hadiah"}</b><span className="block text-xs text-mute">{en ? "We deliver to someone else with your card message and no prices in the parcel. You pay; order updates come to your WhatsApp." : "Kami mengantarnya ke orang lain dengan kartu ucapan dari Anda, tanpa nota harga di dalam paket. Anda yang membayar. Kabar pesanan kami kirim ke WhatsApp Anda."}</span></span>
                 </label>
               )}
               {loginAvailable && !account && !household && <p className="mt-1 text-xs text-mute">{t.checkout.loginHint} <Link href="/akun?next=/checkout" className="font-semibold text-gold-ink">{t.checkout.loginLink}</Link></p>}
@@ -217,7 +217,7 @@ export function CheckoutForm({ products, settings, areas, slots, slotUsage, camp
                   <select className="input" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
                     <option value="">{t.checkout.chooseArea}</option>
                     {drops.length > 0 ? <optgroup label={en ? "Areas" : "Wilayah"}>{regular.map((a) => <option key={a.id} value={a.id}>{a.name} · {t.checkout.fee} {rupiah(a.fee)}</option>)}</optgroup> : regular.map((a) => <option key={a.id} value={a.id}>{a.name} · {t.checkout.fee} {rupiah(a.fee)}</option>)}
-                    {drops.length > 0 && <optgroup label={en ? "Shared drop points (lower fee)" : "Titik antar bersama (ongkir lebih hemat)"}>{drops.map((a) => <option key={a.id} value={a.id}>{a.name} · {t.checkout.fee} {rupiah(a.fee)}</option>)}</optgroup>}
+                    {drops.length > 0 && <optgroup label={en ? "Shared drop points (lower fee)" : "Titik antar bersama (ongkos kirim lebih murah)"}>{drops.map((a) => <option key={a.id} value={a.id}>{a.name} · {t.checkout.fee} {rupiah(a.fee)}</option>)}</optgroup>}
                   </select>
                 </Field>
                 {dropPoint && <p className="bg-sand-50 px-3 py-2 text-sm" data-drop-point>{en ? "Delivered to" : "Diantar ke"}: <b>{dropPoint.drop_address}</b>. {en ? "Your order arrives with your neighbours' orders in the same run." : "Pesanan Anda diantar bersama pesanan tetangga dalam satu perjalanan."}</p>}
@@ -242,7 +242,7 @@ export function CheckoutForm({ products, settings, areas, slots, slotUsage, camp
               {preCampaign && preCampaign.is_active ? (
                 <p className="mt-2 border-l-4 border-coral-500 bg-coral-50 px-3 py-2 text-xs leading-relaxed" data-preorder>
                   <b>{en ? `Pre-order: ${preCampaign.name_en || preCampaign.name}` : `Pre-order ${preCampaign.name}`}</b>{" · "}
-                  {en ? `delivered ${dayRange(preCampaign.deliver_from, preCampaign.deliver_to, "en")}, paid in advance. We buy it at the auction to the number of orders.` : `dikirim ${dayRange(preCampaign.deliver_from, preCampaign.deliver_to)}, dibayar di muka. Kami membelinya di lelang sesuai jumlah pesanan.`}
+                  {en ? `delivered ${dayRange(preCampaign.deliver_from, preCampaign.deliver_to, "en")}, paid in advance. We buy it at the auction to the number of orders.` : `dikirim ${dayRange(preCampaign.deliver_from, preCampaign.deliver_to)}, dibayar di muka. Kami membelinya di lelang subuh sesuai jumlah pesanan.`}
                 </p>
               ) : <p className="mt-1 text-xs text-mute">{fmt(t.checkout.cutoffNote, { time: jam(settings.cutoff_time) })}</p>}
               <div className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 scrollbar-none">
@@ -330,7 +330,7 @@ export function CheckoutForm({ products, settings, areas, slots, slotUsage, camp
             <>
               {needHuman && <div className="mt-4"><Turnstile action="checkout" onToken={setTsToken} resetKey={tsReset} /></div>}
               <button type="button" onClick={submit} disabled={!canSubmit} className="btn-accent mt-4 w-full py-3 text-base">{pending ? <Loader2 className="h-5 w-5 animate-spin" /> : t.checkout.placeOrder}</button>
-              {q.has_catch_weight && <p className="mt-2 text-xs text-mute" data-final-invoice-note>{en ? "Weighed items: your final invoice, with the weight and a photo of each line, reaches you before delivery. You pay the weighed amount." : "Produk timbang: tagihan akhir, dengan berat dan foto setiap baris, Anda terima sebelum pesanan diantar. Anda membayar sesuai hasil timbangan."}</p>}
+              {q.has_catch_weight && <p className="mt-2 text-xs text-mute" data-final-invoice-note>{en ? "Weighed items: your final invoice, with the weight and a photo of each line, reaches you before delivery. You pay the weighed amount." : "Produk timbang: tagihan akhir Anda terima sebelum pesanan diantar, lengkap dengan berat dan foto setiap produk. Anda membayar sesuai hasil timbangan."}</p>}
               <p className="mt-2 text-xs text-mute" data-terms-consent>{en ? "By placing the order you accept our " : "Dengan membuat pesanan, Anda menyetujui "}<Link href="/syarat-ketentuan" target="_blank" className="font-semibold text-gold-ink underline">{en ? "terms of sale" : "syarat dan ketentuan"}</Link>{en ? " and " : " serta "}<Link href="/garansi-pengembalian" target="_blank" className="font-semibold text-gold-ink underline">{en ? "guarantee" : "garansi"}</Link>.</p>
             </>
           ) : (

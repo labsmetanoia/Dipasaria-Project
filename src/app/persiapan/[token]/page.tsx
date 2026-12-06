@@ -10,7 +10,7 @@ import { Logo } from "@/components/Logo";
 import { PrintButton } from "@/components/admin/PrintButton";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Lembar persiapan", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Lembar penyiapan", robots: { index: false, follow: false } };
 
 export default async function PrepSheet({ params }: { params: Promise<{ token: string }> }) {
   const date = verifyPrepToken((await params).token);
@@ -27,14 +27,14 @@ export default async function PrepSheet({ params }: { params: Promise<{ token: s
     const k = `${i.product_id}|${i.variant_label}`;
     const r = rows.get(k) ?? { name: i.product_name, label: i.variant_label, storage: i.storage_class, unit: i.unit, qty: 0, notes: [] };
     r.qty += i.qty_ordered;
-    r.notes.push(`${o.code}: ${i.prep_label ?? "utuh"}, ${String(i.qty_ordered).replace(".", ",")} ${UNIT_LABEL[i.unit] ?? i.unit}${spec ? ` · spek: ${spec}` : ""}`);
+    r.notes.push(`${o.code}: ${i.prep_label ?? "Utuh"}, ${String(i.qty_ordered).replace(".", ",")} ${UNIT_LABEL[i.unit] ?? i.unit}${spec ? ` · spesifikasi: ${spec}` : ""}`);
     rows.set(k, r);
   }
   const withPrep = [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
   return (
     <main className="mx-auto max-w-3xl px-4 py-6 text-sm" data-prep-sheet>
       <div className="flex items-start justify-between gap-3">
-        <div><Logo size="sm" /><h1 className="mt-3 text-2xl text-ocean-900">Lembar persiapan · {formatDate(date, "weekday")}</h1><p className="text-xs text-mute">Untuk mitra pembersih. Berisi produk, jumlah dan penyiapan per kode pesanan, tanpa nama, alamat atau harga.</p></div>
+        <div><Logo size="sm" /><h1 className="mt-3 text-2xl text-ocean-900">Lembar penyiapan · {formatDate(date, "weekday")}</h1><p className="text-xs text-mute">Untuk mitra penyiapan. Berisi produk, jumlah, dan cara penyiapan per kode pesanan. Tanpa nama, alamat, atau harga.</p></div>
         <PrintButton />
       </div>
       {withPrep.length === 0 ? <p className="mt-6 bg-sand-50 px-3 py-3">Belum ada catatan penyiapan untuk tanggal ini.</p> : (
@@ -51,7 +51,7 @@ export default async function PrepSheet({ params }: { params: Promise<{ token: s
           </tbody>
         </table>
       )}
-      <p className="mt-6 text-xs text-mute">Tautan ini berlaku sampai akhir hari sesudah tanggal kirim.</p>
+      <p className="mt-6 text-xs text-mute">Tautan ini berlaku sampai akhir hari setelah tanggal pengiriman.</p>
     </main>
   );
 }

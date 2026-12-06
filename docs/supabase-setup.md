@@ -95,9 +95,10 @@ two variables.)
   Projects page shows where you stand.
 - **Updating a project created before December 2026:** in the SQL Editor, run
   `supabase/migrations/024_launch_readiness.sql`, then `supabase/migrations/025_tier1_services.sql`, then run
-  `supabase/schema.sql` and `supabase/seed.sql` again. Do this before or right after the update goes live: the new
+  `supabase/schema.sql` and `supabase/seed.sql` again, then `supabase/migrations/026_indonesian_copy.sql` (the
+  rewritten Indonesian catalogue text; it leaves anything you have edited in the back-office alone). Do this before or right after the update goes live: the new
   version reads the new columns and tables (seller NIB and address, weekdays without deliveries, weighing photos,
-  weekly restaurant prices, spec cards, sourcing requests, drop points). All four files are safe to run more than once.
+  weekly restaurant prices, spec cards, sourcing requests, drop points). All five files are safe to run more than once.
 - **Pilot scope:** `supabase/pilot-scope.sql` narrows the shop to an invite-only pilot. It keeps one area, one kitchen
   window and one household window, closes Sundays and keeps about 25 products. Read it and adjust the product list
   first. It switches things off without deleting anything, and its last lines undo it. See

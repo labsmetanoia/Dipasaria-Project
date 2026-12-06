@@ -11,16 +11,16 @@ export const metadata: Metadata = pageMeta({ title: "Kebijakan privasi", descrip
 const copy = (legalName: string) => ({
   id: {
     eyebrow: "Kebijakan privasi",
-    title: "Data Anda hanya digunakan untuk mengantarkan pesanan.",
+    title: "Data Anda hanya kami pakai untuk mengantar pesanan.",
     body: [
-      `${legalName} mengumpulkan nama, nomor WhatsApp, alamat pengiriman, dan riwayat pesanan Anda untuk memproses, mengantar, dan menagih pesanan, serta menghubungi Anda terkait pesanan tersebut. Dasar pemrosesannya adalah pelaksanaan perjanjian jual beli, sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi.`,
-      "Data disimpan di basis data yang kami kendalikan pada penyedia layanan cloud, dengan enkripsi saat dikirim maupun saat disimpan. Hanya pemilik usaha dan staf yang ditunjuk yang memiliki akses ke panel pengelola. Kami tidak menjual atau membagikan data Anda kepada pihak ketiga, kecuali kepada mitra kurir sebatas nama, alamat, dan nomor telepon yang diperlukan untuk pengantaran.",
-      "Pelacakan pesanan memerlukan nomor pesanan dan nomor WhatsApp yang digunakan saat memesan, sehingga orang lain tidak dapat melihat pesanan Anda. Pemilik akun bisnis masuk dengan kode akses yang dapat kami ganti kapan saja atas permintaan Anda.",
-      "Anda dapat meminta salinan, perbaikan, atau penghapusan data Anda melalui WhatsApp kami. Riwayat transaksi yang diperlukan untuk kewajiban perpajakan disimpan sesuai ketentuan yang berlaku.",
-      "Data akun dan alamat disimpan selama akun Anda dipakai, dan dihapus saat Anda menghapus akun (langsung dari halaman Akun) atau memintanya kepada kami. Foto laporan garansi dan foto timbangan disimpan bersama pesanannya. Catatan transaksi disimpan selama diwajibkan peraturan perpajakan.",
-      "Bila terjadi kebocoran data pribadi, kami memberi tahu Anda dan otoritas yang berwenang secara tertulis paling lambat 3 × 24 jam setelah mengetahuinya, sesuai UU PDP, beserta data apa yang terdampak dan langkah yang kami ambil.",
-      "Situs ini menyimpan keranjang belanja, pilihan bahasa, dan data pengiriman terakhir di perangkat Anda sendiri agar pesanan berikutnya lebih cepat; data tersebut tidak dikirim ke kami hingga Anda menekan tombol Buat pesanan.",
-      "Untuk memahami bagian toko mana yang perlu diperbaiki, kami menghitung jumlah kunjungan per langkah (membuka toko, melihat produk, menambah ke keranjang, checkout). Yang disimpan hanya angka harian: tidak ada cookie pelacak, alamat IP, atau identitas pengunjung, dan tidak ada pelacak pihak ketiga.",
+      `${legalName} mengumpulkan nama, nomor WhatsApp, alamat pengiriman, dan riwayat pesanan Anda. Kami memakai data itu untuk memproses, mengantar, dan menagih pesanan, serta untuk menghubungi Anda tentang pesanan. Dasar hukum pemrosesannya adalah pelaksanaan perjanjian jual beli, sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi.`,
+      "Data disimpan di basis data yang kami kendalikan di penyedia layanan cloud, dan dienkripsi saat dikirim maupun saat disimpan. Hanya pemilik usaha dan staf yang ditunjuk yang dapat membuka panel pengelola. Kami tidak menjual atau membagikan data Anda kepada pihak ketiga, kecuali nama, alamat, dan nomor telepon yang diperlukan mitra kurir untuk mengantar pesanan.",
+      "Untuk melacak pesanan, diperlukan nomor pesanan dan nomor WhatsApp yang dipakai saat memesan. Dengan begitu, orang lain tidak dapat melihat pesanan Anda. Pemilik akun bisnis masuk dengan kode akses, yang dapat kami ganti kapan saja atas permintaan Anda.",
+      "Anda dapat meminta salinan, perbaikan, atau penghapusan data Anda lewat WhatsApp kami. Riwayat transaksi yang diperlukan untuk kewajiban perpajakan tetap kami simpan sesuai ketentuan yang berlaku.",
+      "Data akun dan alamat kami simpan selama akun Anda dipakai. Data itu kami hapus saat Anda menghapus akun (langsung dari halaman Akun) atau meminta kami menghapusnya. Foto laporan garansi dan foto timbangan disimpan bersama pesanannya, sedangkan catatan transaksi disimpan selama diwajibkan peraturan perpajakan.",
+      "Bila terjadi kebocoran data pribadi, kami memberi tahu Anda dan otoritas yang berwenang secara tertulis, paling lambat 3 × 24 jam setelah kami mengetahuinya, sesuai UU PDP. Pemberitahuan itu menyebutkan data yang terdampak dan langkah yang kami ambil.",
+      "Situs ini menyimpan keranjang belanja, pilihan bahasa, dan data pengiriman terakhir di perangkat Anda sendiri, agar pesanan berikutnya lebih cepat. Data itu baru terkirim ke kami saat Anda menekan tombol Buat pesanan.",
+      "Untuk mengetahui bagian toko yang perlu diperbaiki, kami menghitung jumlah kunjungan per langkah: membuka toko, melihat produk, menambah ke keranjang, dan membuka halaman Pengiriman dan pembayaran. Kami hanya menyimpan angka harian. Tidak ada cookie pelacak, alamat IP, identitas pengunjung, atau pelacak pihak ketiga.",
     ],
   },
   en: {

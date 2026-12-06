@@ -49,15 +49,15 @@ export function RatingForm({ order, existing, claimOpen }: { order: Order; exist
         <p className="flex flex-wrap items-center gap-2"><Stars value={done.stars} size="h-5 w-5" /><b>{en ? "Thank you for your rating." : "Terima kasih atas penilaian Anda."}</b></p>
         {done.comment && <p className="mt-1 text-mute">“{done.comment}”</p>}
         {done.stars <= 2 && <p className="mt-2 border-l-4 border-coral-500 bg-coral-50 px-3 py-2">{claimOpen
-          ? (en ? "We are sorry this order fell short. Report the product with a photo below and we will replace it or refund you." : "Maaf pesanan ini mengecewakan. Laporkan produknya dengan foto di bawah, kami ganti atau kembalikan dananya.")
-          : (en ? "We are sorry this order fell short. Tell us what happened on WhatsApp and we will put it right." : "Maaf pesanan ini mengecewakan. Ceritakan lewat WhatsApp apa yang terjadi, kami perbaiki.")}</p>}
+          ? (en ? "We are sorry this order fell short. Report the product with a photo below and we will replace it or refund you." : "Maaf, pesanan ini mengecewakan. Laporkan produknya dengan foto di bawah. Kami akan mengganti produknya atau mengembalikan dana Anda.")
+          : (en ? "We are sorry this order fell short. Tell us what happened on WhatsApp and we will put it right." : "Maaf, pesanan ini mengecewakan. Ceritakan masalahnya lewat WhatsApp, dan kami akan memperbaikinya.")}</p>}
       </div>
     );
   }
   return (
     <div className="card p-5 text-sm">
       <h2 className="text-lg text-ocean-950">{en ? "How was your order?" : "Bagaimana pesanan Anda?"}</h2>
-      <p className="mt-1 text-xs text-mute">{en ? "Your rating helps us choose better fish and helps other customers decide." : "Penilaian Anda membantu kami memilih ikan yang lebih baik dan membantu pelanggan lain memutuskan."}</p>
+      <p className="mt-1 text-xs text-mute">{en ? "Your rating helps us choose better fish and helps other customers decide." : "Penilaian Anda membantu kami memilih ikan yang lebih baik. Pelanggan lain juga terbantu saat memilih."}</p>
       <div className="mt-3"><StarPicker value={stars} onChange={setStars} label={en ? "Rating for the whole order" : "Nilai untuk seluruh pesanan"} /></div>
       {stars > 0 && (
         <>

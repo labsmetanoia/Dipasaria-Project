@@ -11,7 +11,7 @@ import { LegalDoc, sellerLine, type LegalSection } from "@/components/site/Legal
 import { CLAIM_WINDOW_HOURS } from "@/lib/config";
 import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = pageMeta({ title: "Garansi kesegaran dan pengembalian", description: "Jaminan kesegaran 2 jam Dipasaria: cara melapor, apa yang dijamin, penggantian atau pengembalian uang, dan pengecualiannya.", path: "/garansi-pengembalian" });
+export const metadata: Metadata = pageMeta({ title: "Garansi kesegaran dan pengembalian", description: "Jaminan kesegaran 2 jam Dipasaria: cara melapor, apa yang dijamin, penggantian atau pengembalian dana, dan pengecualiannya.", path: "/garansi-pengembalian" });
 
 export default async function GaransiPage() {
   const repo = await getRepo();
@@ -36,20 +36,20 @@ export default async function GaransiPage() {
     ] },
     { h: "Limits", p: [<>Replacement or refund covers the affected items, up to their invoiced value. The full rules of sale are in the {link("/syarat-ketentuan", "terms of sale")}. Seller: {sellerLine(s, true)}.</>] },
   ] : [
-    { h: "Yang kami jamin", p: [`Bila ada yang tidak beres dengan pesanan Anda, beri tahu kami dalam ${h} jam setelah pesanan diterima dan kami selesaikan. Jaminan ini mencakup produk yang tidak segar saat tiba, produk, jenis, atau ukuran yang salah, berat yang kurang dari tagihan akhir, kemasan yang rusak, dan item yang tidak terkirim.`] },
+    { h: "Yang kami jamin", p: [`Bila ada yang tidak beres dengan pesanan Anda, beri tahu kami dalam ${h} jam setelah pesanan diterima. Kami akan menyelesaikannya. Jaminan ini mencakup: produk yang tidak segar saat tiba; produk, jenis, atau ukuran yang salah; berat yang kurang dari tagihan akhir; kemasan yang rusak; dan item yang tidak terkirim.`] },
     { h: "Cara melapor", p: [
-      <>Buka halaman pesanan Anda ({link("/pesanan", "lacak pesanan")} dengan nomor pesanan dan nomor WhatsApp Anda) lalu pilih “Laporkan masalah”: pilih item, alasan, dan lampirkan foto. Anda juga dapat mengirim foto melalui WhatsApp kami.</>,
-      `Waktu ${h} jam dihitung sejak serah terima yang dicatat kurir kami, dan tertera di halaman pesanan Anda.`,
+      <>Buka halaman pesanan Anda lewat {link("/pesanan", "lacak pesanan")}, dengan nomor pesanan dan nomor WhatsApp Anda. Ketuk “Laporkan masalah”, pilih item dan alasannya, lalu lampirkan foto. Anda juga bisa mengirim foto lewat WhatsApp kami.</>,
+      `Batas ${h} jam dihitung sejak waktu serah terima yang dicatat kurir kami. Waktu itu tertera di halaman pesanan Anda.`,
     ] },
     { h: "Setelah Anda melapor", p: [
-      "Kami memeriksa laporan Anda pada hari yang sama. Anda memilih yang paling sesuai: penggantian pada pengiriman berikutnya, atau pengembalian uang untuk item yang bermasalah.",
-      "Pengembalian uang melalui transfer bank, atau metode lain yang kita sepakati. Keputusan dan jumlah pengembalian tertera di halaman pesanan Anda.",
+      "Kami memeriksa laporan Anda pada hari yang sama. Anda bebas memilih: pengganti pada pengiriman berikutnya, atau pengembalian dana untuk item yang bermasalah.",
+      "Pengembalian dana kami kirim lewat transfer bank, atau cara lain yang kami sepakati dengan Anda. Keputusan kami dan jumlah dana yang dikembalikan tertera di halaman pesanan Anda.",
     ] },
-    { h: "Tidak perlu mengembalikan barang", p: ["Produk segar dan beku tidak dikembalikan. Foto sudah cukup; simpan produk tetap dingin sampai kami membalas, bila kami perlu mengambilnya."] },
+    { h: "Tidak perlu mengembalikan barang", p: ["Produk segar dan beku tidak perlu dikembalikan. Foto sudah cukup. Simpan produk tetap dingin sampai kami membalas, untuk berjaga-jaga bila kami perlu mengambilnya."] },
     { h: "Yang tidak termasuk jaminan", p: [
-      `Laporan setelah ${h} jam; produk yang disimpan tidak sesuai petunjuk label setelah serah terima; selera pribadi; variasi alami di dalam rentang ukuran yang tertulis; serta selisih berat yang sudah diperhitungkan di tagihan akhir (Anda membayar berat hasil timbangan).`,
+      `Jaminan ini tidak berlaku untuk: laporan yang masuk lebih dari ${h} jam setelah pesanan diterima; produk yang setelah serah terima disimpan tidak sesuai petunjuk label; selera pribadi; variasi alami di dalam rentang ukuran yang tertulis; dan selisih berat yang sudah diperhitungkan dalam tagihan akhir (Anda membayar sesuai berat hasil timbangan).`,
     ] },
-    { h: "Batas", p: [<>Penggantian atau pengembalian uang berlaku untuk item yang bermasalah, sampai sebesar nilai tagihannya. Aturan lengkap ada di {link("/syarat-ketentuan", "syarat dan ketentuan")}. Penjual: {sellerLine(s, false)}.</>] },
+    { h: "Batas", p: [<>Penggantian atau pengembalian dana hanya berlaku untuk item yang bermasalah, paling besar senilai tagihan item itu. Aturan lengkap ada di {link("/syarat-ketentuan", "syarat dan ketentuan")}. Penjual: {sellerLine(s, false)}.</>] },
   ];
 
   return (
@@ -57,7 +57,7 @@ export default async function GaransiPage() {
       <PageHero eyebrow={en ? "Guarantee and returns" : "Garansi dan pengembalian"} title={en ? `Something wrong? Tell us within ${h} hours.` : `Ada yang tidak beres? Beri tahu kami dalam ${h} jam.`} icon="snow" image={IMAGES.standards} compact />
       <LegalDoc
         updated={en ? "Last updated 5 December 2026" : "Terakhir diperbarui 5 Desember 2026"}
-        intro={<p>{en ? "Buying fish without seeing it takes trust. This guarantee is how we earn it." : "Membeli ikan tanpa melihatnya membutuhkan kepercayaan. Jaminan ini adalah cara kami menjaganya."}</p>}
+        intro={<p>{en ? "Buying fish without seeing it takes trust. This guarantee is how we earn it." : "Membeli ikan tanpa melihatnya butuh kepercayaan. Jaminan ini cara kami membalas kepercayaan itu."}</p>}
         sections={sections}
         related={[{ href: "/syarat-ketentuan", label: en ? "Terms of sale" : "Syarat dan ketentuan" }, { href: "/privasi", label: en ? "Privacy policy" : "Kebijakan privasi" }, { href: "/pesanan", label: en ? "Track an order" : "Lacak pesanan" }]}
       />

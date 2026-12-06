@@ -150,7 +150,7 @@ export function buildLedger(
 export function termsBlock(ledger: Ledger, account: Pick<BusinessAccount, "credit_limit">, settings: Pick<Settings, "terms_grace_days">, newTotal: number, today: string = nowJakarta().date): string | null {
   const oldest = ledger.oldest_open;
   if (oldest?.due_date && oldest.due_date < addDays(today, -(settings.terms_grace_days ?? 3))) {
-    return `Pembayaran tempo belum dapat dipakai: tagihan ${oldest.order.code} jatuh tempo ${ddmmyyyy(oldest.due_date)} belum lunas. Silakan lunasi tagihan tersebut atau pilih metode pembayaran lain.`;
+    return `Pembayaran tempo belum dapat dipakai. Tagihan ${oldest.order.code} yang jatuh tempo ${ddmmyyyy(oldest.due_date)} belum lunas. Lunasi tagihan itu atau pilih metode pembayaran lain.`;
   }
   if (account.credit_limit !== null && account.credit_limit !== undefined && ledger.balance + newTotal > account.credit_limit) {
     return `Pesanan ini melebihi batas kredit tempo akun Anda (sisa ${rp(Math.max(0, account.credit_limit - ledger.balance))}). Pilih metode pembayaran lain atau hubungi kami.`;

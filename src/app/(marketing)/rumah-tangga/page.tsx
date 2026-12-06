@@ -11,17 +11,17 @@ import { rupiah, slotWindows } from "@/lib/format";
 import { pageMeta } from "@/lib/seo";
 import { otpChannel } from "@/lib/customer";
 
-export const metadata: Metadata = pageMeta({ title: "Ikan segar untuk rumah tangga, antar besok pagi", description: "Ikan segar yang sudah disiangi, ayam halal, telur, dan isi freezer dalam satu pesanan. Pesan sebelum pukul 20.00, diantar dingin besok pagi; tersedia kotak mingguan tanpa kontrak.", path: "/rumah-tangga" });
+export const metadata: Metadata = pageMeta({ title: "Ikan segar untuk rumah tangga, diantar besok", description: "Ikan sudah disiangi, ayam halal, telur, dan isi freezer dalam satu pesanan. Pesan sebelum pukul 20.00 WIB, tiba dingin besok. Kotak mingguan tanpa kontrak.", path: "/rumah-tangga" });
 
 const copy = {
   id: {
     eyebrow: "Untuk rumah tangga",
     title: "Ikan sudah disiangi, udang sudah dikupas, salmon sudah dipotong.",
-    sub: "Tanpa bau amis, tanpa duri, tanpa menebak-nebak. Pesan malam ini, terima besok dalam kotak berpendingin.",
-    points: (min: string, free: string, windows: string) => [`Belanja tanpa akun, minimal pesanan ${min}, gratis ongkos kirim mulai ${free}`, "Pilih ukuran dan cara penyiapan: disiangi, difillet, dikupas, atau dipotong steak", windows && `Pengiriman besok pukul ${windows}`, "Bayar dengan QRIS atau transfer setelah berat akhir dikonfirmasi melalui WhatsApp", "Ganti atau uang kembali dalam 2 jam jika produk kurang segar"],
+    sub: "Tanpa bau amis, tanpa duri, tanpa menebak-nebak. Pesan malam ini, terima besok dalam kotak berinsulasi.",
+    points: (min: string, free: string, windows: string) => [`Belanja tanpa akun, minimal pesanan ${min}, gratis ongkos kirim mulai ${free}`, "Pilih ukuran dan cara penyiapan: disiangi, fillet, kupas, atau potong steak", windows && `Pengiriman besok pukul ${windows}`, "Bayar dengan QRIS atau transfer setelah berat akhir kami kirim lewat WhatsApp", "Produk kurang segar? Lapor dalam 2 jam, kami ganti atau kembalikan dana Anda"],
     howEyebrow: "Cara berbelanja",
     howTitle: "Tiga langkah, selesai sebelum pukul 20.00.",
-    how: [["1", "Pilih produk", "Tangkapan hari ini untuk ikan segar, produk beku untuk stok freezer. Harga per kg atau per kemasan terlihat sebelum Anda menambahkannya ke keranjang."], ["2", "Pilih hari dan jam pengiriman", "Pilih jendela pengiriman yang tersedia. Ongkos kirim mengikuti wilayah Anda, dan gratis untuk belanja di atas nilai tertentu."], ["3", "Bayar setelah ditimbang", "Ikan segar ditimbang saat subuh, lalu tagihan akhir dikirim ke WhatsApp Anda. Harga produk beku sudah pasti."]],
+    how: [["1", "Pilih produk", "Pilih ikan segar hari ini, atau produk beku untuk stok freezer. Harga per kg atau per kemasan terlihat sebelum Anda menambahkannya ke keranjang."], ["2", "Pilih hari dan jam pengiriman", "Pilih jam pengiriman yang masih tersedia. Ongkos kirim mengikuti wilayah Anda, dan gratis di atas nilai belanja tertentu."], ["3", "Bayar setelah ditimbang", "Ikan segar ditimbang subuh, lalu tagihan akhir kami kirim ke WhatsApp Anda. Harga produk beku sudah pasti."]],
     boxesEyebrow: "Paket hemat",
     boxesTitle: "Isi freezer dalam sekali pesan, lebih hemat daripada membeli satuan.",
     cta: "Mulai belanja",
@@ -64,10 +64,10 @@ export default async function RumahTanggaPage() {
           {/* the weekly box needs a household sign-in (WhatsApp codes); without it this block would lead to a dead end */}
           {otpChannel() !== null && <div className="mt-8 border-l-4 border-coral-500 bg-sand-100 p-5 sm:p-6">
             <p className="eyebrow">{locale === "en" ? "Weekly box" : "Kotak mingguan"}</p>
-            <h3 className="mt-1 text-[1.6rem]">{locale === "en" ? "The same box every week, without ordering again." : "Kotak yang sama tiap minggu, tanpa memesan ulang."}</h3>
+            <h3 className="mt-1 text-[1.6rem]">{locale === "en" ? "The same box every week, without ordering again." : "Kotak yang sama setiap minggu, tanpa memesan ulang."}</h3>
             <p className="mt-2 max-w-2xl font-sans text-[14px] leading-relaxed text-mute">{locale === "en"
               ? "Pick a box or your own items, a delivery day, and weekly or every second week. We prepare the order and send the payment link on WhatsApp two evenings before. Skip a week or stop any time; no contract, no subscription fee."
-              : "Pilih paket atau isi sendiri, tentukan hari pengiriman, tiap minggu atau dua minggu sekali. Dua malam sebelumnya kami buatkan pesanannya dan mengirim tautan pembayaran lewat WhatsApp. Lewati satu minggu atau berhenti kapan saja; tanpa kontrak, tanpa biaya langganan."}</p>
+              : "Pilih paket atau isi sendiri, lalu tentukan hari pengiriman: setiap minggu atau dua minggu sekali. Dua malam sebelumnya, kami membuat pesanannya dan mengirim tautan pembayaran lewat WhatsApp. Lewati satu minggu atau berhenti kapan saja, tanpa kontrak dan tanpa biaya langganan."}</p>
             <Link href="/akun?langganan=1#langganan" className="btn-primary mt-4">{locale === "en" ? "Start a weekly box" : "Mulai kotak mingguan"} <ArrowRight className="h-4 w-4" /></Link>
           </div>}
           <Link href="/belanja" className="btn-accent mt-8">{c.cta} <ArrowRight className="h-4 w-4" /></Link>

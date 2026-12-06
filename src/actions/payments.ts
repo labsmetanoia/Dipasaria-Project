@@ -63,7 +63,7 @@ async function statementAccount(token: unknown) {
 export async function startStatementVaAction(token: string, bank: string, amount: number): Promise<R<PublicPayment>> {
   if (!(await allow("lookup", await clientIp()))) return { ok: false, error: TOO_MANY };
   const s = await statementAccount(token);
-  if (!s) return { ok: false, error: "Tautan tagihan tidak berlaku." };
+  if (!s) return { ok: false, error: "Tautan tagihan tidak berlaku. Hubungi kami melalui WhatsApp." };
   return startAccountVa(s.account, s.owed, Math.round(Number(amount)), String(bank ?? ""));
 }
 

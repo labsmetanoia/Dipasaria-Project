@@ -10,7 +10,7 @@ export const BRAND = {
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export const STORAGE_LABEL: Record<string, string> = {
-  chilled: "Segar 0–4 °C",
+  chilled: "Dingin 0–4 °C",
   frozen: "Beku −18 °C",
   ambient: "Suhu ruang",
 };

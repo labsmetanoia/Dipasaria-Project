@@ -50,9 +50,9 @@ export default async function BuyingListPage({ searchParams }: { searchParams: P
         const url = `${SITE_URL}${prepHref(date)}`;
         return (
           <p className="no-print flex flex-wrap items-center gap-2 bg-sand-50 px-4 py-2.5 text-sm" data-prep-link>
-            <span>Lembar persiapan untuk mitra pembersih ({lines.filter((l) => l.prep_notes.length > 0).length} produk, tanpa data pelanggan):</span>
+            <span>Lembar penyiapan untuk mitra penyiapan ({lines.filter((l) => l.prep_notes.length > 0).length} produk, tanpa data pelanggan):</span>
             <a href={prepHref(date)} target="_blank" rel="noreferrer" className="font-semibold text-ocean-900 underline">Buka</a>
-            <a href={`https://wa.me/?text=${encodeURIComponent(`Lembar persiapan Dipasaria untuk ${formatDate(date, "weekday")}: ${url}`)}`} target="_blank" rel="noreferrer" className="font-semibold text-ocean-900 underline">Kirim lewat WhatsApp</a>
+            <a href={`https://wa.me/?text=${encodeURIComponent(`Lembar penyiapan Dipasaria untuk ${formatDate(date, "weekday")}: ${url}`)}`} target="_blank" rel="noreferrer" className="font-semibold text-ocean-900 underline">Kirim lewat WhatsApp</a>
           </p>
         );
       })()}
