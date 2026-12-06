@@ -25,7 +25,7 @@ export default async function SpecCardsPage({ params }: { params: Promise<{ id: 
       <div>
         <p className="eyebrow"><Link href={`/admin/pelanggan?id=${account.id}`} className="hover:underline">Pelanggan</Link></p>
         <h1 className="text-2xl text-ocean-900">Kartu spesifikasi: {account.business_name}</h1>
-        <p className="max-w-3xl text-sm text-mute">Per ukuran: cara penyiapan, berat per porsi, kemasan dan catatan, seperti yang disepakati dengan chef. Kartu tampil di halaman pesanan, lembar pengemasan dan lembar mitra pengolah, juga di akun restoran. Cara penyiapan di kartu otomatis terpilih saat restoran memesan ukuran itu.</p>
+        <p className="max-w-3xl text-sm text-mute">Per ukuran: cara penyiapan, berat per porsi, kemasan, dan catatan, sesuai kesepakatan dengan chef. Kartu tampil di halaman pesanan, lembar pengemasan, lembar penyiapan untuk mitra penyiapan, dan akun restoran. Saat restoran memesan ukuran itu, cara penyiapan di kartu otomatis terpilih.</p>
       </div>
       <SpecCardsAdmin accountId={account.id} specs={specs} products={options} />
     </div>

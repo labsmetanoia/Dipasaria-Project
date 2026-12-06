@@ -87,7 +87,7 @@ export function WaOrderReader({ accounts, initialAccount, products, settings, ar
           <button type="button" onClick={read} disabled={pending || !readerOn || !accountId || message.trim().length < 3} className="btn-primary text-sm">{pending && !draft ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Baca pesanan</button>
           <button type="button" onClick={() => { setDraft({ lines: [], delivery_date: dates[0] ?? null, date_flag: null, slot_hint: "", note: "", not_understood: [] }); setLines([{ key: "m0", source: "", variant_id: "", qty: "", prep_option_id: "", flags: [] }]); }} disabled={!accountId} className="btn-ghost text-sm">Susun manual</button>
         </div>
-        <p className="text-xs text-mute">Dibaca oleh Claude ({model}). Pesan dan katalog dikirim ke Anthropic untuk dibaca; nama dan nomor pelanggan tidak. Sekitar Rp300–500 per pesan.</p>
+        <p className="text-xs text-mute">Dibaca oleh Claude ({model}). Pesan dan katalog dikirim ke Anthropic untuk dibaca, tetapi nama dan nomor pelanggan tidak. Biayanya sekitar Rp300–500 per pesan.</p>
         {cost && <p className="text-xs text-mute" data-reader-cost>Biaya pembacaan ini: {cost}</p>}
         {err && <p className="text-sm text-gold-ink" role="alert">{err}</p>}
       </div>
@@ -96,7 +96,7 @@ export function WaOrderReader({ accounts, initialAccount, products, settings, ar
         {!draft ? <p className="text-sm text-mute">Draf pesanan muncul di sini.</p> : placed ? (
           <div className="space-y-3" role="status">
             <p className="text-lg text-success-600">Pesanan <b>{placed.code}</b> dibuat untuk {account?.business_name}.</p>
-            <p className="text-sm text-mute">Restoran menerima kabar pesanan diterima (WhatsApp atau notifikasi) dengan tautan untuk memeriksanya.</p>
+            <p className="text-sm text-mute">Restoran menerima kabar “Pesanan diterima” lewat WhatsApp atau notifikasi, dengan tautan untuk memeriksanya.</p>
             <div className="flex gap-2"><Link href={`/admin/pesanan/${placed.id}`} className="btn-secondary text-sm">Buka pesanan</Link><button type="button" onClick={reset} className="btn-ghost text-sm">Baca pesan berikutnya</button></div>
           </div>
         ) : (
@@ -135,12 +135,12 @@ export function WaOrderReader({ accounts, initialAccount, products, settings, ar
 
             <div className="grid gap-2 sm:grid-cols-3">
               <label className="text-sm">Tanggal kirim<select className="input mt-1 py-1.5" value={date} onChange={(e) => setDate(e.target.value)}>{dates.map((d) => <option key={d} value={d}>{formatDate(d, "weekday")}</option>)}</select></label>
-              <label className="text-sm">Jam kirim<select className="input mt-1 py-1.5" value={slot} onChange={(e) => setSlot(e.target.value)}>{slots.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+              <label className="text-sm">Jam pengiriman<select className="input mt-1 py-1.5" value={slot} onChange={(e) => setSlot(e.target.value)}>{slots.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
               <label className="text-sm">Pembayaran<select className="input mt-1 py-1.5" value={payment} onChange={(e) => setPay(e.target.value as PaymentMethod)}>{payments.map((p) => <option key={p} value={p}>{PAYMENT_LABEL[p] ?? p}</option>)}</select></label>
             </div>
             {(account?.termsBlocked || overLimit) && <p className="text-xs text-warn-600" data-terms-blocked><AlertTriangle className="mr-1 inline h-3 w-3" />{account?.termsBlocked ?? overLimit}</p>}
             {draft.date_flag && <p className="text-xs text-warn-600"><AlertTriangle className="mr-1 inline h-3 w-3" />{draft.date_flag}</p>}
-            {draft.slot_hint && <p className="text-xs text-mute">Restoran minta jam: “{draft.slot_hint}”. Pilih jam kirim yang sesuai.</p>}
+            {draft.slot_hint && <p className="text-xs text-mute">Restoran minta jam: “{draft.slot_hint}”. Pilih jam pengiriman yang sesuai.</p>}
             <label className="block text-sm">Catatan untuk pesanan<input className="input mt-1 py-1.5" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></label>
 
             <div className="border-t border-line pt-3 text-sm">

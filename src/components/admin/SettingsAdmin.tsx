@@ -41,19 +41,19 @@ export function SettingsAdmin({ settings: initial, areas: a0, slots: s0, push = 
           <Field label="URL gambar QRIS statis" hint="Unggah gambar QRIS dari bank ke Supabase Storage atau layanan penyimpanan gambar, lalu tempelkan tautannya di sini."><input className="input" value={s.qris_image_url ?? ""} onChange={(e) => set("qris_image_url", e.target.value || null)} /></Field>
           <Field label="Instagram"><input className="input" value={s.instagram} onChange={(e) => set("instagram", e.target.value)} /></Field>
           <Field label="Alamat singkat"><input className="input" value={s.address_line} onChange={(e) => set("address_line", e.target.value)} /></Field>
-          <Field label="Nama usaha sesuai NPWP" hint="Dicetak di faktur, rekening tagihan, dan penawaran"><input className="input" value={s.legal_name ?? ""} onChange={(e) => set("legal_name", e.target.value || null)} placeholder="PT …" /></Field>
+          <Field label="Nama usaha sesuai NPWP" hint="Dicetak di faktur, ringkasan tagihan, dan penawaran harga"><input className="input" value={s.legal_name ?? ""} onChange={(e) => set("legal_name", e.target.value || null)} placeholder="PT …" /></Field>
           <Field label="NPWP usaha (opsional)" hint="15 atau 16 angka"><input className="input" inputMode="numeric" value={s.npwp ?? ""} onChange={(e) => set("npwp", e.target.value || null)} /></Field>
           <Field label="NIB (Nomor Induk Berusaha)" hint="13 angka dari OSS. Ditampilkan di kaki situs dan syarat penjualan"><input className="input" inputMode="numeric" value={s.nib ?? ""} onChange={(e) => set("nib", e.target.value || null)} /></Field>
-          <Field label="Alamat usaha lengkap" hint="Ditampilkan di kaki situs dan syarat penjualan; pembeli dan restoran perlu tahu siapa penjualnya"><input className="input" value={s.legal_address ?? ""} onChange={(e) => set("legal_address", e.target.value || null)} placeholder="Jl. …, Kel. …, Kec. …, Jakarta Utara 14…" /></Field>
+          <Field label="Alamat usaha lengkap" hint="Ditampilkan di kaki situs dan syarat penjualan. Pembeli dan restoran perlu tahu siapa penjualnya."><input className="input" value={s.legal_address ?? ""} onChange={(e) => set("legal_address", e.target.value || null)} placeholder="Jl. …, Kel. …, Kec. …, Jakarta Utara 14…" /></Field>
         </div>
-        <Field label="Pengumuman di toko (opsional)"><input className="input" value={s.announcement ?? ""} onChange={(e) => set("announcement", e.target.value || null)} placeholder="Contoh: Libur Lebaran 30 Maret–2 April; pemesanan dibuka kembali 3 April." /></Field>
+        <Field label="Pengumuman di toko (opsional)"><input className="input" value={s.announcement ?? ""} onChange={(e) => set("announcement", e.target.value || null)} placeholder="Contoh: Libur Lebaran 30 Maret–2 April. Pesanan dibuka lagi 3 April." /></Field>
       </div>
       <div className="card space-y-4 p-5">
         <h2 className="text-ocean-900">Aturan pesanan</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Batas pemesanan (WIB)"><input className="input" value={s.cutoff_time} onChange={(e) => set("cutoff_time", e.target.value)} placeholder="20:00" /></Field>
-          <Field label="Maksimal hari pemesanan ke depan"><input className="input" type="number" value={s.max_days_ahead} onChange={(e) => set("max_days_ahead", Number(e.target.value))} /></Field>
-          <Field label="Hari tanpa pengiriman" hint="Hari yang dicentang tidak bisa dipilih pelanggan dan ditolak database (pesanan rutin di hari itu juga tidak dibuat). Contoh: Minggu untuk hari istirahat.">
+          <Field label="Batas pesan (WIB)"><input className="input" value={s.cutoff_time} onChange={(e) => set("cutoff_time", e.target.value)} placeholder="20:00" /></Field>
+          <Field label="Pesan paling jauh (hari ke depan)"><input className="input" type="number" value={s.max_days_ahead} onChange={(e) => set("max_days_ahead", Number(e.target.value))} /></Field>
+          <Field label="Hari tanpa pengiriman" hint="Hari yang ditandai tidak bisa dipilih pelanggan dan ditolak database. Pesanan rutin untuk hari itu juga tidak dibuat. Contoh: Minggu sebagai hari libur.">
             <div className="flex flex-wrap gap-1.5" data-closed-days>
               {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d, k) => {
                 const day = k + 1, on = s.closed_weekdays.includes(day);
@@ -61,11 +61,11 @@ export function SettingsAdmin({ settings: initial, areas: a0, slots: s0, push = 
               })}
             </div>
           </Field>
-          <Field label="Batas waktu pembayaran (menit)" hint="Pesanan rumah tangga via transfer/QRIS dengan total pasti dibatalkan otomatis bila belum dibayar dalam waktu ini (paling lambat pukul 00.00 di hari kirim). 0 = tidak pernah. Pesanan timbang, akun bisnis, COD dan tempo tidak terpengaruh."><input className="input" type="number" min={0} max={10080} step={15} value={s.payment_window_minutes} onChange={(e) => set("payment_window_minutes", Number(e.target.value))} /></Field>
-          <Field label="Target margin harga rumah tangga (%)" hint="Dipakai Harga hari ini untuk menyarankan harga dari modal pagi ini"><input className="input" type="number" min={0} max={80} step={0.5} value={s.target_margin_retail} onChange={(e) => set("target_margin_retail", Number(e.target.value))} /></Field>
+          <Field label="Batas waktu pembayaran (menit)" hint="Pesanan rumah tangga dengan transfer/QRIS dan total pasti dibatalkan otomatis bila belum dibayar dalam waktu ini, paling lambat pukul 00.00 di hari kirim. Isi 0 agar tidak pernah dibatalkan. Pesanan berisi produk timbang, akun bisnis, COD, dan bayar tempo tidak terpengaruh."><input className="input" type="number" min={0} max={10080} step={15} value={s.payment_window_minutes} onChange={(e) => set("payment_window_minutes", Number(e.target.value))} /></Field>
+          <Field label="Target margin harga rumah tangga (%)" hint="Dipakai di Harga hari ini untuk menyarankan harga dari modal pagi ini"><input className="input" type="number" min={0} max={80} step={0.5} value={s.target_margin_retail} onChange={(e) => set("target_margin_retail", Number(e.target.value))} /></Field>
           <Field label="Target margin harga grosir (%)" hint="Juga batas peringatan harga kontrak restoran"><input className="input" type="number" min={0} max={80} step={0.5} value={s.target_margin_business} onChange={(e) => set("target_margin_business", Number(e.target.value))} /></Field>
-          <Field label="Cadangan margin harga mingguan (poin %)" hint="Ditambahkan ke target grosir untuk saran harga restoran yang tetap sampai Minggu"><input className="input" type="number" min={0} max={20} step={0.5} value={s.price_band_buffer} onChange={(e) => set("price_band_buffer", Number(e.target.value))} /></Field>
-          <Field label="Toleransi jatuh tempo tempo (hari)" hint="Restoran dengan tagihan tempo yang lewat jatuh tempo lebih dari sekian hari tidak dapat memesan dengan tempo sampai tagihan itu dilunasi (transfer, QRIS dan COD tetap bisa). Batas kredit per restoran diatur di Piutang."><input className="input" type="number" min={0} max={60} value={s.terms_grace_days} onChange={(e) => set("terms_grace_days", Number(e.target.value))} /></Field>
+          <Field label="Cadangan margin harga mingguan (poin %)" hint="Ditambahkan ke target margin grosir untuk saran harga restoran yang tetap sampai Minggu"><input className="input" type="number" min={0} max={20} step={0.5} value={s.price_band_buffer} onChange={(e) => set("price_band_buffer", Number(e.target.value))} /></Field>
+          <Field label="Toleransi lewat jatuh tempo (hari)" hint="Bila tagihan tempo restoran lewat jatuh tempo lebih dari sekian hari, restoran itu tidak bisa memesan dengan bayar tempo sampai tagihannya lunas. Transfer, QRIS, dan COD tetap bisa. Batas kredit per restoran diatur di Piutang."><input className="input" type="number" min={0} max={60} value={s.terms_grace_days} onChange={(e) => set("terms_grace_days", Number(e.target.value))} /></Field>
           <Field label="Minimal pesanan rumah tangga"><input className="input" value={s.min_order_retail} onChange={(e) => set("min_order_retail", num(e.target.value))} /></Field>
           <Field label="Minimal pesanan bisnis"><input className="input" value={s.min_order_business} onChange={(e) => set("min_order_business", num(e.target.value))} /></Field>
           <Field label="Gratis ongkos kirim rumah tangga mulai"><input className="input" value={s.free_delivery_retail} onChange={(e) => set("free_delivery_retail", num(e.target.value))} /></Field>
@@ -89,10 +89,10 @@ export function SettingsAdmin({ settings: initial, areas: a0, slots: s0, push = 
               );
             })}
           </div>
-          <p className="mt-2 text-xs text-mute">Hanya untuk pelanggan yang setuju menerima kabar di checkout. Tanpa API WhatsApp, pesan menunggu di menu Pesan WA untuk dikirim dengan satu ketukan.</p>
+          <p className="mt-2 text-xs text-mute">Hanya untuk pelanggan yang setuju menerima kabar saat memesan. Tanpa API WhatsApp, pesan menunggu di menu Pesan WA dan bisa dikirim dengan satu ketukan.</p>
           <p className="mt-1 text-xs text-mute">
-            Notifikasi aplikasi gratis, tetapi hanya sampai ke pelanggan yang menyalakannya di halaman pesanan atau akun (Android, komputer, dan iPhone bila toko ditambahkan ke Layar Utama). “Notifikasi dulu” mengirim WhatsApp bila pelanggan belum menyalakannya. Tagihan, pengingat bayar dan pembatalan sebaiknya tetap lewat WhatsApp.
-            {!push && <b className="text-gold-ink"> Notifikasi aplikasi belum aktif: isi VAPID_PUBLIC_KEY dan VAPID_PRIVATE_KEY (lihat Sistem). Sampai itu, semua pesan lewat WhatsApp.</b>}
+            Notifikasi aplikasi gratis, tetapi hanya sampai ke pelanggan yang menyalakannya di halaman pesanan atau akun (Android, komputer, dan iPhone bila toko ditambahkan ke Layar Utama). Pilihan “Notifikasi dulu” mengirim WhatsApp bila pelanggan belum menyalakannya. Tagihan, pengingat pembayaran, dan pembatalan sebaiknya tetap lewat WhatsApp.
+            {!push && <b className="text-gold-ink"> Notifikasi aplikasi belum aktif: isi VAPID_PUBLIC_KEY dan VAPID_PRIVATE_KEY (lihat Sistem). Selama belum diisi, semua pesan dikirim lewat WhatsApp.</b>}
           </p>
           <div className="mt-3 max-w-xs"><Field label="Biaya per pesan WhatsApp (Rp, termasuk PPN)" hint="Untuk perkiraan biaya di menu Pesan WA."><input className="input" inputMode="numeric" value={s.wa_cost_idr ?? 396} onChange={(e) => set("wa_cost_idr", num(e.target.value))} /></Field></div>
         </fieldset>
@@ -120,11 +120,11 @@ export function SettingsAdmin({ settings: initial, areas: a0, slots: s0, push = 
           <button onClick={() => { const a: DeliveryArea = { id: `a_${Date.now().toString(36)}`, name: "Wilayah baru", fee: 25000, is_active: false, sort: areas.length + 1, drop_address: null }; setAreas([...areas, a]); saveArea(a); }} className="btn-secondary text-sm"><Plus className="h-4 w-4" /> Tambah wilayah</button>
           <button onClick={() => { const a: DeliveryArea = { id: `a_${Date.now().toString(36)}`, name: "Titik antar: nama gedung", fee: 5000, is_active: false, sort: areas.length + 1, drop_address: "" }; setAreas([...areas, a]); saveArea(a); }} className="btn-secondary text-sm" data-add-drop-point><Plus className="h-4 w-4" /> Tambah titik antar bersama</button>
         </div>
-        <p className="mt-2 text-xs text-mute">Titik antar bersama: satu gedung apartemen atau kantor di rute Anda. Pelanggan rumah tangga memilihnya di checkout dan hanya menulis unit atau namanya; beberapa pesanan diantar sekali jalan ke lobi, dengan ongkos kirim lebih rendah. Isi alamat gedung, lalu aktifkan.</p>
+        <p className="mt-2 text-xs text-mute">Titik antar bersama: satu gedung apartemen atau kantor di rute Anda. Pelanggan rumah tangga memilihnya saat memesan dan cukup menulis nomor unit atau nama. Beberapa pesanan diantar sekali jalan ke lobi, dengan ongkos kirim lebih rendah. Isi alamat gedung, lalu aktifkan.</p>
       </div>
       <div className="card p-5">
         <h2 className="text-ocean-900">Jam pengiriman</h2>
-        <p className="text-xs text-mute">Kapasitas adalah jumlah titik antar maksimal yang dapat dilayani satu kendaraan pada jam pengiriman ini.</p>
+        <p className="text-xs text-mute">Kapasitas: jumlah tujuan antar paling banyak yang bisa dilayani satu kendaraan pada jam pengiriman ini.</p>
         <ul className="mt-3 space-y-2">
           {slots.map((sl) => (
             <li key={sl.id} className="grid grid-cols-[1fr_auto_auto_auto_auto] items-center gap-2 text-sm">

@@ -16,8 +16,8 @@ export default async function TeamPage() {
       <div>
         <p className="eyebrow">Akses</p>
         <h1 className="text-2xl text-ocean-900">Tim</h1>
-        <p className="max-w-3xl text-sm text-mute">Pengemas, kurir dan bagian keuangan masuk dengan kode WhatsApp ke nomor yang Anda daftarkan di sini, dan hanya melihat bagian panel yang sesuai perannya. Sesi berlaku 12 jam. Mengubah peran atau menonaktifkan anggota langsung mengeluarkannya dari panel. Setiap perubahan harga, pembayaran, berat dan pengaturan tercatat di Aktivitas.</p>
-        {channel !== "whatsapp" && <p className="mt-2 max-w-3xl bg-sand-50 px-3 py-2 text-sm">{channel === "demo" ? "Mode demo: kode masuk ditampilkan di layar login, tidak dikirim ke WhatsApp." : "WhatsApp Cloud API belum diatur, jadi tim belum bisa menerima kode masuk. Lihat Sistem."}</p>}
+        <p className="max-w-3xl text-sm text-mute">Pengemas, kurir, dan bagian keuangan masuk dengan kode WhatsApp yang dikirim ke nomor yang Anda daftarkan di sini. Mereka hanya melihat bagian panel sesuai perannya. Sesi berlaku 12 jam. Bila perannya diubah atau ia dinonaktifkan, anggota itu langsung keluar dari panel. Setiap perubahan harga, pembayaran, berat, dan pengaturan tercatat di Aktivitas.</p>
+        {channel !== "whatsapp" && <p className="mt-2 max-w-3xl bg-sand-50 px-3 py-2 text-sm">{channel === "demo" ? "Mode demo: kode masuk ditampilkan di layar Masuk, tidak dikirim ke WhatsApp." : "WhatsApp Cloud API belum diatur, jadi tim belum bisa menerima kode masuk. Lihat Sistem."}</p>}
       </div>
       <dl className="grid gap-3 md:grid-cols-3">
         {(Object.keys(ROLE_DESC) as Array<keyof typeof ROLE_DESC>).map((r) => (

@@ -55,7 +55,7 @@ export function AdminShell({ children, demo, user }: { children: React.ReactNode
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        {demo && <div className="no-print bg-warn-600 px-3 py-1 text-center text-[11px] font-semibold text-white">Mode demo · tanpa Supabase; data contoh tersimpan di memori dan akan hilang saat server dimulai ulang</div>}
+        {demo && <div className="no-print bg-warn-600 px-3 py-1 text-center text-[11px] font-semibold text-white">Mode demo tanpa Supabase. Data contoh disimpan di memori dan hilang saat server dimulai ulang.</div>}
         <header className="no-print flex items-center justify-between border-b border-line bg-white px-4 py-3 md:hidden">
           <div className="flex items-center gap-2"><LogoMark className="h-7 w-7" tile /><span className="font-display text-[17px] font-extrabold uppercase tracking-[0.1em] text-ocean-950">Panel pengelola</span></div>
           <div className="flex items-center gap-1">

@@ -66,8 +66,8 @@ export function DailyPrices({ rows, categories, targetRetail, targetBusiness, to
     <div className="card p-5" data-daily-prices>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg text-ocean-900">Modal, harga dan margin</h2>
-          <p className="text-xs text-mute">Target margin: rumah tangga {targetRetail}%, grosir {targetBusiness}% (ubah di Pengaturan). Saran dibulatkan ke atas per Rp1.000.</p>
+          <h2 className="text-lg text-ocean-900">Modal, harga, dan margin</h2>
+          <p className="text-xs text-mute">Target margin: rumah tangga {targetRetail}%, grosir {targetBusiness}% (ubah di Pengaturan). Harga saran dibulatkan ke atas ke kelipatan Rp1.000.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {([["check", "Perlu dicek"], ["bought", "Dibeli pagi ini"], ["all", "Semua"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setFilter(k)} className={`chip ${filter === k ? "chip-on" : ""}`}>{l}</button>)}
@@ -91,7 +91,7 @@ export function DailyPrices({ rows, categories, targetRetail, targetBusiness, to
                     <span className="mt-0.5 block text-[11px] text-mute">{r.cost.source === "today" ? <b className="text-success-600">pagi ini</b> : r.cost.source === "latest" ? `dibeli ${formatDate(r.cost.date!, "short")}` : "modal tersimpan"}{r.cost.source !== "stored" && r.stored_cost !== r.cost.cost ? ` · sebelumnya ${rupiah(r.stored_cost)}` : ""}{r.cost.source !== "stored" ? ` · rata-rata 7 hari ${rupiah(r.cost.recent)}` : ""}/{unit}</span>
                   </td>
                   <td className="py-2 pr-2">
-                    {r.business_only ? <span className="text-xs text-mute">khusus bisnis</span> : (
+                    {r.business_only ? <span className="text-xs text-mute">khusus akun bisnis</span> : (
                       <>
                         <input className="input w-28 py-1.5" inputMode="numeric" aria-label={`Harga rumah tangga ${r.product_name} ${r.label}`} value={e.price_retail} onChange={(ev) => set(r.variant_id, { price_retail: ev.target.value })} />
                         <span className={`mt-0.5 block text-[11px] ${lowR ? "font-bold text-gold-ink" : "text-mute"}`}>margin {pct(l.mr)}{l.sr && l.sr !== l.pr ? <> · <button type="button" className="underline" onClick={() => set(r.variant_id, { price_retail: String(l.sr) })}>saran {rupiah(l.sr)}</button></> : null}</span>
@@ -103,7 +103,7 @@ export function DailyPrices({ rows, categories, targetRetail, targetBusiness, to
                     <span className={`mt-0.5 block text-[11px] ${lowB ? "font-bold text-gold-ink" : "text-mute"}`}>margin {pct(l.mb)}{l.sb && l.sb !== l.pb ? <> · <button type="button" className="underline" onClick={() => set(r.variant_id, { price_business: String(l.sb) })}>saran {rupiah(l.sb)}</button></> : null}{r.suggest_band && r.suggest_band !== l.pb && r.suggest_band !== l.sb ? <> · <button type="button" className="underline" onClick={() => set(r.variant_id, { price_business: String(r.suggest_band) })}>mingguan {rupiah(r.suggest_band)}</button></> : null}</span>
                     <label className={`mt-1 flex items-center gap-1 text-[11px] ${l.lock ? "font-bold text-ocean-950" : "text-mute"}`}>
                       <input type="checkbox" className="accent-ocean-950" checked={l.lock} onChange={(ev) => set(r.variant_id, { lock: ev.target.checked })} aria-label={`Harga grosir tetap minggu ini: ${r.product_name} ${r.label}`} />
-                      <Lock className="h-3 w-3" /> {r.business_price_until ? `tetap s/d ${formatDate(r.business_price_until, "short")}` : `tetap s/d ${formatDate(weekEnd, "short")}`}
+                      <Lock className="h-3 w-3" /> {r.business_price_until ? `tetap sampai ${formatDate(r.business_price_until, "short")}` : `tetap sampai ${formatDate(weekEnd, "short")}`}
                     </label>
                   </td>
                   <td className="py-2 text-right">{(l.sr !== l.pr && !r.business_only) || l.sb !== l.pb ? <button type="button" onClick={() => set(r.variant_id, { ...(r.business_only ? {} : { price_retail: String(l.sr) }), price_business: String(l.sb) })} className="btn-ghost px-2 py-1 text-xs">Pakai saran</button> : null}</td>
@@ -117,14 +117,14 @@ export function DailyPrices({ rows, categories, targetRetail, targetBusiness, to
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" onClick={raiseAll} className="btn-secondary text-sm"><Wand2 className="h-4 w-4" /> Naikkan yang di bawah target ke harga saran</button>
-        <button type="button" onClick={weekly} className="btn-secondary text-sm" data-weekly-band><CalendarCheck className="h-4 w-4" /> Harga grosir mingguan s/d {formatDate(weekEnd, "short")}</button>
+        <button type="button" onClick={weekly} className="btn-secondary text-sm" data-weekly-band><CalendarCheck className="h-4 w-4" /> Tetapkan harga grosir sampai {formatDate(weekEnd, "short")}</button>
         {breaking.length > 0 && <input className="input w-full max-w-md py-1.5 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} aria-label="Alasan mengubah harga mingguan" placeholder={`Alasan mengubah ${breaking.length} harga mingguan (mis. cuaca ekstrem)`} />}
         <button type="button" onClick={save} disabled={pending || changed.length === 0 || (breaking.length > 0 && reason.trim().length < 5)} className="btn-primary text-sm">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : changed.length ? `Simpan ${changed.length} perubahan` : "Tidak ada perubahan"}</button>
         {changed.length > 0 && <button type="button" onClick={() => setEdits(initial)} className="btn-ghost text-sm">Batalkan perubahan</button>}
         {msg && <p className={`text-sm ${msg.ok ? "text-success-600" : "text-gold-ink"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
       </div>
-      <p className="mt-2 text-xs text-mute"><b>Harga grosir mingguan:</b> restoran dengan pesanan rutin mendapat harga yang tetap sampai Minggu. Saran mingguan = modal rata-rata 7 hari dengan target grosir ditambah cadangan margin (Pengaturan). Mengubah atau mengakhiri harga mingguan sebelum Minggu memerlukan alasan, dan tercatat di Aktivitas. Harga rumah tangga tetap mengikuti hari.</p>
-      <p className="mt-2 text-xs text-mute">Menyimpan juga memperbarui modal tersimpan, sehingga margin di laporan dan penawaran memakai modal terbaru. Untuk produk dengan beberapa ukuran, modal pagi ini dibagi menurut perbandingan modal tersimpan tiap ukuran. Harga lama pada pesanan yang sudah dibuat tidak berubah.</p>
+      <p className="mt-2 text-xs text-mute"><b>Harga grosir mingguan:</b> restoran dengan pesanan rutin mendapat harga tetap sampai Minggu. Saran mingguan dihitung dari modal rata-rata 7 hari, target margin grosir, dan cadangan margin (atur di Pengaturan). Untuk mengubah atau mengakhiri harga mingguan sebelum Minggu, isi alasannya; perubahan ini tercatat di Aktivitas. Harga rumah tangga tetap bisa berubah setiap hari.</p>
+      <p className="mt-2 text-xs text-mute">Saat Anda menyimpan, modal tersimpan ikut diperbarui. Margin di laporan dan penawaran harga lalu memakai modal terbaru. Untuk produk dengan beberapa ukuran, modal pagi ini dibagi menurut perbandingan modal tersimpan tiap ukuran. Harga pada pesanan yang sudah dibuat tidak berubah.</p>
     </div>
   );
 }

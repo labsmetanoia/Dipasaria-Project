@@ -78,7 +78,7 @@ export async function addContractPriceAction(accountId: string, input: { variant
   const ends = String(input.ends_on ?? "").trim() || null;
   if (!ISO.test(starts) || (ends !== null && !ISO.test(ends))) return { ok: false, error: "Tanggal tidak valid." };
   if (ends !== null && ends < starts) return { ok: false, error: "Tanggal berakhir harus sesudah tanggal mulai." };
-  if (starts < addDays(nowJakarta().date, -366)) return { ok: false, error: "Tanggal mulai terlalu lama." };
+  if (starts < addDays(nowJakarta().date, -366)) return { ok: false, error: "Tanggal mulai paling lama setahun yang lalu." };
   const r = await repo.addContractPrice({ account_id: String(accountId), variant_id: input.variant_id, price, starts_on: starts, ends_on: ends, note: String(input.note ?? "").trim().slice(0, 120) });
   if (r.ok) await logActivity(me, "contract.add", String(accountId), { variant_id: input.variant_id, price, starts_on: starts, ends_on: ends });
   refresh(accountId);
@@ -109,6 +109,6 @@ export async function sendStatementAction(accountId: string): Promise<R<{ status
     return { ok: true, data: { status: msg.status, link: msg.status === "manual" ? waLink(msg.phone, msg.body) : null } };
   } catch (e) {
     await reportError("action", e, { path: "receivables/statement" });
-    return { ok: false, error: "Ringkasan belum terkirim. Coba lagi sebentar lagi." };
+    return { ok: false, error: "Ringkasan belum terkirim. Tunggu sebentar, lalu coba lagi." };
   }
 }

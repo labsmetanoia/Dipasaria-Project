@@ -34,7 +34,7 @@ export function OrderAdmin({ order: initial, settings, accountTerms, payments = 
   const weighBlocked = mayWeigh ? weighError(order) : "Penimbangan dilakukan oleh pengemas atau pemilik.";
   const saveWeights = () => {
     const entries = Object.entries(weights).map(([item_id, v]) => ({ item_id, qty_final: parseWeight(v) }));
-    if (entries.some((e) => e.qty_final === null)) { setErr("Isi berat setiap produk yang ditimbang dalam kg, misalnya 1,25."); return; }
+    if (entries.some((e) => e.qty_final === null)) { setErr("Isi berat setiap produk timbang dalam kg, misalnya 1,25."); return; }
     run(() => weighOrderAction(order.id, entries as Array<{ item_id: string; qty_final: number }>));
   };
 
@@ -82,14 +82,14 @@ export function OrderAdmin({ order: initial, settings, accountTerms, payments = 
         {/* Items & weighing */}
         <div className="card p-4 lg:col-span-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-ocean-900">Item{order.has_catch_weight && <span className="ml-2 inline-flex items-center gap-1 text-xs font-normal text-mute"><Scale className="h-3.5 w-3.5" />{order.weighed_at ? `ditimbang ${formatDateTime(order.weighed_at)}` : "belum ditimbang"}</span>}</h2>
+            <h2 className="text-ocean-900">Isi pesanan{order.has_catch_weight && <span className="ml-2 inline-flex items-center gap-1 text-xs font-normal text-mute"><Scale className="h-3.5 w-3.5" />{order.weighed_at ? `ditimbang ${formatDateTime(order.weighed_at)}` : "belum ditimbang"}</span>}</h2>
           </div>
           <table className="mt-3 w-full text-sm">
             <thead className="text-xs text-mute"><tr><th className="pb-1 text-left font-medium">Produk</th><th className="pb-1 text-right font-medium">Dipesan</th>{order.has_catch_weight && <th className="pb-1 text-right font-medium">Ditimbang</th>}<th className="pb-1 text-right font-medium">Total</th></tr></thead>
             <tbody className="divide-y divide-line">
               {order.items.map((i) => (
                 <tr key={i.id}>
-                  <td className="py-2"><p className="font-medium">{i.product_name} <span className="text-mute">{i.variant_label}</span></p>{specs[`${order.account_id}|${i.variant_id}`] && <p className="text-xs font-semibold text-ocean-950" data-spec-line>Spek dapur: {specs[`${order.account_id}|${i.variant_id}`]}</p>}<p className="flex flex-wrap items-center gap-1 text-xs text-mute">{i.prep_label && <span className="bg-warn-50 px-1.5 py-0.5 font-semibold text-warn-600">{i.prep_label}</span>}<StorageBadge storage={i.storage_class} /> {rupiah(i.unit_price)}/{UNIT_LABEL[i.unit]}{money ? ` · modal ${rupiah(i.unit_cost)}` : ""}</p>{(i.is_catch_weight || i.photo_url) && <ItemPhoto orderId={order.id} itemId={i.id} url={i.photo_url ?? null} label={`${i.product_name} ${i.variant_label}`} canEdit={mayWeigh && order.status !== "cancelled"} />}</td>
+                  <td className="py-2"><p className="font-medium">{i.product_name} <span className="text-mute">{i.variant_label}</span></p>{specs[`${order.account_id}|${i.variant_id}`] && <p className="text-xs font-semibold text-ocean-950" data-spec-line>Kartu spesifikasi: {specs[`${order.account_id}|${i.variant_id}`]}</p>}<p className="flex flex-wrap items-center gap-1 text-xs text-mute">{i.prep_label && <span className="bg-warn-50 px-1.5 py-0.5 font-semibold text-warn-600">{i.prep_label}</span>}<StorageBadge storage={i.storage_class} /> {rupiah(i.unit_price)}/{UNIT_LABEL[i.unit]}{money ? ` · modal ${rupiah(i.unit_cost)}` : ""}</p>{(i.is_catch_weight || i.photo_url) && <ItemPhoto orderId={order.id} itemId={i.id} url={i.photo_url ?? null} label={`${i.product_name} ${i.variant_label}`} canEdit={mayWeigh && order.status !== "cancelled"} />}</td>
                   <td className="py-2 text-right">{i.qty_ordered} {UNIT_LABEL[i.unit]}</td>
                   {order.has_catch_weight && (
                     <td className="py-2 text-right">
@@ -105,7 +105,7 @@ export function OrderAdmin({ order: initial, settings, accountTerms, payments = 
           </table>
           {order.has_catch_weight && !weighBlocked && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 bg-sand-100 px-4 py-3">
-              <p className="text-xs text-mute">Foto setiap ikan di atas timbangan (tombol Foto timbangan), lalu isi berat hasil timbangan (kg, boleh memakai koma) dan simpan: pelanggan melihat foto dan beratnya di halaman pesanan bersama tagihan akhir. Harga dan promo dihitung ulang; ongkos kirim tidak pernah bertambah.</p>
+              <p className="text-xs text-mute">Foto setiap ikan di atas timbangan dengan tombol Foto timbangan. Isi beratnya dalam kg (boleh memakai koma), lalu simpan. Pelanggan melihat foto dan berat di halaman pesanan, bersama tagihan akhir. Harga dan promo dihitung ulang. Ongkos kirim tidak pernah bertambah.</p>
               <button disabled={pending} onClick={saveWeights} className="btn-primary"><Scale className="h-4 w-4" /> Simpan berat dan hitung ulang</button>
             </div>
           )}
@@ -149,9 +149,9 @@ export function OrderAdmin({ order: initial, settings, accountTerms, payments = 
             </div>}
             {mayPay && order.pay_by && order.payment_status === "unpaid" && order.status !== "cancelled" && (
               <div className="mt-3 bg-warn-50 px-3 py-2.5 text-sm text-warn-600">
-                <p>Dibatalkan otomatis <b>{formatDateTime(order.pay_by)} WIB</b> bila belum dibayar. Stok dan slot pengiriman lalu dilepas.</p>
+                <p>Dibatalkan otomatis <b>{formatDateTime(order.pay_by)} WIB</b> bila belum dibayar. Stok dan tempat di jam pengiriman itu lalu dilepas.</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <a className="btn-secondary py-1.5 text-xs" target="_blank" rel="noreferrer" href={waTo(order.phone, `Halo ${order.customer_name}, pesanan Dipasaria ${order.code} sebesar ${rupiah(order.total_final ?? order.total_est)} menunggu pembayaran. Mohon selesaikan sebelum ${formatDateTime(order.pay_by)} WIB agar pesanan tidak dibatalkan otomatis. Terima kasih.`)}><MessageCircle className="h-3.5 w-3.5" /> Kirim pengingat</a>
+                  <a className="btn-secondary py-1.5 text-xs" target="_blank" rel="noreferrer" href={waTo(order.phone, `Halo ${order.customer_name}, pesanan Dipasaria ${order.code} sebesar ${rupiah(order.total_final ?? order.total_est)} menunggu pembayaran. Mohon bayar sebelum ${formatDateTime(order.pay_by)} WIB agar pesanan tidak dibatalkan otomatis. Terima kasih.`)}><MessageCircle className="h-3.5 w-3.5" /> Kirim pengingat</a>
                   <button disabled={pending} onClick={() => run(() => setOrderPayByAction(order.id, "extend"))} className="btn-secondary py-1.5 text-xs">+2 jam</button>
                   <button disabled={pending} onClick={() => run(() => setOrderPayByAction(order.id, "off"))} className="btn-secondary py-1.5 text-xs">Jangan batalkan otomatis</button>
                 </div>
@@ -167,7 +167,7 @@ export function OrderAdmin({ order: initial, settings, accountTerms, payments = 
                 </ul>
               </div>
             )}
-            <p className="mt-2 text-xs text-mute">{payments.some((p) => p.status === "paid") ? "Pembayaran QRIS atau virtual account dikonfirmasi otomatis oleh gateway: tidak perlu dicek manual." : "Tandai lunas hanya setelah dana terlihat di aplikasi bank atau QRIS merchant, bukan berdasarkan tangkapan layar."}</p>
+            <p className="mt-2 text-xs text-mute">{payments.some((p) => p.status === "paid") ? "Pembayaran QRIS atau virtual account dikonfirmasi otomatis oleh gateway. Tidak perlu dicek manual." : "Tandai lunas hanya setelah dana masuk terlihat di aplikasi bank atau QRIS merchant. Jangan berpatokan pada tangkapan layar."}</p>
           </div>
           <div className="card p-4">
             <h2 className="text-ocean-900">Pesan WhatsApp otomatis</h2>

@@ -21,7 +21,7 @@ export function RatingsReport({ ratings, products, summary }: { ratings: Rating[
   return (
     <section className="card p-5 text-sm" aria-labelledby="penilaian" id="penilaian-pelanggan">
       <h2 id="penilaian" className="text-ocean-900">Penilaian pelanggan</h2>
-      <p className="mt-1 text-xs text-mute">Diberikan pelanggan dari pesan “pesanan sudah diterima”, satu kali per pesanan, dalam 14 hari. Hanya pembeli pesanan itu yang dapat menilai.</p>
+      <p className="mt-1 text-xs text-mute">Pelanggan menilai lewat pesan “pesanan sudah diterima”: satu kali per pesanan, paling lambat 14 hari. Hanya pemesan yang dapat menilai.</p>
       {n === 0 ? <p className="mt-3 text-mute">Belum ada penilaian pada periode ini.</p> : (
         <div className="mt-4 grid gap-5 md:grid-cols-[14rem_1fr]">
           <div>
@@ -40,7 +40,7 @@ export function RatingsReport({ ratings, products, summary }: { ratings: Rating[
                     <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
                       <div className="min-w-0"><p><Stars value={r.stars} /> <Link href={`/admin/pesanan/${r.order_id}`} className="ml-1 font-semibold text-ocean-900">{r.order_code ?? r.order_id}</Link> · {r.customer_name} <span className="text-xs text-mute">· {formatDateTime(r.created_at)}</span></p>{r.comment && <p className="text-mute">“{r.comment}”</p>}
                         {r.items.filter((i) => i.stars <= 2).length > 0 && <p className="text-xs text-gold-ink">Nilai rendah: {r.items.filter((i) => i.stars <= 2).map((i) => products.find((p) => p.id === i.product_id)?.name ?? i.product_id).join(", ")}</p>}</div>
-                      {r.phone && <a className="inline-flex items-center gap-1 text-xs font-semibold text-gold-ink" target="_blank" rel="noreferrer" href={waLink(r.phone, `Halo ${r.customer_name ?? ""}, terima kasih sudah menilai pesanan ${r.order_code ?? ""}. Mohon maaf pesanan itu belum sesuai harapan. Boleh kami tahu apa yang perlu kami perbaiki?`)}><MessageCircle className="h-3.5 w-3.5" />Hubungi via WA</a>}
+                      {r.phone && <a className="inline-flex items-center gap-1 text-xs font-semibold text-gold-ink" target="_blank" rel="noreferrer" href={waLink(r.phone, `Halo ${r.customer_name ?? ""}, terima kasih sudah menilai pesanan ${r.order_code ?? ""}. Mohon maaf, pesanan itu belum sesuai harapan Anda. Boleh kami tahu apa yang perlu kami perbaiki?`)}><MessageCircle className="h-3.5 w-3.5" />Hubungi via WA</a>}
                     </li>
                   ))}
                 </ul>
@@ -86,8 +86,8 @@ export function RetentionReport({ data, days, storeName, siteUrl, mayPromote }: 
             </table>
           </div>
           <h3 className="mt-5 text-sm font-bold">Sudah lama tidak memesan</h3>
-          <p className="text-xs text-mute">Rumah tangga lebih dari 21 hari, restoran lebih dari 7 hari, atau dua kali jarak pesanan mereka yang biasa. Urut dari belanja terbesar.</p>
-          {data.quiet.length === 0 ? <p className="mt-2 text-mute">Tidak ada: semua pelanggan masih dalam jarak pesanan mereka yang biasa.</p> : (
+          <p className="text-xs text-mute">Rumah tangga lebih dari 21 hari, restoran lebih dari 7 hari, atau dua kali jarak pesanan biasanya. Diurutkan dari belanja terbesar.</p>
+          {data.quiet.length === 0 ? <p className="mt-2 text-mute">Tidak ada. Semua pelanggan masih memesan dalam jarak biasanya.</p> : (
             <ul className="mt-2 divide-y divide-line border-y border-line">
               {data.quiet.slice(0, 15).map((c) => {
                 const allowed = c.segment === "business" || ok.has(c.phone);
@@ -95,7 +95,7 @@ export function RetentionReport({ data, days, storeName, siteUrl, mayPromote }: 
                   <li key={c.key} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <div className="min-w-0"><p><b>{c.name}</b> <span className="text-xs text-mute">· {c.segment === "business" ? "restoran" : "rumah tangga"} · {c.orders} pesanan · {rupiah(c.total)}</span></p><p className="text-xs text-mute">Terakhir {formatDate(c.last, "short")} ({c.daysSince} hari lalu){c.usualGap ? ` · biasanya tiap ${c.usualGap} hari` : ""}</p></div>
                     {allowed
-                      ? <a className="inline-flex items-center gap-1 text-xs font-semibold text-gold-ink" target="_blank" rel="noreferrer" href={waLink(c.phone, `Halo ${c.name}, sudah ${c.daysSince} hari sejak pesanan terakhir Anda di ${storeName}. Ada yang bisa kami siapkan minggu ini? Tangkapan terbaru: ${siteUrl}/belanja`)}><MessageCircle className="h-3.5 w-3.5" />Sapa via WA</a>
+                      ? <a className="inline-flex items-center gap-1 text-xs font-semibold text-gold-ink" target="_blank" rel="noreferrer" href={waLink(c.phone, `Halo ${c.name}, sudah ${c.daysSince} hari sejak pesanan terakhir Anda di ${storeName}. Ada yang bisa kami siapkan minggu ini? Lihat ikan segar terbaru: ${siteUrl}/belanja`)}><MessageCircle className="h-3.5 w-3.5" />Sapa via WA</a>
                       : <span className="text-[11px] text-mute">Belum setuju menerima penawaran</span>}
                   </li>
                 );

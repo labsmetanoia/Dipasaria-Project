@@ -42,7 +42,7 @@ export default async function OrdersAdmin({ searchParams }: { searchParams: Prom
           <input name="q" defaultValue={sp.q} className="input w-48 py-1.5 text-sm" placeholder="Cari kode, nama atau nomor HP (semua tanggal)" />
         </form>
       </div>
-      {orders.length === 0 ? <Empty title="Tidak ada pesanan untuk filter ini" /> : (
+      {orders.length === 0 ? <Empty title="Tidak ada pesanan yang cocok dengan filter ini" /> : (
         <div className="card overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-sand-100 text-left text-xs text-mute">

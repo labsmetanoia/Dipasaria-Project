@@ -16,7 +16,7 @@ export default async function SourcingPage() {
       <div>
         <p className="eyebrow">Penjualan</p>
         <h1 className="text-2xl text-ocean-900">Permintaan restoran</h1>
-        <p className="max-w-3xl text-sm text-mute">Jenis atau ukuran di luar katalog yang diminta restoran dari halaman akunnya. Jawab hari ini juga: bisa (dengan harga dan tanggal) atau tidak. Jawaban tampil di akun restoran; tombol WhatsApp mengirim kata-kata yang sama.</p>
+        <p className="max-w-3xl text-sm text-mute">Jenis atau ukuran di luar katalog yang restoran minta dicarikan dari halaman akunnya. Jawab hari itu juga: bisa (sebutkan harga dan tanggal) atau tidak. Jawaban tampil di akun restoran. Tombol WhatsApp mengirim jawaban yang sama.</p>
       </div>
       <SourcingAdmin requests={requests} phones={phones} />
     </div>

@@ -34,7 +34,7 @@ export function AdminLoginForm({ demo }: { demo: boolean }) {
           </form>
         ) : (
           <div className="mt-4">
-            <p className="mb-4 text-sm text-mute">Untuk pengemas, kurir dan keuangan. Nomor Anda didaftarkan pemilik di menu Tim.</p>
+            <p className="mb-4 text-sm text-mute">Untuk pengemas, kurir, dan keuangan. Nomor Anda didaftarkan pemilik di menu Tim.</p>
             <StaffLogin />
           </div>
         )}

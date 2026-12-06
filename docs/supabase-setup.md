@@ -93,6 +93,10 @@ two variables.)
   "Daily backups"); it needs the database password from step 1.4.
 - **Limits:** 500 MB database and 1 GB file storage on the Free plan, plenty to start. The usage panel on the
   Projects page shows where you stand.
+- **Easiest update for the December 2026 release:** paste the whole of `supabase/upgrade-2026-12.sql` into a new
+  query in the SQL Editor and click **Run** once. It backs up the catalogue and settings tables first (schema
+  `backup_20261206`), runs everything below in one transaction (all or nothing), adds only the new catalogue rows,
+  and ends with a check row. `supabase/rollback-2026-12.sql` puts the catalogue text back from that backup.
 - **Updating a project created before December 2026:** in the SQL Editor, run
   `supabase/migrations/024_launch_readiness.sql`, then `supabase/migrations/025_tier1_services.sql`, then run
   `supabase/schema.sql` and `supabase/seed.sql` again, then `supabase/migrations/026_indonesian_copy.sql` (the

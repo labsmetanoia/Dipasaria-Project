@@ -48,11 +48,11 @@ export default async function ClaimsPage() {
   };
   return (
     <div className="space-y-5">
-      <div><p className="eyebrow">Garansi kesegaran</p><h1 className="text-2xl text-ocean-900">Laporan pelanggan</h1><p className="text-sm text-mute">Pelanggan melapor dengan foto dalam 2 jam setelah pesanan diterima. Keputusan Anda dikirim ke pelanggan lewat WhatsApp.</p></div>
+      <div><p className="eyebrow">Garansi kesegaran</p><h1 className="text-2xl text-ocean-900">Laporan garansi</h1><p className="text-sm text-mute">Pelanggan melapor dengan foto dalam 2 jam setelah pesanan diterima. Keputusan Anda dikirim ke pelanggan lewat WhatsApp.</p></div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="card p-4"><p className="text-xs text-mute">Menunggu keputusan</p><p className="text-2xl font-bold">{open.length}</p></div>
         <div className="card p-4"><p className="text-xs text-mute">Laporan 30 hari</p><p className="text-2xl font-bold">{recent.length}</p></div>
-        <div className="card p-4"><p className="text-xs text-mute">Biaya garansi 30 hari</p><p className="text-2xl font-bold">{rupiah(cost)}</p><p className="text-[11px] text-mute">dana kembali + nilai barang diganti</p></div>
+        <div className="card p-4"><p className="text-xs text-mute">Biaya garansi 30 hari</p><p className="text-2xl font-bold">{rupiah(cost)}</p><p className="text-[11px] text-mute">pengembalian dana + nilai barang pengganti</p></div>
         <div className="card p-4"><p className="text-xs text-mute">Terhadap penjualan</p><p className={`text-2xl font-bold ${sales30 && cost / sales30 > 0.015 ? "text-gold-ink" : ""}`}>{sales30 ? ((cost / sales30) * 100).toFixed(2).replace(".", ",") : "0"}%</p><p className="text-[11px] text-mute">anggaran 1,5%</p></div>
       </div>
       <section className="space-y-3"><h2 className="text-ocean-900">Menunggu keputusan</h2>{open.length ? open.map(card) : <p className="text-sm text-mute">Tidak ada laporan yang menunggu.</p>}</section>

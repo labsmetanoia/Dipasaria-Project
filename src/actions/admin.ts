@@ -62,7 +62,7 @@ export async function adminLogoutAction() {
 // ---- orders ----
 export async function setOrderStatusAction(id: string, status: OrderStatus, note?: string) {
   const me = await guard("orders");
-  if (status === "cancelled" && !can(me.role, "payments")) return wrap<Order>({ ok: false, error: "Membatalkan pesanan hanya oleh pemilik atau bagian keuangan (uang pelanggan ikut diurus)." });
+  if (status === "cancelled" && !can(me.role, "payments")) return wrap<Order>({ ok: false, error: "Hanya pemilik atau bagian keuangan yang dapat membatalkan pesanan, karena pembayaran pelanggan ikut diurus." });
   const repo = await getRepo();
   const open = status === "cancelled" ? await repo.listPayments(id) : [];
   const r = await repo.updateOrderStatus(id, status, note);
@@ -195,7 +195,7 @@ export async function setAvailabilityAction(productId: string, available: boolea
 export async function upsertProductAction(p: Omit<Product, "variants" | "prep_options">) {
   const me = await guard("catalogue");
   // a pre-order is paid in advance, so its products have a price known at checkout (products_campaign_fixed_price)
-  if (p.campaign_id && p.is_catch_weight) return wrap<Product>({ ok: false, error: "Produk pre-order harus berharga tetap (tidak ditimbang), agar dapat dibayar di muka." });
+  if (p.campaign_id && p.is_catch_weight) return wrap<Product>({ ok: false, error: "Produk pre-order harus berharga tetap (bukan produk timbang) agar dapat dibayar di muka." });
   const r = await (await getRepo()).upsertProduct({ ...p, campaign_id: p.campaign_id || null });
   if (r.ok) await logActivity(me, "product.save", p.name, { id: p.id || undefined, is_active: p.is_active });
   revalidatePath("/", "layout");
@@ -239,13 +239,13 @@ export async function updateSettingsAction(patch: Partial<Settings>) {
     // "20.00" is how times are written on the site; the database needs "20:00" (a wrong format would stop every checkout)
     const t = String(patch.cutoff_time).trim().replace(".", ":");
     const m = t.match(/^(\d{1,2}):(\d{2})$/);
-    if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return wrap({ ok: false as const, error: "Batas pemesanan harus berupa jam, misalnya 20:00." });
+    if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return wrap({ ok: false as const, error: "Isi batas pesan dengan jam, misalnya 20.00." });
     patch = { ...patch, cutoff_time: `${m[1].padStart(2, "0")}:${m[2]}` };
   }
   for (const k of ["min_order_retail", "min_order_business", "free_delivery_retail", "free_delivery_business", "catch_weight_buffer_pct", "max_days_ahead"] as const) {
     if (patch[k] !== undefined && (!Number.isFinite(Number(patch[k])) || Number(patch[k]) < 0)) return wrap({ ok: false as const, error: "Angka di pengaturan tidak boleh negatif." });
   }
-  if (patch.max_days_ahead !== undefined && (Number(patch.max_days_ahead) < 1 || Number(patch.max_days_ahead) > 30)) return wrap({ ok: false as const, error: "Maksimal hari pemesanan ke depan: 1–30 hari." });
+  if (patch.max_days_ahead !== undefined && (Number(patch.max_days_ahead) < 1 || Number(patch.max_days_ahead) > 30)) return wrap({ ok: false as const, error: "Maksimal hari pemesanan ke depan harus 1–30 hari." });
   if (patch.wa_events !== undefined) {
     const allowed = ["received", "invoice", "paid", "delivering", "reminder", "cancelled", "standing", "delivered", "claim", "restock"];
     patch = { ...patch, wa_events: (Array.isArray(patch.wa_events) ? patch.wa_events : []).filter((k) => allowed.includes(k)) };
@@ -274,7 +274,7 @@ export async function updateSettingsAction(patch: Partial<Settings>) {
   if (patch.legal_name !== undefined) patch = { ...patch, legal_name: String(patch.legal_name ?? "").trim().slice(0, 120) || null };
   if (patch.nib !== undefined) {
     const n = String(patch.nib ?? "").replace(/\D/g, "");
-    if (n && n.length !== 13) return wrap({ ok: false as const, error: "NIB terdiri dari 13 angka." });
+    if (n && n.length !== 13) return wrap({ ok: false as const, error: "NIB harus 13 angka." });
     patch = { ...patch, nib: n || null };
   }
   if (patch.legal_address !== undefined) patch = { ...patch, legal_address: String(patch.legal_address ?? "").trim().slice(0, 300) || null };
@@ -286,7 +286,7 @@ export async function updateSettingsAction(patch: Partial<Settings>) {
   if (patch.notify_channels !== undefined) patch = { ...patch, notify_channels: cleanChannels(patch.notify_channels) };
   if (patch.wa_cost_idr !== undefined) {
     const c = Math.round(Number(patch.wa_cost_idr));
-    if (!Number.isFinite(c) || c < 0 || c > 100000) return wrap({ ok: false as const, error: "Biaya per pesan WhatsApp harus 0–100.000 rupiah." });
+    if (!Number.isFinite(c) || c < 0 || c > 100000) return wrap({ ok: false as const, error: "Biaya per pesan WhatsApp harus Rp0–Rp100.000." });
     patch = { ...patch, wa_cost_idr: c };
   }
   if (patch.terms_grace_days !== undefined) {
@@ -306,7 +306,7 @@ export async function upsertAreaAction(a: DeliveryArea) {
   const me = await guard(null);
   // a shared drop point (apartment tower, office lobby) needs its building address before it can be switched on
   const drop = a.drop_address === null || a.drop_address === undefined ? null : String(a.drop_address).trim().slice(0, 300);
-  if (drop !== null && a.is_active && drop.length < 5) return wrap<DeliveryArea>({ ok: false, error: "Isi alamat gedung titik antar sebelum mengaktifkannya." });
+  if (drop !== null && a.is_active && drop.length < 5) return wrap<DeliveryArea>({ ok: false, error: "Isi alamat gedung titik antar bersama sebelum mengaktifkannya." });
   const r = await (await getRepo()).upsertArea({ ...a, drop_address: drop });
   if (r.ok) await logActivity(me, "area.save", a.name, { fee: a.fee, active: a.is_active, ...(drop !== null ? { drop_address: drop } : {}) });
   revalidatePath("/", "layout");
@@ -458,7 +458,7 @@ export async function setWeeklyContentsAction(productId: string, text: string, t
 export async function sendBriefAction(date: string): Promise<ActionResult<{ sent: boolean }>> {
   await guard(null);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return { ok: false, error: "Tanggal tidak valid." };
-  if (!process.env.ALERT_WEBHOOK_URL) return { ok: false, error: "Chat peringatan belum diatur: isi ALERT_WEBHOOK_URL (lihat README, bagian Protection and monitoring)." };
+  if (!process.env.ALERT_WEBHOOK_URL) return { ok: false, error: "Chat peringatan belum diatur. Isi ALERT_WEBHOOK_URL (lihat README, bagian Protection and monitoring)." };
   const brief = await buildBrief(await getRepo(), date);
   await alert(brief.text);
   return { ok: true, data: { sent: true } };
@@ -594,7 +594,7 @@ export async function uploadItemPhotoAction(orderId: string, itemId: string, dat
   const repo = await getRepo();
   const order = await repo.getOrder(String(orderId));
   const item = order?.items.find((i) => i.id === String(itemId));
-  if (!order || !item) return { ok: false, error: "Item pesanan tidak ditemukan." };
+  if (!order || !item) return { ok: false, error: "Baris pesanan tidak ditemukan." };
   if (order.status === "cancelled") return { ok: false, error: "Pesanan ini sudah dibatalkan." };
   let file: { path: string; url: string | null } | null = null;
   if (dataUrl !== null) {
@@ -635,11 +635,11 @@ export async function setOrderTempsAction(orderId: string, packed: string, dispa
 export async function addSupplierDocumentAction(d: { supplier: string; kind: SupplierDocument["kind"]; number: string; valid_until: string | null; file_name: string; dataUrl: string }): Promise<ActionResult<SupplierDocument>> {
   const me = await guard("packing");
   const supplier = String(d.supplier ?? "").trim();
-  if (supplier.length < 2 || supplier.length > 80) return { ok: false, error: "Nama pemasok: 2–80 karakter, sama seperti di Belanja subuh." };
+  if (supplier.length < 2 || supplier.length > 80) return { ok: false, error: "Nama pemasok harus 2–80 karakter dan sama dengan nama di Belanja subuh." };
   if (!["halal", "nkv", "other"].includes(d.kind)) return { ok: false, error: "Jenis dokumen tidak valid." };
   if (d.valid_until && !/^\d{4}-\d{2}-\d{2}$/.test(d.valid_until)) return { ok: false, error: "Tanggal berlaku tidak valid." };
   const bytes = fromDataUrl(d.dataUrl, 2_000_000);
-  if (!bytes) return { ok: false, error: "File maksimal 2 MB." };
+  if (!bytes) return { ok: false, error: "Ukuran file maksimal 2 MB." };
   const mime = sniffMime(bytes);
   if (!mime) return { ok: false, error: "File harus PDF, JPG, PNG atau WebP." };
   const name = String(d.file_name ?? "").replace(/[^\w.\- ]/g, "_").slice(0, 80) || "dokumen";

@@ -27,7 +27,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><p className="eyebrow">Laporan</p><h1 className="text-2xl text-ocean-900">Penjualan dan margin</h1><p className="text-sm text-mute">Tiga angka penentu bisnis ini: margin kotor di atas 12%, susut di bawah 4%, kas tertagih dalam 7 hari.</p></div>
+        <div><p className="eyebrow">Laporan</p><h1 className="text-2xl text-ocean-900">Penjualan dan margin</h1><p className="text-sm text-mute">Tiga angka penentu bisnis ini: margin kotor di atas 12%, susut di bawah 4%, dan uang tertagih dalam 7 hari.</p></div>
         <form className="flex items-end gap-2 text-sm">
           <label><span className="label">Dari</span><input type="date" name="from" defaultValue={from} className="input py-1.5" /></label>
           <label><span className="label">Sampai</span><input type="date" name="to" defaultValue={to} className="input py-1.5" /></label>
@@ -50,8 +50,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           )}
         </div>
         <div className="card p-5 text-sm">
-          <h2 className="text-ocean-900">Garansi kesegaran</h2>
-          <p className="mt-2">{inRange.length} laporan · {inRange.filter((c) => c.status === "open").length} menunggu · pengembalian disetujui {rupiah(refunds)}</p>
+          <h2 className="text-ocean-900">Laporan garansi</h2>
+          <p className="mt-2">{inRange.length} laporan · {inRange.filter((c) => c.status === "open").length} menunggu · pengembalian dana disetujui {rupiah(refunds)}</p>
           <p className="text-xs text-mute">Rincian dan keputusan di menu Garansi.</p>
         </div>
         <div className="card p-5 text-sm md:col-span-2" data-refund-report>

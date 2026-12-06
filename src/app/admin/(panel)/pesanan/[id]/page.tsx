@@ -55,7 +55,7 @@ export default async function OrderAdminPage({ params }: { params: Promise<{ id:
           );
         })}
       </ul>
-      {packing ? <TempInputs orderId={o.id} packed={o.temp_packed ?? null} dispatch={o.temp_dispatch ?? null} /> : <p className="mt-2 text-sm text-mute">Suhu inti: kemas {o.temp_packed ?? "—"} °C · berangkat {o.temp_dispatch ?? "—"} °C</p>}
+      {packing ? <TempInputs orderId={o.id} packed={o.temp_packed ?? null} dispatch={o.temp_dispatch ?? null} /> : <p className="mt-2 text-sm text-mute">Suhu inti: dikemas {o.temp_packed ?? "—"} °C · berangkat {o.temp_dispatch ?? "—"} °C</p>}
       {trace.docs.length > 0 && <ul className="mt-3 space-y-0.5 text-xs">{trace.docs.map((d) => <li key={d.id}><a href={d.href} target="_blank" rel="noreferrer" className="text-gold-ink underline">{d.label}</a></li>)}</ul>}
       <p className="mt-2 text-xs text-mute">Lot terisi otomatis bila produk hanya punya satu lot pada tanggal kirim, paling lambat saat pesanan berangkat. Pilih lot bila ada beberapa.</p>
     </div>

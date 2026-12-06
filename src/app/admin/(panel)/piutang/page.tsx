@@ -27,12 +27,12 @@ export default async function ReceivablesPage() {
       <div>
         <p className="eyebrow">Piutang restoran</p>
         <h1 className="text-2xl text-ocean-900">Tagihan tempo</h1>
-        <p className="text-sm text-mute">Siapa berutang berapa, sejak kapan. Catat setiap transfer di halaman restoran: pembayaran dicocokkan ke tagihan paling lama lebih dulu.</p>
+        <p className="text-sm text-mute">Siapa berutang berapa, dan sejak kapan. Catat setiap transfer di halaman restoran. Pembayaran dipakai untuk melunasi tagihan terlama lebih dulu.</p>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="card p-4"><p className="text-xs text-mute">Total piutang</p><p className="text-2xl font-bold">{rupiah(total)}</p><p className="text-[11px] text-mute">termasuk pesanan yang belum dikirim</p></div>
         <div className="card p-4"><p className="text-xs text-mute">Lewat jatuh tempo</p><p className={`text-2xl font-bold ${overdue ? "text-gold-ink" : ""}`}>{rupiah(overdue)}</p><p className="text-[11px] text-mute">{rows.filter((r) => r.l.overdue > 0).length} restoran</p></div>
-        <div className="card p-4"><p className="text-xs text-mute">Diterima 30 hari</p><p className="text-2xl font-bold">{rupiah(received)}</p></div>
+        <div className="card p-4"><p className="text-xs text-mute">Diterima 30 hari terakhir</p><p className="text-2xl font-bold">{rupiah(received)}</p></div>
         <div className="card p-4"><p className="text-xs text-mute">Saldo kredit restoran</p><p className="text-2xl font-bold">{rupiah(credit)}</p><p className="text-[11px] text-mute">kelebihan bayar, dipakai otomatis</p></div>
       </div>
 
@@ -61,7 +61,7 @@ export default async function ReceivablesPage() {
                 <td className="px-4 py-3 text-right text-xs">{a.credit_limit === null ? <span className="text-mute">Tanpa batas</span> : <>{rupiah(a.credit_limit)}<span className="block text-mute">sisa {rupiah(l.available ?? 0)}</span></>}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={BUCKETS.length + 4} className="px-4 py-6 text-center text-mute">Belum ada restoran dengan tempo.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={BUCKETS.length + 4} className="px-4 py-6 text-center text-mute">Belum ada restoran dengan bayar tempo.</td></tr>}
           </tbody>
           {rows.length > 1 && (
             <tfoot className="border-t-2 border-ink text-sm font-bold">
@@ -76,7 +76,7 @@ export default async function ReceivablesPage() {
           )}
         </table>
       </section>
-      <p className="text-xs text-mute">Umur piutang dihitung dari tanggal jatuh tempo (tanggal kirim + tempo). Restoran yang tagihannya lewat jatuh tempo lebih dari {settings.terms_grace_days} hari tidak dapat memesan dengan tempo sampai tagihan itu dilunasi; ubah toleransi di Pengaturan.</p>
+      <p className="text-xs text-mute">Umur piutang dihitung dari tanggal jatuh tempo (tanggal kirim + tempo). Restoran yang tagihannya lewat jatuh tempo lebih dari {settings.terms_grace_days} hari tidak dapat memesan dengan bayar tempo sampai tagihan itu lunas. Ubah toleransi di Pengaturan.</p>
     </div>
   );
 }

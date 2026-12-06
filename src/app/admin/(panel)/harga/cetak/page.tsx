@@ -41,9 +41,9 @@ export default async function PriceListPage({ searchParams }: { searchParams: Pr
         {sp.note && <p className="mt-4 bg-sand-50 px-3 py-2">{String(sp.note).slice(0, 200)}</p>}
         <footer className="mt-5 border-t border-line pt-3 text-xs text-mute">
           {version === "business"
-            ? <p>Harga grosir untuk akun bisnis, berlaku hari ini; harga kontrak Anda tetap berlaku bila ada. Pesan sebelum pukul {settings.cutoff_time.replace(":", ".")} WIB untuk pengiriman dapur 05.00–08.00 besok. Minimal pesanan {rupiah(settings.min_order_business)}.</p>
+            ? <p>Harga grosir untuk akun bisnis, berlaku hari ini. Bila Anda punya harga kontrak, harga kontrak itu tetap berlaku. Pesan sebelum pukul {settings.cutoff_time.replace(":", ".")} WIB untuk pengiriman ke dapur besok pukul 05.00–08.00. Minimal pesanan {rupiah(settings.min_order_business)}.</p>
             : <p>Harga berlaku hari ini. Pesan sebelum pukul {settings.cutoff_time.replace(":", ".")} WIB, diantar besok. Gratis ongkos kirim mulai {rupiah(settings.free_delivery_retail)}.</p>}
-          <p className="mt-1">Produk ditimbang ditagih sesuai berat setelah disiapkan.</p>
+          <p className="mt-1">Produk timbang ditagih sesuai beratnya setelah disiapkan.</p>
         </footer>
       </article>
     </div>

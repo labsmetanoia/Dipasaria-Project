@@ -19,7 +19,7 @@ export default async function DocumentsPage() {
       <div>
         <p className="eyebrow">Mutu</p>
         <h1 className="text-2xl text-ocean-900">Dokumen pemasok</h1>
-        <p className="max-w-3xl text-sm text-mute">Sertifikat halal, NKV dan dokumen lain dari pemasok, dengan masa berlakunya. Faktur menautkan dokumen pemasok dari lot yang dikirim, dan restoran dapat membukanya tanpa masuk. Ringkasan pagi mengingatkan 30 hari sebelum dokumen kedaluwarsa.</p>
+        <p className="max-w-3xl text-sm text-mute">Sertifikat halal, NKV, dan dokumen lain dari pemasok, beserta masa berlakunya. Faktur memuat tautan ke dokumen pemasok untuk lot yang dikirim, dan restoran dapat membukanya tanpa masuk ke akun. Ringkasan pagi mengingatkan 30 hari sebelum dokumen kedaluwarsa.</p>
       </div>
       <SupplierDocs docs={docs.map((d) => ({ ...d, href: docHref(d.id) }))} suppliers={suppliers} today={today} />
     </div>

@@ -17,7 +17,7 @@ export function StandingRunner({ defaultDate }: { defaultDate: string }) {
   return (
     <div className="card p-5">
       <p className="font-semibold text-ocean-900">Proses pesanan rutin</p>
-      <p className="mt-1 text-sm text-mute">Berjalan otomatis setiap hari pukul 19.45 WIB untuk pengiriman esok hari. Gunakan tombol ini untuk memproses lebih awal atau mengulang yang gagal; pesanan yang sudah dibuat tidak akan digandakan. Kotak mingguan rumah tangga ikut diproses untuk tanggal ini dan satu hari sesudahnya.</p>
+      <p className="mt-1 text-sm text-mute">Berjalan otomatis setiap hari pukul 19.45 WIB untuk pengiriman besok. Pakai tombol ini untuk memproses lebih awal atau mengulang yang gagal. Pesanan yang sudah dibuat tidak akan dibuat dua kali. Kotak mingguan rumah tangga ikut diproses untuk tanggal ini dan sehari sesudahnya.</p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="block"><span className="label">Tanggal pengiriman</span><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <button type="button" disabled={pending} onClick={() => start(async () => { setErr(null); const r = await runStandingOrdersAction(date); if (r.ok) setOut(r.data); else setErr(r.error); })} className="btn-primary">
