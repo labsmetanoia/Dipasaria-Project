@@ -1609,7 +1609,8 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await desk.getByLabel("Jumlah").fill("3 ekor");
   await desk.getByRole("button", { name: "Kirim permintaan" }).click();
   await tb.waitForSelector("text=Terkirim");
-  check((await tb.locator('[data-sourcing-request="open"]').count()) >= 1, "a restaurant can ask for a species outside the range");
+  // the list re-renders after the page refreshes, a moment after the confirmation
+  check(Boolean(await tb.waitForSelector('[data-sourcing-request="open"]', { timeout: 10000 }).catch(() => null)), "a restaurant can ask for a species outside the range");
 
   // the owner answers; the restaurant reads the answer on its account
   await ta.goto(BASE + "/admin/permintaan", { waitUntil: "networkidle" });
