@@ -19,7 +19,7 @@ export default async function AdminGiftsPage() {
       <div>
         <p className="eyebrow">Pesanan</p>
         <h1 className="text-2xl text-ocean-900">Hadiah perusahaan</h1>
-        <p className="max-w-3xl text-sm text-mute">Satu hadiah ke banyak penerima: perusahaan membuatnya sendiri dari akun bisnisnya (Akun → Kirim hadiah ke banyak penerima), atau Anda membuatnya di sini dari daftar yang mereka kirim. Setiap penerima menjadi pesanan hadiah sendiri; semuanya dibuat sekaligus atau tidak sama sekali.</p>
+        <p className="max-w-3xl text-sm text-mute">Satu hadiah ke banyak penerima: perusahaan membuatnya sendiri dari akun bisnisnya (Akun → Kirim hadiah ke banyak penerima), atau Anda membuatnya di sini dari daftar yang mereka kirim. Setiap penerima menjadi satu pesanan hadiah. Semua pesanan dibuat sekaligus, atau tidak ada yang dibuat sama sekali.</p>
       </div>
       <div className="card overflow-x-auto p-0">
         <table className="w-full min-w-[640px] text-sm" data-gift-batches>

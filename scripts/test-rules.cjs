@@ -454,6 +454,76 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
   const seedYields = (await repo.getProducts()).flatMap((p) => p.prep_options).map((o) => Y.yieldFromNote(o.note, o.note_en)).filter(Boolean);
   check(seedYields.length >= 4 && seedYields.every((v) => v >= 30 && v <= 70), "the catalogue's fillet notes give yields for the calculator: " + seedYields.join(", "));
 
+  // ---------- launch-readiness fixes (assessment of 5 Dec 2026) ----------
+  {
+  const SRCH = await jiti.import("../src/lib/search.ts");
+  const all = await repo.getProducts();
+  const names = (q) => SRCH.searchProducts(all, q).map((p) => p.name);
+  check(names("salmon fillet").includes("Fillet Salmon Beku"), "search: word order does not matter (salmon fillet finds Fillet Salmon Beku)");
+  check(names("bambangan")[0]?.startsWith("Kakap Merah"), "search: an alias finds its fish first (bambangan → kakap merah)");
+  check(names("kakaap").some((n) => n.startsWith("Kakap")) && names("udnag").length > 0, "search: a small typo is forgiven");
+  check(names("udang")[0].toLowerCase().includes("udang") && names("fillet").slice(0, 3).every((n) => /fillet/i.test(n)), "search: products named after the query rank before ones that only mention it");
+  check(names("zzqx kakap").length === 0 && SRCH.searchProducts(all, " ").length === 0, "search: every word must match; an empty query finds nothing");
+  const ORL = await jiti.import("../src/lib/orderRules.ts");
+  check(ORL.gradeMinimum({ label: "1–2 kg/ekor", unit: "kg", step_qty: 0.5 }) === 1 && ORL.gradeMinimum({ label: "600–900 g/fish", unit: "kg", step_qty: 0.5 }) === 1 && ORL.gradeMinimum({ label: "500–800 g/ekor", unit: "kg", step_qty: 0.5 }) === 0.5 && ORL.gradeMinimum({ label: "3–5 kg/ekor", unit: "kg", step_qty: 0.5 }) === 3, "grade minimum: one fish at the lower size bound, rounded up to the step");
+  check(ORL.gradeMinimum({ label: "40–50 ekor/kg", unit: "kg", step_qty: 0.5 }) === null && ORL.gradeMinimum({ label: "1 ekor (0,9–1,1 kg)", unit: "pack", step_qty: 1 }) === null, "grade minimum: counts per kg and packs are not per-fish grades");
+  const badSizes = all.flatMap((p) => p.variants.map((v) => ({ p, v }))).filter(({ v }) => ORL.gradeMinimumError(v) !== null);
+  check(badSizes.length === 0, "every seeded size can be delivered as whole fish" + (badSizes.length ? ": " + badSizes.map(({ p, v }) => `${p.name} ${v.label}`).join(", ") : ""));
+  check(ORL.gradeMinimumError({ label: "1–2 kg/ekor", unit: "kg", step_qty: 0.5, min_qty: 0.5 }) !== null, "saving half a 1–2 kg fish as the minimum is refused");
+  const sun = { ...(await repo.getSettings()), closed_weekdays: [7], max_days_ahead: 7 };
+  const open = availableDates(sun, { date: "2026-12-04", minutesOfDay: 600 });
+  check(open.length === 6 && !open.includes("2026-12-06") && open[0] === "2026-12-05", "closed Sunday: never offered at checkout, Saturday still is");
+  check(addDays("2026-12-05", 1) === "2026-12-06" && (await jiti.import("../src/lib/format.ts")).firstOpenDay("2026-12-06", [7]) === "2026-12-07", "the header's next delivery day skips a closed Sunday");
+  const CUR = await jiti.import("../src/lib/curated.ts");
+  const box = { curated: true, weekly_contents: "Kakap, udang", weekly_contents_at: new Date(Date.now() - 2 * 86400000).toISOString() };
+  check(CUR.contentsCurrent(box) && !CUR.contentsCurrent({ ...box, weekly_contents: " " }) && !CUR.contentsCurrent({ ...box, weekly_contents_at: new Date(Date.now() - 8 * 86400000).toISOString() }) && CUR.contentsCurrent({ curated: false }), "trader's pick: orderable only with this week's contents written (under 7 days old)");
+  const FMT = await jiti.import("../src/lib/format.ts");
+  check(FMT.isPlaceholderWhatsApp("6281100000000") && FMT.isPlaceholderWhatsApp("+62 811-0000-0000") && FMT.isPlaceholderWhatsApp("") && !FMT.isPlaceholderWhatsApp("6281234567890"), "the seed's WhatsApp number counts as not set; a real number does not");
+  const SL = await repo.getSlots({ includeInactive: true });
+  check(FMT.slotWindows(SL, "retail") === "10.00–13.00 atau 15.00–18.00" && FMT.slotWindows(SL.map((x) => x.id === "s_sore" ? { ...x, is_active: false } : x), "retail") === "10.00–13.00" && FMT.slotWindows(SL, "business", "en") === "05:00–08:00 or 10:00–13:00", "delivery windows on the site follow the slots switched on (pilot: one household window)");
+
+  }
+  { // ---- Tier 1 services: weekly price bands, spec cards, sourcing desk, shared drop points ----
+    const DP = await jiti.import("../src/lib/dailyPrice.ts");
+    check(DP.bandEnd("2026-12-07") === "2026-12-13" && DP.bandEnd("2026-12-12") === "2026-12-13" && DP.bandEnd("2026-12-06") === "2026-12-13", "a weekly band set Monday to Saturday ends that Sunday; set on a Sunday, it covers the new week");
+    check(DP.bandUntil({ business_price_until: "2026-12-13" }, "2026-12-13") === "2026-12-13" && DP.bandUntil({ business_price_until: "2026-12-13" }, "2026-12-14") === null && DP.bandUntil({ business_price_until: null }, "2026-12-10") === null, "a band holds through its last day and lapses after it");
+    const bv = { name: "Kakap", price_business: 92000, business_price_until: "2026-12-13" };
+    const bc = { variant_id: "v", cost: 70000, price_retail: 115000, price_business: 95000 };
+    check(DP.bandBreakError(bc, bv, "2026-12-09", "") !== null && DP.bandBreakError(bc, bv, "2026-12-09", "cuaca ekstrem, lelang sepi") === null, "raising a restaurant price fixed for the week needs a reason");
+    check(DP.bandBreakError({ ...bc, price_business: 92000, lock: false }, bv, "2026-12-09", "") !== null && DP.bandBreakError({ ...bc, price_business: 92000 }, bv, "2026-12-09", "") === null, "ending a band early needs a reason; changing only the cost or household price does not");
+    check(DP.bandBreakError(bc, bv, "2026-12-14", "") === null, "after Sunday the price follows the day again");
+    const rows = DP.priceRows([{ ...(await repo.getProducts({ includeCost: true }))[0] }], [], { target_margin_retail: 20, target_margin_business: 12, price_band_buffer: 3 }, "2026-12-09");
+    check(rows.length > 0 && rows.every((r) => r.suggest_band >= r.suggest_business), "the weekly suggestion keeps a buffer above the daily wholesale suggestion");
+
+    const SP = await jiti.import("../src/lib/specs.ts");
+    const kakap = (await repo.getProducts()).find((p) => p.id === "p_kakap");
+    const card = SP.cleanSpec({ account_id: "ba_bahari", variant_id: "v_kakap_l", prep_option_id: "pp_kakap_porsi", portion_g: "150", packing: " Vakum per 1 kg ", note: "" });
+    check(card.portion_g === 150 && card.packing === "Vakum per 1 kg" && SP.specError(card, kakap) === null, "a spec card with a cut, a portion weight and packing is valid");
+    check(SP.specLine(card, kakap) === "Fillet porsi · porsi 150 g · Vakum per 1 kg", "the spec card reads as one line for the packer");
+    check(SP.specError({ ...card, prep_option_id: "pp_udang_kupas" }, kakap) !== null && SP.specError({ ...card, portion_g: 5 }, kakap) !== null && SP.specError({ ...card, prep_option_id: null, portion_g: null, packing: "", note: "" }, kakap) !== null, "a card refuses another product's cut, a 5 g portion, or nothing at all");
+    const saved1 = await repo.saveAccountSpec(card), saved2 = await repo.saveAccountSpec({ ...card, portion_g: 180 });
+    const cards = await repo.listAccountSpecs("ba_bahari");
+    check(saved1.ok && saved2.ok && cards.length === 1 && cards[0].portion_g === 180, "saving a card for the same restaurant and size replaces it");
+    check(SP.specLines(cards, [kakap])["ba_bahari|v_kakap_l"].includes("porsi 180 g"), "order lines find their restaurant's card");
+    await repo.deleteAccountSpec(cards[0].id);
+
+    const SR = await jiti.import("../src/lib/sourcing.ts");
+    const today = nowJakarta().date;
+    const ask = SR.cleanSourcing({ item: "Kerapu macan 1,5–2 kg", qty: "3 ekor", needed_by: addDays(today, 3), note: "" });
+    check(SR.sourcingError(ask, today) === null && SR.sourcingError({ ...ask, item: "ab" }, today) !== null && SR.sourcingError({ ...ask, needed_by: today }, today) !== null && SR.sourcingError({ ...ask, needed_by: addDays(today, 90) }, today) !== null, "a sourcing request needs a species and a date from tomorrow up to 60 days ahead");
+    check(SR.answerError("offered", "") !== null && SR.answerError("offered", "Bisa, Rp185.000/kg, kirim Jumat") === null && SR.answerError("closed", "") === null && SR.answerError("open", "x") !== null, "an offer or a refusal always says something; closing needs no words");
+    const req = await repo.createSourcingRequest({ account_id: "ba_bahari", ...ask });
+    const ans = req.ok ? await repo.answerSourcingRequest(req.data.id, "offered", "Bisa, Rp185.000/kg, kirim Jumat") : req;
+    const open = await repo.listSourcingRequests({ status: "open" });
+    const mine = await repo.listSourcingRequests({ accountId: "ba_bahari" });
+    check(ans.ok && ans.data.answered_at !== null && !open.some((r) => r.id === ans.data.id) && mine[0].account_name && mine[0].reply.startsWith("Bisa"), "an answered request leaves the open list and shows its reply to the restaurant");
+
+    await repo.upsertArea({ id: "a_drop_test", name: "Titik antar: Apartemen Uji", fee: 5000, is_active: true, sort: 9, drop_address: "Apartemen Uji, lobi Tower A, Jl. Boulevard 1" });
+    const dropOrder = await repo.placeOrder({ lines: [{ product_id: "p_salmon", variant_id: "v_salmon", qty: 3, prep_option_id: null }], customer_name: "Ibu Lobi", phone: "081377770095", address: "Tower B unit 12-05", area_id: "a_drop_test", delivery_date: availableDates(await repo.getSettings(), nowJakarta())[0], slot_id: "s_pagi", payment_method: "qris" }, null);
+    check(dropOrder.ok && dropOrder.data.address === "Apartemen Uji, lobi Tower A, Jl. Boulevard 1 · Tower B unit 12-05" && dropOrder.data.area_name.startsWith("Titik antar"), "an order to a shared drop point goes to the building, with the customer's unit added");
+    check(dropOrder.ok && dropOrder.data.delivery_fee === (dropOrder.data.subtotal_est >= (await repo.getSettings()).free_delivery_retail ? 0 : 5000), "a drop point charges its own (lower) fee below the free-delivery threshold");
+    await repo.upsertArea({ id: "a_drop_test", name: "Titik antar: Apartemen Uji", fee: 5000, is_active: false, sort: 9, drop_address: "Apartemen Uji, lobi Tower A, Jl. Boulevard 1" });
+  }
   console.log(fails ? `\n${fails} FAILURES` : `\nALL RULES CHECKS PASSED (${oks})`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

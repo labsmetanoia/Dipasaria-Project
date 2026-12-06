@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ClipboardList, ShoppingBasket, Route, Package, Users, Tag, Settings, BarChart3, LogOut, ExternalLink, Repeat, Activity, MessageCircle, ShieldCheck, Wallet, CalendarHeart, FileSignature, TrendingUp, FileCheck2, UsersRound, History, MessageSquareText, Gift } from "lucide-react";
+import { LayoutDashboard, ClipboardList, ShoppingBasket, Route, Package, Users, Tag, Settings, BarChart3, LogOut, ExternalLink, Repeat, Activity, MessageCircle, ShieldCheck, Wallet, CalendarHeart, FileSignature, TrendingUp, FileCheck2, UsersRound, History, MessageSquareText, Gift, PackageSearch } from "lucide-react";
 import { Logo, LogoMark } from "@/components/Logo";
 import { adminLogoutAction } from "@/actions/admin";
 import { ROLE_LABEL, can, sectionCap, type Role } from "@/lib/roles";
@@ -20,6 +20,7 @@ const ALL_NAV = [
   { href: "/admin/dokumen", label: "Dokumen pemasok", Icon: FileCheck2, UsersRound, History },
   { href: "/admin/whatsapp", label: "Pesan WA", Icon: MessageCircle },
   { href: "/admin/pelanggan", label: "Pelanggan", Icon: Users },
+  { href: "/admin/permintaan", label: "Permintaan restoran", Icon: PackageSearch },
   { href: "/admin/piutang", label: "Piutang", Icon: Wallet },
   { href: "/admin/musim", label: "Pre-order musiman", Icon: CalendarHeart },
   { href: "/admin/penawaran", label: "Penawaran harga", Icon: FileSignature },
@@ -54,7 +55,7 @@ export function AdminShell({ children, demo, user }: { children: React.ReactNode
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        {demo && <div className="no-print bg-warn-600 px-3 py-1 text-center text-[11px] font-semibold text-white">Mode demo · tanpa Supabase; data contoh tersimpan di memori dan akan hilang saat server dimulai ulang</div>}
+        {demo && <div className="no-print bg-warn-600 px-3 py-1 text-center text-[11px] font-semibold text-white">Mode demo tanpa Supabase. Data contoh disimpan di memori dan hilang saat server dimulai ulang.</div>}
         <header className="no-print flex items-center justify-between border-b border-line bg-white px-4 py-3 md:hidden">
           <div className="flex items-center gap-2"><LogoMark className="h-7 w-7" tile /><span className="font-display text-[17px] font-extrabold uppercase tracking-[0.1em] text-ocean-950">Panel pengelola</span></div>
           <div className="flex items-center gap-1">
@@ -64,8 +65,8 @@ export function AdminShell({ children, demo, user }: { children: React.ReactNode
             <form action={adminLogoutAction}><button aria-label={`Keluar (${user.name})`} className="rounded-lg p-2 text-ink/60"><LogOut className="h-4 w-4" /></button></form>
           </div>
         </header>
-        <main className="flex-1 px-4 py-5 pb-24 md:px-8 md:py-8 md:pb-10">{children}</main>
-        <nav aria-label="Menu cepat" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-safe backdrop-blur md:hidden">
+        <main className="flex-1 px-4 py-5 pb-[calc(6rem+var(--badge-space,0px))] md:px-8 md:py-8 md:pb-10">{children}</main>
+        <nav aria-label="Menu cepat" style={{ paddingBottom: "calc(var(--safe-bottom) + 0.5rem + var(--badge-space, 0px))" }} className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur md:hidden">
           <ul className="grid" style={{ gridTemplateColumns: `repeat(${Math.max(MOBILE.length, 1)}, minmax(0, 1fr))` }}>
             {NAV.filter((n) => MOBILE.includes(n.href)).map(({ href, label, Icon, exact }) => (
               <li key={href}><Link href={href} className={`flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium ${active(href, exact) ? "text-ocean-900" : "text-mute"}`}><Icon className="h-5 w-5" />{label}</Link></li>

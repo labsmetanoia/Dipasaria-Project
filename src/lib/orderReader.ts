@@ -106,18 +106,18 @@ export function resolveDraft(raw: RawDraft, products: Product[], dates: string[]
       else {
         if (qty > 1000) { flags.push("Jumlah tidak wajar: periksa lagi."); }
         const r = roundQty(Math.max(qty, variant.min_qty), variant);
-        if (r !== qty) flags.push(`Jumlah disesuaikan dari ${String(qty).replace(".", ",")} ke ${String(r).replace(".", ",")} ${UNIT_LABEL[variant.unit] ?? variant.unit} (minimal ${variant.min_qty}, kelipatan ${variant.step_qty}).`);
+        if (r !== qty) flags.push(`Jumlah disesuaikan dari ${String(qty).replace(".", ",")} menjadi ${String(r).replace(".", ",")} ${UNIT_LABEL[variant.unit] ?? variant.unit} (minimal ${variant.min_qty}, kelipatan ${variant.step_qty}).`);
         qty = r;
       }
-      if (prep && !product.prep_options.some((o) => o.id === prep)) { flags.push("Cara penyiapan tidak cocok dengan produk ini: dikosongkan."); prep = null; }
+      if (prep && !product.prep_options.some((o) => o.id === prep)) { flags.push("Cara penyiapan tidak cocok dengan produk ini, jadi dikosongkan."); prep = null; }
     }
     if (l.unsure) flags.push(l.question?.trim() ? l.question.trim().slice(0, 200) : "Pembaca tidak yakin: periksa produk dan jumlahnya.");
     lines.push({ source: String(l.source ?? "").slice(0, 200), variant_id: product && variant ? variant.id : null, qty, prep_option_id: product ? prep ?? null : null, flags });
   }
   let date: string | null = raw.delivery_date && ISO.test(raw.delivery_date) ? raw.delivery_date : null;
   let date_flag: string | null = null;
-  if (!date) { date = dates[0] ?? null; date_flag = "Tanggal kirim tidak disebut: diisi tanggal terdekat. Periksa."; }
-  else if (!dates.includes(date)) { date_flag = `Tanggal ${date} tidak bisa dipilih (lewat batas pesan atau terlalu jauh): diganti tanggal terdekat.`; date = dates[0] ?? null; }
+  if (!date) { date = dates[0] ?? null; date_flag = "Tanggal kirim tidak disebut, jadi diisi tanggal terdekat. Periksa lagi."; }
+  else if (!dates.includes(date)) { date_flag = `Tanggal ${date} tidak bisa dipilih (lewat batas pesan atau terlalu jauh), jadi diganti tanggal terdekat.`; date = dates[0] ?? null; }
   return {
     lines,
     delivery_date: date,

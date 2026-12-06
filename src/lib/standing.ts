@@ -2,18 +2,14 @@
 import type { BoxInput, BusinessAccount, CustomerAddress, DeliveryArea, DeliverySlot, PaymentMethod, Product, Settings, StandingOrder, StandingOrderInput, StandingOrderRun } from "./types";
 import { lineTotal, quote, roundQty, unitPrice } from "./pricing";
 import type { Repo, Result } from "./data/repo";
-import { addDays, nowJakarta } from "./format";
+import { addDays, isoWeekday, nowJakarta } from "./format";
 
 export const WEEKDAYS = {
   id: ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"],
   en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
 } as const;
 
-/** ISO weekday (1 = Monday … 7 = Sunday) of a YYYY-MM-DD date. */
-export function isoWeekday(date: string): number {
-  const d = new Date(`${date}T12:00:00Z`).getUTCDay();
-  return d === 0 ? 7 : d;
-}
+export { isoWeekday } from "./format";
 
 type Schedule = Pick<StandingOrder, "weekdays"> & Partial<Pick<StandingOrder, "every_weeks" | "anchor_date">>;
 
@@ -59,8 +55,9 @@ export function boxSubtotal(lines: StandingOrder["lines"], products: Product[]):
 export function validateBox(input: BoxInput, addresses: CustomerAddress[], products: Product[], slots: DeliverySlot[], areas: DeliveryArea[], settings: Settings): string | null {
   const days = [...new Set(input.weekdays.map(Number))].filter((d) => d >= 1 && d <= 7);
   if (days.length !== 1) return "Pilih satu hari pengiriman.";
+  if ((settings.closed_weekdays ?? []).includes(days[0])) return `Tidak ada pengiriman pada hari ${WEEKDAYS.id[days[0] - 1]}. Pilih hari lain.`;
   if (input.every_weeks !== 1 && input.every_weeks !== 2) return "Pilih setiap minggu atau dua minggu sekali.";
-  if (!slots.some((s) => s.id === input.slot_id && s.is_active && s.segment !== "business")) return "Jam pengiriman ini tidak tersedia.";
+  if (!slots.some((s) => s.id === input.slot_id && s.is_active && s.segment !== "business")) return "Jam pengiriman ini tidak tersedia. Pilih jam lain.";
   if (!BOX_PAYMENTS.includes(input.payment_method)) return "Kotak mingguan dibayar dengan QRIS atau transfer bank.";
   const address = addresses.find((a) => a.id === input.address_id);
   if (!address) return "Pilih alamat pengiriman dari buku alamat Anda.";
@@ -73,7 +70,7 @@ export function validateBox(input: BoxInput, addresses: CustomerAddress[], produ
     const variant = product?.variants.find((v) => v.id === l.variant_id);
     if (!product || !variant || !variant.is_active || !product.is_active || variant.business_only) return "Salah satu produk sudah tidak tersedia. Hapus produk tersebut dari kotak.";
     if (!Number.isFinite(l.qty) || l.qty < variant.min_qty || l.qty > 50) return `${product.name}: jumlah tidak valid.`;
-    if (l.prep_option_id && !product.prep_options.some((o) => o.id === l.prep_option_id)) return `${product.name}: cara penyiapan tidak tersedia.`;
+    if (l.prep_option_id && !product.prep_options.some((o) => o.id === l.prep_option_id)) return `${product.name}: cara penyiapan tidak tersedia. Pilih cara penyiapan lain.`;
   }
   if (boxSubtotal(lines, products) < settings.min_order_retail) return `Isi kotak belum mencapai minimal pesanan Rp${settings.min_order_retail.toLocaleString("id-ID")}.`;
   if (String(input.name ?? "").trim().length > 60) return "Nama kotak maksimal 60 karakter.";
@@ -111,6 +108,8 @@ export function validateStanding(input: StandingOrderInput, account: BusinessAcc
   if (account.status !== "approved") return "Pesanan rutin hanya tersedia untuk akun bisnis yang telah disetujui.";
   const days = [...new Set(input.weekdays)].filter((d) => d >= 1 && d <= 7);
   if (!days.length) return "Pilih minimal satu hari pengiriman.";
+  const closedDay = days.find((d) => (ctx?.settings.closed_weekdays ?? []).includes(d));
+  if (closedDay) return `Tidak ada pengiriman pada hari ${WEEKDAYS.id[closedDay - 1]}. Pilih hari lain.`;
   const slot = slots.find((s) => s.id === input.slot_id && s.is_active && s.segment !== "retail");
   if (!slot) return "Jam pengiriman tidak tersedia untuk akun bisnis.";
   if (!allowedPayments(account).includes(input.payment_method)) return "Metode pembayaran ini tidak tersedia untuk akun Anda.";
@@ -120,8 +119,8 @@ export function validateStanding(input: StandingOrderInput, account: BusinessAcc
     const product = products.find((p) => p.variants.some((v) => v.id === l.variant_id));
     const variant = product?.variants.find((v) => v.id === l.variant_id);
     if (!product || !variant || !variant.is_active || !product.is_active) return "Salah satu produk sudah tidak tersedia. Hapus produk tersebut dari pesanan rutin.";
-    if (l.qty < variant.min_qty) return `${product.name}: pembelian minimal ${variant.min_qty} per pengiriman.`;
-    if (l.prep_option_id && !product.prep_options.some((o) => o.id === l.prep_option_id)) return `${product.name}: cara penyiapan tidak tersedia.`;
+    if (l.qty < variant.min_qty) return `${product.name}: jumlah minimal ${variant.min_qty} per pengiriman.`;
+    if (l.prep_option_id && !product.prep_options.some((o) => o.id === l.prep_option_id)) return `${product.name}: cara penyiapan tidak tersedia. Pilih cara penyiapan lain.`;
   }
   if (input.name.trim().length > 60) return "Nama pesanan rutin maksimal 60 karakter.";
   // Price it like a real order so an order below the business minimum is refused now, not failed every night.

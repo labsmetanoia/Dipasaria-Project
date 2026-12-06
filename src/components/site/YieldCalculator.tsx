@@ -36,7 +36,7 @@ export function YieldCalculator({ items, en, business, accountName, whatsapp }: 
         <label className="block font-sans text-sm font-semibold">{en ? "Fish or seafood" : "Ikan atau seafood"}
           <select className="input mt-1" value={itemId} onChange={(e) => pick(e.target.value)}>{items.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}</select>
         </label>
-        <label className="block font-sans text-sm font-semibold">{en ? "Preparation" : "Penyiapan"}
+        <label className="block font-sans text-sm font-semibold">{en ? "Preparation" : "Cara penyiapan"}
           <select className="input mt-1" value={prepId} onChange={(e) => pickPrep(e.target.value)}>{item?.preps.map((p) => <option key={p.id || "whole"} value={p.id}>{p.label}{p.surcharge ? ` (+${rupiah(p.surcharge)}/kg)` : ""}</option>)}</select>
         </label>
         <div className="grid grid-cols-2 gap-3">
@@ -52,22 +52,22 @@ export function YieldCalculator({ items, en, business, accountName, whatsapp }: 
           <input className="input mt-1" inputMode="numeric" value={perWeek} onChange={(e) => setPerWeek(e.target.value.replace(/[^\d]/g, ""))} />
         </label>
         <p className="font-sans text-xs text-mute">{business
-          ? (en ? `Prices for ${accountName}: your wholesale price, discount and contract prices, today.` : `Harga untuk ${accountName}: harga grosir, diskon dan harga kontrak Anda hari ini.`)
-          : <>{en ? "Household prices are shown. Restaurants see their wholesale price after signing in; " : "Yang tampil adalah harga rumah tangga. Restoran melihat harga grosirnya setelah masuk; "}<Link href="/akun" className="font-semibold text-gold-ink">{en ? "sign in" : "masuk"}</Link>{en ? " or " : " atau "}<Link href="/restoran#daftar" className="font-semibold text-gold-ink">{en ? "register" : "daftar"}</Link>.</>}</p>
+          ? (en ? `Prices for ${accountName}: your wholesale price, discount and contract prices, today.` : `Harga untuk ${accountName}: harga grosir, diskon, dan harga kontrak Anda hari ini.`)
+          : <>{en ? "Household prices are shown. Restaurants see their wholesale price after signing in; " : "Yang tampil adalah harga rumah tangga. Restoran melihat harga grosir setelah masuk. Silakan "}<Link href="/akun" className="font-semibold text-gold-ink">{en ? "sign in" : "masuk"}</Link>{en ? " or " : " atau "}<Link href="/restoran#daftar" className="font-semibold text-gold-ink">{en ? "register" : "daftar"}</Link>.</>}</p>
       </div>
 
       <div className="card space-y-4 bg-ocean-950 p-5 text-white" data-yield-result>
         {err || !res ? <p className="text-sm text-coral-500" role="alert">{err}</p> : (
           <>
             <dl className="grid grid-cols-2 gap-4">
-              <div><dt className="font-sans text-xs text-white/60">{en ? "Price per kg bought" : "Harga per kg dibeli"}</dt><dd className="font-display text-2xl font-bold" data-calc="kg">{rupiah(input.pricePerKg)}</dd></div>
+              <div><dt className="font-sans text-xs text-white/60">{en ? "Price per kg bought" : "Harga beli per kg"}</dt><dd className="font-display text-2xl font-bold" data-calc="kg">{rupiah(input.pricePerKg)}</dd></div>
               <div><dt className="font-sans text-xs text-white/60">{en ? "Cost per kg on the plate" : "Biaya per kg daging terpakai"}</dt><dd className="font-display text-2xl font-bold" data-calc="usable">{rupiah(res.perUsableKg)}</dd></div>
               <div><dt className="font-sans text-xs text-white/60">{en ? `Cost per ${dec(num(portion))} g portion` : `Biaya per porsi ${dec(num(portion))} g`}</dt><dd className="font-display text-4xl font-bold text-coral-500" data-calc="portion">{rupiah(res.perPortion)}</dd></div>
-              <div><dt className="font-sans text-xs text-white/60">{en ? "Portions per kg bought" : "Porsi per kg dibeli"}</dt><dd className="font-display text-2xl font-bold" data-calc="portions">{dec(res.portionsPerKg)}</dd></div>
+              <div><dt className="font-sans text-xs text-white/60">{en ? "Portions per kg bought" : "Porsi per kg yang dibeli"}</dt><dd className="font-display text-2xl font-bold" data-calc="portions">{dec(res.portionsPerKg)}</dd></div>
             </dl>
             <p className="border-t border-white/15 pt-3 font-sans text-sm" data-calc="week">{en ? `For ${num(perWeek)} portions a week, order about ` : `Untuk ${num(perWeek)} porsi per minggu, pesan sekitar `}<b>{dec(kg)} kg</b>{en ? ` a week (${rupiah(Math.round(kg * input.pricePerKg))}).` : ` per minggu (${rupiah(Math.round(kg * input.pricePerKg))}).`}</p>
-            <p className="font-sans text-xs text-white/60">{en ? "Fish is weighed and invoiced on the actual weight; yields vary by size and by cutter. Use your own trial figures when you have them." : "Ikan ditimbang dan ditagih sesuai berat sebenarnya; rendemen berbeda menurut ukuran dan pemotong. Pakai angka uji coba dapur Anda bila sudah ada."}</p>
-            <a href={waLink(whatsapp, ask)} target="_blank" rel="noreferrer" className="btn bg-coral-500 text-ocean-950 hover:bg-coral-500/90"><MessageCircle className="h-4 w-4" /> {en ? "Ask for a quotation" : "Minta penawaran"}</a>
+            <p className="font-sans text-xs text-white/60">{en ? "Fish is weighed and invoiced on the actual weight; yields vary by size and by cutter. Use your own trial figures when you have them." : "Ikan ditimbang dan ditagih sesuai berat sebenarnya. Rendemen berbeda menurut ukuran ikan dan orang yang memotongnya. Pakai angka uji coba dapur Anda bila sudah ada."}</p>
+            {whatsapp && <a href={waLink(whatsapp, ask)} target="_blank" rel="noreferrer" className="btn bg-coral-500 text-ocean-950 hover:bg-coral-500/90"><MessageCircle className="h-4 w-4" /> {en ? "Ask for a quotation" : "Minta penawaran"}</a>}
           </>
         )}
       </div>

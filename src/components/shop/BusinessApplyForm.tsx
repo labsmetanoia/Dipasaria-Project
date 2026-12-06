@@ -27,7 +27,7 @@ export function BusinessApplyForm({ areas }: { areas: DeliveryArea[] }) {
       </div>
       <Field label={t.apply.area}><select name="area_id" className="input"><option value="">{t.apply.chooseArea}</option>{areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
       <Field label={t.apply.address}><textarea name="address" className="input" rows={2} required /></Field>
-      <Field label={locale === "en" ? "Tax ID (NPWP), optional" : "NPWP (opsional)"} hint={locale === "en" ? "For tax invoices. 15 or 16 digits; you can add it later." : "Untuk faktur pajak. 15 atau 16 angka; bisa ditambahkan nanti."}><input name="npwp" className="input" inputMode="numeric" /></Field>
+      <Field label={locale === "en" ? "Tax ID (NPWP), optional" : "NPWP (opsional)"} hint={locale === "en" ? "For tax invoices. 15 or 16 digits; you can add it later." : "Untuk faktur pajak. Isi 15 atau 16 angka. Anda dapat menambahkannya nanti."}><input name="npwp" className="input" inputMode="numeric" /></Field>
       <Field label={t.apply.notes} hint={t.apply.notesHint}><textarea name="notes" className="input" rows={2} /></Field>
       <Turnstile action="apply" onToken={setTsToken} resetKey={tsReset} />
       {err && <p className="text-sm text-gold-ink">{err}</p>}

@@ -686,6 +686,9 @@ create index if not exists orders_gift_batch_idx on orders(gift_batch_id) where 
 -- Lot on each order line (chosen at packing when a product has several lots that day; filled in automatically when it
 -- has one, at the latest when the order leaves). Core temperature at packing and at dispatch, per order.
 alter table order_items add column if not exists lot_code text;
+-- photo of the line on the scale, taken when weighing and shown to the customer with the final invoice
+alter table order_items add column if not exists photo_url text;
+alter table order_items add column if not exists photo_path text;
 alter table orders add column if not exists temp_packed numeric;
 alter table orders add column if not exists temp_dispatch numeric;
 do $$ begin
@@ -718,6 +721,10 @@ do $$ begin
 end $$;
 alter table settings add column if not exists npwp text;
 alter table settings add column if not exists legal_name text;
+-- seller identity (footer, terms of sale) and weekdays without deliveries (1 = Monday … 7 = Sunday)
+alter table settings add column if not exists nib text;
+alter table settings add column if not exists legal_address text;
+alter table settings add column if not exists closed_weekdays smallint[] not null default '{}';
 
 -- Quotations for restaurants, hotels and caterers: agreed prices per size, an acceptance deadline and a price period.
 -- Accepting from the signed link turns the lines into contract prices (creating a pending account for a prospect).
@@ -822,6 +829,45 @@ create table if not exists activity_log (
 );
 create index if not exists activity_log_at_idx on activity_log(at desc);
 
+-- Weekly price bands: a restaurant price fixed until this date (inclusive), set on Harga hari ini. A change before
+-- then needs a reason (logged). The households' price is not affected.
+alter table variants add column if not exists business_price_until date;
+-- margin buffer (percentage points) added to the wholesale target when suggesting a price fixed for a week
+alter table settings add column if not exists price_band_buffer numeric not null default 2;
+-- Shared drop points: an area that is one building (an apartment tower, an office lobby). Orders to it go to this
+-- address, with the customer's unit or name added; its fee is the area's fee.
+alter table delivery_areas add column if not exists drop_address text;
+
+-- Spec cards: how one restaurant wants one size prepared (cut, portion weight, packing), agreed with its chef. Shown
+-- on the order, the packing sheet and the cleaning partner's sheet, and used as the default preparation when ordering.
+create table if not exists account_specs (
+  id text primary key default new_id('sp'),
+  account_id text not null references business_accounts(id) on delete cascade,
+  variant_id text not null references variants(id) on delete cascade,
+  prep_option_id text references prep_options(id) on delete set null,
+  portion_g int check (portion_g is null or portion_g between 20 and 5000),
+  packing text not null default '' check (length(packing) <= 120),
+  note text not null default '' check (length(note) <= 300),
+  updated_at timestamptz not null default now(),
+  unique (account_id, variant_id)
+);
+create index if not exists account_specs_account_idx on account_specs(account_id);
+
+-- Chef's sourcing desk: a restaurant asks for a species or size outside the range; the owner answers the same day.
+create table if not exists sourcing_requests (
+  id text primary key default new_id('sr'),
+  account_id text not null references business_accounts(id) on delete cascade,
+  item text not null check (length(trim(item)) between 3 and 200),
+  qty text not null default '' check (length(qty) <= 60),
+  needed_by date,
+  note text not null default '' check (length(note) <= 300),
+  status text not null default 'open' check (status in ('open', 'offered', 'declined', 'closed')),
+  reply text not null default '' check (length(reply) <= 500),
+  created_at timestamptz not null default now(),
+  answered_at timestamptz
+);
+create index if not exists sourcing_requests_account_idx on sourcing_requests(account_id, created_at desc);
+
 -- ---------- row level security ----------
 -- Everything is denied to anon. Authenticated users listed in admins may read and write
 -- through the Supabase client; the Next.js server uses the service role (bypasses RLS)
@@ -847,7 +893,8 @@ begin
     ('settings', 'settings_cutoff_format', 'check (cutoff_time ~ ''^([01][0-9]|2[0-3]):[0-5][0-9]$'')'),
     ('settings', 'settings_payment_window_range', 'check (payment_window_minutes between 0 and 10080)'),
     ('settings', 'settings_target_margin_range', 'check (target_margin_retail between 0 and 80 and target_margin_business between 0 and 80)'),
-    ('settings', 'settings_wa_cost_range', 'check (wa_cost_idr between 0 and 100000)')
+    ('settings', 'settings_wa_cost_range', 'check (wa_cost_idr between 0 and 100000)'),
+    ('settings', 'settings_band_buffer_range', 'check (price_band_buffer between 0 and 20)')
   ) as t(tbl, name, def) loop
     if not exists (select 1 from pg_constraint where conname = c.name) then
       execute format('alter table %I add constraint %I %s not valid', c.tbl, c.name, c.def);
@@ -871,7 +918,7 @@ create index if not exists customer_sessions_expires_idx on customer_sessions(ex
 do $$
 declare t text;
 begin
-  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents','staff','staff_login_codes','staff_sessions','activity_log','push_subscriptions','gift_batches']) loop
+  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents','staff','staff_login_codes','staff_sessions','activity_log','push_subscriptions','gift_batches','account_specs','sourcing_requests']) loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists admin_all on %I', t);
     execute format('create policy admin_all on %I for all to authenticated using (is_admin()) with check (is_admin())', t);
@@ -933,10 +980,11 @@ declare
   camp campaigns%rowtype;
   n_camp int;
   v_camp text;
+  v_address text;
 begin
   -- Idempotency: the same checkout submission never creates a second order.
   if v_ref is not null then
-    if length(v_ref) > 64 then raise exception 'Permintaan tidak valid.'; end if;
+    if length(v_ref) > 64 then raise exception 'Permintaan tidak valid. Muat ulang halaman, lalu coba lagi.'; end if;
     perform pg_advisory_xact_lock(hashtext('ref:' || v_ref));
     select id into existing from orders where client_ref = v_ref;
     if existing is not null then return existing; end if;
@@ -952,16 +1000,16 @@ begin
 
   if coalesce(trim(p->>'customer_name'), '') = '' then raise exception 'Nama penerima wajib diisi.'; end if;
   v_phone := normalize_phone(p->>'phone');
-  if v_phone !~ '^62[0-9]{8,13}$' then raise exception 'Nomor WhatsApp tidak valid.'; end if;
+  if v_phone !~ '^62[0-9]{8,13}$' then raise exception 'Nomor WhatsApp tidak valid. Periksa lagi nomor Anda.'; end if;
   if coalesce(trim(p->>'address'), '') = '' then raise exception 'Alamat pengiriman wajib diisi.'; end if;
   if length(p->>'customer_name') > 80 or length(p->>'address') > 400 or length(coalesce(p->>'customer_note', '')) > 400 then
-    raise exception 'Teks terlalu panjang. Nama maksimal 80, alamat dan catatan maksimal 400 karakter.';
+    raise exception 'Teks terlalu panjang. Nama maksimal 80 karakter, alamat dan catatan maksimal 400 karakter.';
   end if;
   -- Only Google Maps links are kept (they are shown to the courier as a clickable link).
   if v_maps is not null and (length(v_maps) > 300 or v_maps !~* '^https://(maps\.app\.goo\.gl|goo\.gl/maps|(www\.)?google\.[a-z.]+/maps|maps\.google\.[a-z.]+)/') then
     v_maps := null;
   end if;
-  if jsonb_array_length(coalesce(p->'lines', '[]'::jsonb)) = 0 then raise exception 'Keranjang Anda masih kosong.'; end if;
+  if jsonb_array_length(coalesce(p->'lines', '[]'::jsonb)) = 0 then raise exception 'Keranjang Anda masih kosong. Tambahkan produk terlebih dahulu.'; end if;
 
   -- delivery date vs cut-off; a pre-order (any line from a seasonal campaign) uses the campaign's delivery days instead
   d := (p->>'delivery_date')::date;
@@ -981,31 +1029,38 @@ begin
         to_char(greatest(first_date, camp.deliver_from), 'DD/MM/YYYY'), to_char(camp.deliver_to, 'DD/MM/YYYY');
     end if;
   elsif d < first_date or d > jnow::date + s.max_days_ahead then
-    raise exception 'Tanggal pengiriman tidak tersedia. Batas pemesanan untuk pengiriman besok pukul % WIB.', replace(s.cutoff_time, ':', '.');
+    raise exception 'Tanggal pengiriman tidak tersedia. Pilih tanggal lain. Untuk pengiriman besok, pesan sebelum pukul % WIB.', replace(s.cutoff_time, ':', '.');
+  elsif extract(isodow from d)::smallint = any(coalesce(s.closed_weekdays, '{}')) then
+    raise exception 'Tidak ada pengiriman pada tanggal %. Pilih hari lain.', to_char(d, 'DD/MM/YYYY');
   end if;
 
   select * into area from delivery_areas where id = p->>'area_id' and is_active;
   if not found then raise exception 'Wilayah pengiriman tidak valid.'; end if;
+  -- a shared drop point: the building's address, then the customer's unit or name (what they typed)
+  v_address := trim(p->>'address');
+  if nullif(trim(coalesce(area.drop_address, '')), '') is not null then
+    v_address := trim(area.drop_address) || ' · ' || v_address;
+  end if;
 
   select * into slot from delivery_slots where id = p->>'slot_id' and is_active and (segment = 'all' or segment = seg);
-  if not found then raise exception 'Jam pengiriman ini tidak tersedia untuk pesanan Anda.'; end if;
+  if not found then raise exception 'Jam pengiriman ini tidak tersedia untuk pesanan Anda. Pilih jam lain.'; end if;
   perform pg_advisory_xact_lock(hashtext(d::text || slot.id));
   select count(*) into used from orders where delivery_date = d and slot_id = slot.id and status <> 'cancelled';
-  if used >= slot.capacity then raise exception 'Kuota jam pengiriman ini sudah penuh. Silakan pilih jam lain.'; end if;
+  if used >= slot.capacity then raise exception 'Jam pengiriman ini sudah penuh. Pilih jam lain.'; end if;
 
   pm := p->>'payment_method';
-  if pm not in ('qris','transfer','cod','terms') then raise exception 'Metode pembayaran tidak valid.'; end if;
-  if pm = 'cod' and not (seg = 'business' and acc.allow_cod) then raise exception 'Bayar di tempat (COD) hanya tersedia untuk akun bisnis yang telah disetujui.'; end if;
-  if pm = 'terms' and not (seg = 'business' and acc.payment_terms <> 'prepaid') then raise exception 'Pembayaran tempo hanya tersedia untuk akun bisnis dengan fasilitas tempo.'; end if;
+  if pm not in ('qris','transfer','cod','terms') then raise exception 'Metode pembayaran tidak valid. Pilih metode pembayaran lain.'; end if;
+  if pm = 'cod' and not (seg = 'business' and acc.allow_cod) then raise exception 'Bayar di tempat (COD) hanya tersedia untuk akun bisnis yang telah disetujui. Pilih metode pembayaran lain.'; end if;
+  if pm = 'terms' and not (seg = 'business' and acc.payment_terms <> 'prepaid') then raise exception 'Pembayaran tempo hanya tersedia untuk akun bisnis dengan fasilitas tempo. Pilih metode pembayaran lain.'; end if;
   -- a pre-order is paid before the auction: never cash at the door
   if n_camp = 1 and pm = 'cod' then raise exception 'Pre-order dibayar di muka: bayar di tempat (COD) tidak tersedia.'; end if;
   -- a gift is paid by the sender: the recipient must never be asked for money at the door
   if v_gift then
-    if pm = 'cod' then raise exception 'Hadiah dibayar oleh pengirim: pilih QRIS atau transfer.'; end if;
+    if pm = 'cod' then raise exception 'Hadiah dibayar oleh pengirim. Pilih QRIS atau transfer.'; end if;
     v_rphone := normalize_phone(p->>'recipient_phone');
-    if v_rphone !~ '^62[0-9]{8,13}$' then raise exception 'Nomor WhatsApp penerima hadiah tidak valid.'; end if;
+    if v_rphone !~ '^62[0-9]{8,13}$' then raise exception 'Nomor WhatsApp penerima hadiah tidak valid. Periksa lagi nomornya.'; end if;
     if length(coalesce(p->>'gift_message', '')) > 300 or length(coalesce(p->>'gift_from', '')) > 60 then
-      raise exception 'Pesan kartu maksimal 300 karakter dan nama pengirim maksimal 60 karakter.';
+      raise exception 'Pesan kartu maksimal 300 karakter. Nama pengirim maksimal 60 karakter.';
     end if;
   end if;
 
@@ -1017,7 +1072,7 @@ begin
   insert into orders (id, code, segment, account_id, customer_name, phone, address, area_id, area_name, maps_url, delivery_date,
     slot_id, slot_label, payment_method, payment_status, status, customer_note, history, client_ref, wa_opt_in, substitution,
     recipient_phone, gift_from, gift_message, campaign_id)
-  values (oid, v_code, seg, acc.id, trim(p->>'customer_name'), v_phone, trim(p->>'address'), area.id, area.name, v_maps, d,
+  values (oid, v_code, seg, acc.id, trim(p->>'customer_name'), v_phone, v_address, area.id, area.name, v_maps, d,
     slot.id, slot.label || ' ' || replace(slot.start_time, ':', '.') || '–' || replace(slot.end_time, ':', '.'), pm, 'unpaid', 'new', coalesce(trim(p->>'customer_note'), ''),
     jsonb_build_array(jsonb_build_object('status', 'new', 'at', now())), v_ref, coalesce(p->>'wa_opt_in', 'true') <> 'false',
     case when p->>'substitution' in ('similar','contact','remove') then p->>'substitution' else 'contact' end,
@@ -1038,7 +1093,7 @@ begin
     if rawq is null or rawq = 'NaN'::numeric or rawq <= 0 then raise exception '%: jumlah tidak valid.', prod.name; end if;
     if rawq > 500 then raise exception '%: maksimal 500 % per pesanan. Untuk jumlah lebih besar, hubungi kami melalui WhatsApp.', prod.name, unit_label(var.unit); end if;
     q := var.min_qty + greatest(0, round((rawq - var.min_qty) / var.step_qty)) * var.step_qty;
-    if q < var.min_qty then raise exception '%: pembelian minimal % %.', prod.name, replace(trim_scale(var.min_qty)::text, '.', ','), unit_label(var.unit); end if;
+    if q < var.min_qty then raise exception '%: jumlah minimal % %.', prod.name, replace(trim_scale(var.min_qty)::text, '.', ','), unit_label(var.unit); end if;
     if var.stock_qty is not null and q > var.stock_qty then
       raise exception '% (%): stok tersisa % %.', prod.name, var.label, replace(trim_scale(var.stock_qty)::text, '.', ','), unit_label(var.unit);
     end if;
@@ -1046,7 +1101,7 @@ begin
     has_prep := false;
     if coalesce(line->>'prep_option_id', '') <> '' then
       select * into prep from prep_options where id = line->>'prep_option_id' and product_id = prod.id;
-      if not found then raise exception '%: cara penyiapan tidak tersedia.', prod.name; end if;
+      if not found then raise exception '%: cara penyiapan tidak tersedia. Pilih cara penyiapan lain.', prod.name; end if;
       has_prep := true;
     end if;
 
@@ -1092,13 +1147,13 @@ begin
   -- promo
   if coalesce(trim(p->>'promo_code'), '') <> '' then
     select * into promo from promos where upper(code) = upper(trim(p->>'promo_code')) for update;
-    if not found then raise exception 'Kode promo tidak ditemukan.'; end if;
+    if not found then raise exception 'Kode promo tidak ditemukan. Periksa lagi kodenya.'; end if;
     if not promo.is_active then raise exception 'Kode promo sudah tidak berlaku.'; end if;
     if promo.segment <> 'all' and promo.segment <> seg then raise exception 'Kode promo tidak berlaku untuk akun ini.'; end if;
     if promo.starts_at is not null and now() < promo.starts_at then raise exception 'Promo ini belum dimulai.'; end if;
     if promo.ends_at is not null and now() > promo.ends_at then raise exception 'Promo ini sudah berakhir.'; end if;
     if promo.quota is not null and promo.used_count >= promo.quota then raise exception 'Kuota promo sudah habis.'; end if;
-    if v_subtotal < promo.min_spend then raise exception 'Promo ini berlaku untuk belanja minimal Rp%.', replace(to_char(promo.min_spend, 'FM999,999,999'), ',', '.'); end if;
+    if v_subtotal < promo.min_spend then raise exception 'Promo ini berlaku untuk pesanan minimal Rp%.', replace(to_char(promo.min_spend, 'FM999,999,999'), ',', '.'); end if;
     if promo.first_order_only and exists (select 1 from orders o2 where o2.phone = v_phone and o2.status <> 'cancelled' and o2.id <> oid) then
       raise exception 'Promo ini khusus untuk pesanan pertama.';
     end if;
@@ -1117,7 +1172,7 @@ begin
     perform 1 from business_accounts where id = acc.id for update;
     select * into ex from account_exposure(acc.id, oid);
     if ex.oldest_due is not null and ex.oldest_due < jnow::date - coalesce(s.terms_grace_days, 3) then
-      raise exception 'Pembayaran tempo belum dapat dipakai: tagihan % jatuh tempo % belum lunas. Silakan lunasi tagihan tersebut atau pilih metode pembayaran lain.',
+      raise exception 'Pembayaran tempo belum dapat dipakai. Tagihan % yang jatuh tempo % belum lunas. Lunasi tagihan itu atau pilih metode pembayaran lain.',
         ex.oldest_code, to_char(ex.oldest_due, 'DD/MM/YYYY');
     end if;
     if acc.credit_limit is not null and ex.outstanding - ex.credit + v_total > acc.credit_limit then
@@ -1162,7 +1217,7 @@ declare
   oid text;
   v_code text;
 begin
-  if v_ref is null or length(v_ref) > 64 then raise exception 'Permintaan tidak valid.'; end if;
+  if v_ref is null or length(v_ref) > 64 then raise exception 'Permintaan tidak valid. Muat ulang halaman, lalu coba lagi.'; end if;
   perform pg_advisory_xact_lock(hashtext('gb:' || v_ref));
   select id into bid from gift_batches where client_ref = v_ref;
   if bid is not null then return bid; end if;
@@ -1344,7 +1399,7 @@ language plpgsql security definer set search_path = public as $$
 declare oid text;
 begin
   select id into oid from orders where upper(code) = upper(trim(p_code)) and phone = normalize_phone(p_phone);
-  if oid is null then raise exception 'Pesanan tidak ditemukan.'; end if;
+  if oid is null then raise exception 'Pesanan tidak ditemukan. Periksa kode pesanan dan nomor WhatsApp Anda.'; end if;
   -- only once the final amount is known (weighed orders are paid on the final invoice)
   update orders set payment_status = 'awaiting_confirmation', pay_by = null where id = oid and payment_status = 'unpaid' and total_final is not null and status <> 'cancelled';
   return oid;
@@ -1478,7 +1533,7 @@ begin
   if q.status <> 'sent' then raise exception 'Penawaran ini tidak berlaku lagi. Hubungi kami untuk penawaran baru.'; end if;
   if jakarta_now()::date > q.valid_until then raise exception 'Masa berlaku penawaran ini sudah lewat. Hubungi kami untuk penawaran baru.'; end if;
   if length(trim(coalesce(p_name, ''))) < 2 or length(p_name) > 80 then raise exception 'Tulis nama Anda (2–80 karakter).'; end if;
-  if jsonb_array_length(q.lines) = 0 then raise exception 'Penawaran ini belum berisi produk.'; end if;
+  if jsonb_array_length(q.lines) = 0 then raise exception 'Penawaran ini belum berisi produk. Hubungi kami.'; end if;
 
   aid := q.account_id;
   if aid is null then
@@ -1545,7 +1600,7 @@ language plpgsql security definer set search_path = public as $$
 declare o orders%rowtype; cid text; n int;
 begin
   select * into o from orders where code = upper(trim(p_code)) and phone = normalize_phone(p_phone) for update;
-  if not found then raise exception 'Pesanan tidak ditemukan.'; end if;
+  if not found then raise exception 'Pesanan tidak ditemukan. Periksa kode pesanan dan nomor WhatsApp Anda.'; end if;
   if o.status <> 'completed' or o.delivered_at is null then raise exception 'Laporan dapat dikirim setelah pesanan diterima.'; end if;
   if now() > o.delivered_at + make_interval(secs => p_window_hours * 3600) then
     raise exception 'Batas waktu laporan sudah lewat. Hubungi kami melalui WhatsApp.';
@@ -1553,7 +1608,7 @@ begin
   if p_reason is null or p_reason not in ('not_fresh','wrong_item','short_weight','damaged','missing','other') then raise exception 'Pilih alasan laporan.'; end if;
   if jsonb_typeof(coalesce(p_items, 'null'::jsonb)) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Pilih produk yang bermasalah.'; end if;
   if jsonb_typeof(coalesce(p_photos, '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(p_photos, '[]'::jsonb)) > 3 or length(coalesce(p_photos, '[]'::jsonb)::text) > 2400000 then
-    raise exception 'Maksimal 3 foto.';
+    raise exception 'Maksimal 3 foto per laporan.';
   end if;
   if exists (select 1 from jsonb_array_elements(p_items) e where not exists (select 1 from order_items oi where oi.order_id = o.id and oi.id = e->>'item_id')) then
     raise exception 'Produk tidak ada di pesanan ini.';
@@ -1704,7 +1759,7 @@ language plpgsql security definer set search_path = public as $$
 declare o orders%rowtype; rid text; delivered timestamptz;
 begin
   select * into o from orders where code = upper(trim(p_code)) and phone = normalize_phone(p_phone) for update;
-  if not found then raise exception 'Pesanan tidak ditemukan.'; end if;
+  if not found then raise exception 'Pesanan tidak ditemukan. Periksa kode pesanan dan nomor WhatsApp Anda.'; end if;
   if o.status <> 'completed' then raise exception 'Penilaian dapat diberikan setelah pesanan diterima.'; end if;
   delivered := coalesce(o.delivered_at, ((o.delivery_date::timestamp + interval '12 hours') at time zone 'Asia/Jakarta'));
   if now() > delivered + make_interval(days => p_window_days) then raise exception 'Batas waktu penilaian untuk pesanan ini sudah lewat.'; end if;
@@ -1781,7 +1836,7 @@ begin
     raise exception 'Nama usaha dan nama kontak wajib diisi.';
   end if;
   v_phone := normalize_phone(p->>'phone');
-  if v_phone !~ '^62[0-9]{8,13}$' then raise exception 'Nomor WhatsApp tidak valid.'; end if;
+  if v_phone !~ '^62[0-9]{8,13}$' then raise exception 'Nomor WhatsApp tidak valid. Periksa lagi nomor Anda.'; end if;
   if exists (select 1 from business_accounts where business_accounts.phone = v_phone) then
     raise exception 'Nomor ini sudah terdaftar. Hubungi kami melalui WhatsApp untuk mendapatkan kode akses.';
   end if;
@@ -1857,9 +1912,9 @@ returns text
 language plpgsql security definer set search_path = public as $$
 declare v_phone text := normalize_phone(p_phone);
 begin
-  if v_phone !~ '^62[0-9]{8,13}$' then raise exception 'Nomor WhatsApp tidak valid.'; end if;
+  if v_phone !~ '^62[0-9]{8,13}$' then raise exception 'Nomor WhatsApp tidak valid. Periksa lagi nomor Anda.'; end if;
   if exists (select 1 from login_codes where phone = v_phone and created_at > now() - interval '60 seconds') then
-    raise exception 'Kode baru saja dikirim. Tunggu satu menit sebelum meminta lagi.';
+    raise exception 'Kode baru saja kami kirim. Tunggu satu menit sebelum meminta kode baru.';
   end if;
   insert into login_codes (phone, code_hash, expires_at, attempts, created_at)
   values (v_phone, p_code_hash, now() + interval '10 minutes', 0, now())
@@ -1900,10 +1955,10 @@ returns boolean
 language plpgsql security definer set search_path = public as $$
 declare v_phone text := normalize_phone(p_phone);
 begin
-  if v_phone !~ '^62[0-9]{8,13}$' then raise exception 'Nomor WhatsApp tidak valid.'; end if;
+  if v_phone !~ '^62[0-9]{8,13}$' then raise exception 'Nomor WhatsApp tidak valid. Periksa lagi nomor Anda.'; end if;
   if not exists (select 1 from staff where phone = v_phone and active) then return false; end if;
   if exists (select 1 from staff_login_codes where phone = v_phone and created_at > now() - interval '60 seconds') then
-    raise exception 'Kode baru saja dikirim. Tunggu satu menit sebelum meminta lagi.';
+    raise exception 'Kode baru saja kami kirim. Tunggu satu menit sebelum meminta kode baru.';
   end if;
   insert into staff_login_codes (phone, code_hash, expires_at, attempts, created_at)
   values (v_phone, p_code_hash, now() + interval '10 minutes', 0, now())

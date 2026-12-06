@@ -22,7 +22,7 @@ export function StatementPay({ token, banks, overdue, delivered, all, min }: { t
   return (
     <section className="no-print mx-auto mb-4 max-w-3xl border border-line bg-white p-5" data-statement-pay>
       <h2 className="text-xl text-ocean-950">Bayar tagihan</h2>
-      <p className="text-sm text-mute">Transfer ke virtual account untuk jumlah yang Anda pilih; pembayaran terkonfirmasi otomatis dan dicocokkan ke faktur terlama.</p>
+      <p className="text-sm text-mute">Pilih jumlahnya, lalu transfer ke virtual account. Pembayaran terkonfirmasi otomatis dan dicocokkan ke faktur terlama.</p>
       {!go ? (
         <div className="mt-3 space-y-3">
           <div className="space-y-2" role="radiogroup" aria-label="Jumlah">
@@ -33,13 +33,13 @@ export function StatementPay({ token, banks, overdue, delivered, all, min }: { t
             ))}
             <label className="flex items-center gap-2 text-sm">Jumlah lain <input className="input w-40 py-1.5" inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Rp" aria-label="Jumlah lain" /></label>
           </div>
-          {custom && !valid && <p className="text-xs text-gold-ink">Antara {rupiah(min)} dan {rupiah(all)}.</p>}
+          {custom && !valid && <p className="text-xs text-gold-ink">Masukkan jumlah antara {rupiah(min)} dan {rupiah(all)}.</p>}
           <button type="button" disabled={!valid} onClick={() => setGo(true)} className="btn-primary">Bayar {valid ? rupiah(chosen) : ""} dengan virtual account</button>
         </div>
       ) : (
         <>
           <p className="mt-3 text-sm">Jumlah: <b>{rupiah(chosen)}</b> · <button type="button" onClick={() => setGo(false)} className="font-semibold text-gold-ink underline">ubah</button></p>
-          <VaPay banks={banks} target={{ kind: "statement", token, amount: chosen }} onDone={() => setTimeout(() => router.refresh(), 1200)} fallback={<p className="text-sm text-mute">Anda juga dapat transfer ke rekening yang tertera di bawah dan mengirim bukti melalui WhatsApp.</p>} />
+          <VaPay banks={banks} target={{ kind: "statement", token, amount: chosen }} onDone={() => setTimeout(() => router.refresh(), 1200)} fallback={<p className="text-sm text-mute">Anda juga dapat transfer ke rekening di bawah, lalu kirim bukti transfer melalui WhatsApp.</p>} />
         </>
       )}
     </section>

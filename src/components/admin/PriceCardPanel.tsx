@@ -30,14 +30,14 @@ export function PriceCardPanel({ items, categories }: { items: CardItem[]; categ
       const blob = await (await fetch(src)).blob();
       const f = new File([blob], file, { type: "image/png" });
       if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f], title: "Harga hari ini" });
-      else setShareMsg("Perangkat ini tidak dapat membagikan gambar langsung. Unduh gambarnya, lalu kirim dari galeri.");
+      else setShareMsg("Perangkat ini tidak bisa membagikan gambar langsung. Unduh gambarnya, lalu kirim dari galeri.");
     } catch { /* the share sheet was closed */ }
   };
   const max = CARD_SIZE[format].lines;
   return (
     <div className="card p-5" data-price-card>
       <h2 className="text-lg text-ocean-900">Kartu harga</h2>
-      <p className="text-xs text-mute">Gambar untuk Status WhatsApp, Instagram dan grup restoran, dengan harga yang sedang berlaku (simpan harga di atas dulu). Versi restoran memuat harga grosir: bagikan hanya ke grup restoran.</p>
+      <p className="text-xs text-mute">Gambar untuk Status WhatsApp, Instagram, dan grup restoran, berisi harga yang berlaku saat ini. Simpan harga di atas dulu. Versi restoran memuat harga grosir, jadi bagikan hanya ke grup restoran.</p>
       <div className="mt-4 grid gap-5 lg:grid-cols-[1fr_320px]">
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
@@ -49,7 +49,7 @@ export function PriceCardPanel({ items, categories }: { items: CardItem[]; categ
           </div>
           <label className="block text-sm"><span className="label">Catatan di kartu (opsional)</span><input className="input" value={note} maxLength={90} onChange={(e) => setNote(e.target.value)} placeholder="Contoh: Kakap merah besar hari ini, stok terbatas" /></label>
           <div>
-            <p className="label">Produk di kartu ({ids.length} dipilih{ids.length > max - 3 ? "; yang tidak muat disebut “produk lain” di kartu" : ""})</p>
+            <p className="label">Produk di kartu ({ids.length} dipilih{ids.length > max - 3 ? "; yang tidak muat ditulis sebagai “produk lain”" : ""})</p>
             <div className="flex flex-wrap gap-2 text-xs">
               <button type="button" className="btn-ghost px-2 py-1" onClick={() => setPicked(defaults)}>Pilihan awal</button>
               <button type="button" className="btn-ghost px-2 py-1" onClick={() => setPicked([])}>Kosongkan</button>

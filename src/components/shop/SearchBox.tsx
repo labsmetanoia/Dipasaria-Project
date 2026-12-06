@@ -1,19 +1,23 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import type { Product, Segment } from "@/lib/types";
 import { ProductCard } from "./ProductCard";
 import { useT } from "@/lib/i18n/client";
 import { fmt } from "@/lib/i18n/dict";
+import { searchProducts } from "@/lib/search";
 
-export function SearchBox({ products, segment, discountPct, preorders = {} }: { products: Product[]; segment: Segment; discountPct?: number; preorders?: Record<string, { text: string; open: boolean }> }) {
+export function SearchBox({ products, segment, discountPct, preorders = {}, initialQuery = "" }: { products: Product[]; segment: Segment; discountPct?: number; preorders?: Record<string, { text: string; open: boolean }>; initialQuery?: string }) {
  const { t, locale } = useT();
- const [q, setQ] = useState("");
- const results = useMemo(() => {
- const s = q.trim().toLowerCase();
- if (!s) return [];
- return products.filter((p) => [p.name, p.name_en, p.scientific_name, p.description, ...p.aliases, ...p.variants.map((v) => v.label)].filter(Boolean).some((x) => (x as string).toLowerCase().includes(s)));
-  }, [q, products]);
+ const [q, setQ] = useState(initialQuery);
+ // word-by-word matching with typo tolerance (lib/search.ts)
+ const results = useMemo(() => searchProducts(products, q), [q, products]);
+ // the address follows the query (?q=…), so a search can be shared or bookmarked; no navigation, no re-render
+ useEffect(() => {
+   const url = new URL(window.location.href);
+   if (q.trim()) url.searchParams.set("q", q.trim()); else url.searchParams.delete("q");
+   window.history.replaceState(window.history.state, "", url.pathname + url.search);
+ }, [q]);
  return (
     <div>
       <div className="relative">

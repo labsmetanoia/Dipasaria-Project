@@ -2,7 +2,7 @@
 // file turns that into a cost per size, suggests prices that keep the target margins, and finds restaurant contract
 // prices that the market has overtaken. Nothing here changes a price: the owner confirms on Harga hari ini.
 import type { BusinessAccount, ContractPrice, Product, Purchase, Settings, Variant } from "./types";
-import { addDays } from "./format";
+import { addDays, formatDate, isoWeekday } from "./format";
 
 /** Days of purchases behind the "recent" cost used for contracts and quotations. */
 export const RECENT_DAYS = 7;
@@ -81,12 +81,16 @@ export interface PriceRow {
   price_retail: number; price_business: number;
   margin_retail: number | null; margin_business: number | null;
   suggest_retail: number; suggest_business: number;
+  /** restaurant price for a week: the 7-day average cost at the wholesale target plus the band buffer */
+  suggest_band: number;
+  /** the restaurant price is fixed until this day (weekly band), or null */
+  business_price_until: string | null;
   /** the current price is under the target margin at today's cost */
   low_retail: boolean; low_business: boolean;
 }
 
 /** One row per active size: cost now, current prices and their margin, and the prices that keep the targets. */
-export function priceRows(products: Product[], purchases: Purchase[], settings: Pick<Settings, "target_margin_retail" | "target_margin_business">, today: string): PriceRow[] {
+export function priceRows(products: Product[], purchases: Purchase[], settings: Pick<Settings, "target_margin_retail" | "target_margin_business"> & { price_band_buffer?: number }, today: string): PriceRow[] {
   const costs = purchaseCosts(purchases, today);
   const tr = settings.target_margin_retail, tb = settings.target_margin_business;
   return products.filter((p) => p.is_active).flatMap((p) => p.variants.filter((v) => v.is_active).map((v) => {
@@ -100,6 +104,8 @@ export function priceRows(products: Product[], purchases: Purchase[], settings: 
       price_retail: v.price_retail, price_business: v.price_business,
       margin_retail: mr, margin_business: mb,
       suggest_retail: v.business_only ? 0 : suggestPrice(c.cost, tr), suggest_business: suggestPrice(c.cost, tb),
+      suggest_band: suggestPrice(c.recent, tb + (settings.price_band_buffer ?? 2)),
+      business_price_until: bandUntil(v, today),
       low_retail: mr !== null && c.cost > 0 && mr < tr, low_business: mb !== null && c.cost > 0 && mb < tb,
     };
   }));
@@ -145,7 +151,33 @@ export function recentCosts(products: Product[], purchases: Purchase[], today: s
   return out;
 }
 
-export interface PriceChange { variant_id: string; cost: number; price_retail: number; price_business: number }
+/** `lock`: true = fix the restaurant price until the end of this week (bandEnd), false = end a band early, absent = leave it. */
+export interface PriceChange { variant_id: string; cost: number; price_retail: number; price_business: number; lock?: boolean }
+
+// ---- weekly price bands ----
+// A restaurant price can be fixed for the week (Monday to Sunday), so a kitchen on a standing order knows its cost.
+// It is set on Harga hari ini; changing or ending it before Sunday needs a reason (extreme weather, an auction
+// shortfall), which is logged. Household prices still follow the day.
+
+/** The last day of a band set today: the coming Sunday, or next Sunday when today is a Sunday (set for the new week). */
+export function bandEnd(today: string): string {
+  const wd = isoWeekday(today);
+  return addDays(today, wd === 7 ? 7 : 7 - wd);
+}
+
+/** The day the variant's restaurant price is fixed until, or null when it follows the daily price. */
+export function bandUntil(v: Pick<Variant, "business_price_until">, today: string): string | null {
+  return v.business_price_until && v.business_price_until >= today ? v.business_price_until : null;
+}
+
+/** Why a change to a fixed restaurant price is refused (no reason given), or null. */
+export function bandBreakError(c: PriceChange, v: Pick<Variant, "price_business" | "business_price_until"> & { name: string }, today: string, reason: string): string | null {
+  const until = bandUntil(v, today);
+  if (!until) return null;
+  const breaks = c.price_business !== v.price_business || c.lock === false;
+  if (breaks && reason.trim().length < 5) return `${v.name}: harga restoran sudah dijanjikan tetap sampai ${formatDate(until, "short")}. Tulis alasan perubahannya (misalnya cuaca ekstrem atau pasokan lelang kosong).`;
+  return null;
+}
 
 /** Validation of a change from Harga hari ini (whole rupiah; a household price of 0 only for restaurant-only sizes). */
 export function priceChangeError(c: PriceChange, v: Pick<Variant, "business_only"> & { name: string }): string | null {

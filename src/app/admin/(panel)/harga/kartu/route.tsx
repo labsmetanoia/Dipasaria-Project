@@ -49,7 +49,7 @@ export async function GET(req: Request) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`data:image/png;base64,${logo.toString("base64")}`} width={340} height={120} alt="" style={{ objectFit: "contain", objectPosition: "left" }} />
           <div style={{ display: "flex", marginTop: 24, fontFamily: "Display", fontWeight: 800, fontSize: format === "story" ? 84 : 72, lineHeight: 0.95, color: C.cream, textTransform: "uppercase" }}>
-            {version === "business" ? "Harga grosir hari ini" : "Tangkapan & harga hari ini"}
+            {version === "business" ? "Harga grosir hari ini" : "Harga hari ini"}
           </div>
           <div style={{ display: "flex", marginTop: 14, fontSize: 30, fontWeight: 700, color: C.gold }}>{formatDate(today, "long")}</div>
         </div>

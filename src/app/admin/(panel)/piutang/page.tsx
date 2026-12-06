@@ -27,12 +27,12 @@ export default async function ReceivablesPage() {
       <div>
         <p className="eyebrow">Piutang restoran</p>
         <h1 className="text-2xl text-ocean-900">Tagihan tempo</h1>
-        <p className="text-sm text-mute">Siapa berutang berapa, sejak kapan. Catat setiap transfer di halaman restoran: pembayaran dicocokkan ke tagihan paling lama lebih dulu.</p>
+        <p className="text-sm text-mute">Siapa berutang berapa, dan sejak kapan. Catat setiap transfer di halaman restoran. Pembayaran dipakai untuk melunasi tagihan terlama lebih dulu.</p>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="card p-4"><p className="text-xs text-mute">Total piutang</p><p className="text-2xl font-bold">{rupiah(total)}</p><p className="text-[11px] text-mute">termasuk pesanan yang belum dikirim</p></div>
         <div className="card p-4"><p className="text-xs text-mute">Lewat jatuh tempo</p><p className={`text-2xl font-bold ${overdue ? "text-gold-ink" : ""}`}>{rupiah(overdue)}</p><p className="text-[11px] text-mute">{rows.filter((r) => r.l.overdue > 0).length} restoran</p></div>
-        <div className="card p-4"><p className="text-xs text-mute">Diterima 30 hari</p><p className="text-2xl font-bold">{rupiah(received)}</p></div>
+        <div className="card p-4"><p className="text-xs text-mute">Diterima 30 hari terakhir</p><p className="text-2xl font-bold">{rupiah(received)}</p></div>
         <div className="card p-4"><p className="text-xs text-mute">Saldo kredit restoran</p><p className="text-2xl font-bold">{rupiah(credit)}</p><p className="text-[11px] text-mute">kelebihan bayar, dipakai otomatis</p></div>
       </div>
 
@@ -52,7 +52,7 @@ export default async function ReceivablesPage() {
               <tr key={a.id} className="border-t border-line align-top">
                 <td className="px-4 py-3">
                   <Link href={`/admin/piutang/${a.id}`} className="font-semibold text-ocean-900">{a.business_name}</Link>
-                  <p className="text-xs text-mute">{a.payment_terms === "days3" ? "Tempo 3 hari" : a.payment_terms === "weekly" ? "Tempo 7 hari" : "Bayar di muka"}{l.credit > 0 ? ` · kredit ${rupiah(l.credit)}` : ""}</p>
+                  <p className="text-xs text-mute">{a.payment_terms === "days3" ? "Tempo 3 hari" : a.payment_terms === "weekly" ? "Tempo mingguan" : "Bayar di muka"}{l.credit > 0 ? ` · kredit ${rupiah(l.credit)}` : ""}</p>
                   {blocked && <p className="mt-1 text-xs font-semibold text-gold-ink">Tempo ditahan: {blocked.includes("batas kredit") ? "batas kredit penuh" : "tagihan lewat jatuh tempo"}</p>}
                 </td>
                 {BUCKETS.map(([k]) => <td key={k} className={`px-3 py-3 text-right tabular-nums ${k !== "current" && l.aging[k] > 0 ? "font-semibold text-gold-ink" : l.aging[k] ? "" : "text-mute"}`}>{l.aging[k] ? rupiah(l.aging[k]) : "—"}</td>)}
@@ -61,7 +61,7 @@ export default async function ReceivablesPage() {
                 <td className="px-4 py-3 text-right text-xs">{a.credit_limit === null ? <span className="text-mute">Tanpa batas</span> : <>{rupiah(a.credit_limit)}<span className="block text-mute">sisa {rupiah(l.available ?? 0)}</span></>}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={BUCKETS.length + 4} className="px-4 py-6 text-center text-mute">Belum ada restoran dengan tempo.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={BUCKETS.length + 4} className="px-4 py-6 text-center text-mute">Belum ada restoran dengan bayar tempo.</td></tr>}
           </tbody>
           {rows.length > 1 && (
             <tfoot className="border-t-2 border-ink text-sm font-bold">
@@ -76,7 +76,7 @@ export default async function ReceivablesPage() {
           )}
         </table>
       </section>
-      <p className="text-xs text-mute">Umur piutang dihitung dari tanggal jatuh tempo (tanggal kirim + tempo). Restoran yang tagihannya lewat jatuh tempo lebih dari {settings.terms_grace_days} hari tidak dapat memesan dengan tempo sampai tagihan itu dilunasi; ubah toleransi di Pengaturan.</p>
+      <p className="text-xs text-mute">Umur piutang dihitung dari tanggal jatuh tempo (tanggal kirim + tempo). Restoran yang tagihannya lewat jatuh tempo lebih dari {settings.terms_grace_days} hari tidak dapat memesan dengan bayar tempo sampai tagihan itu lunas. Ubah toleransi di Pengaturan.</p>
     </div>
   );
 }

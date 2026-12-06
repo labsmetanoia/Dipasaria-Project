@@ -111,3 +111,5 @@ svg.lucide { stroke-width: 1.75; }
 
 /* Lift the WhatsApp button above the mobile sticky add-to-cart bar. */
 @media (max-width: 767px) { body[data-sticky-cta="1"] .wa-float { bottom: 5.75rem; transition: bottom .3s; } }
+/* room for the hosting badge (see next.config.ts: BADGE_SPACE); 0px unless the site runs on Netlify's free plan */
+.wa-float { transform: translateY(calc(-1 * var(--badge-space, 0px))); }

@@ -31,3 +31,11 @@ export const IMAGES = {
     "isi-freezer-seminggu": "/images/products/kotak-freezer-keluarga.jpg",
   } as Record<string, string>,
 };
+
+/**
+ * A photo that ships with the site (a placeholder chosen before the owner photographs the real range). Product pages
+ * label these as illustrations; a photo the owner uploads or links (any other address) is shown without the label.
+ */
+export function isBundledPhoto(src: string | null | undefined): boolean {
+  return Boolean(src && src.startsWith("/images/"));
+}

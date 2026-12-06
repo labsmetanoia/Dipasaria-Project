@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
-import { Check, Copy, KeyRound, Loader2, MessageCircle, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { Check, ClipboardCheck, Copy, KeyRound, Loader2, MessageCircle, RefreshCw } from "lucide-react";
 import type { BusinessAccount, DeliverySlot, Settings } from "@/lib/types";
 import { approveAccountAction, regenerateCodeAction, updateAccountAction } from "@/actions/admin";
 import { msgAccessCode, waTo } from "@/lib/wa";
@@ -45,7 +46,7 @@ function AccountCard({ a, slots, settings, open, onToggle, onChange }: { a: Busi
   });
   const saveNotes = () => start(async () => { setErr(null); const r = await updateAccountAction(a.id, { notes: form.notes, discount_pct: form.discount_pct, payment_terms: form.payment_terms, allow_cod: form.allow_cod, preferred_slot_id: form.preferred_slot_id, ...tax }); if (r.ok) onChange(r.data); else setErr(r.error); });
   const toggleSuspend = () => start(async () => { const r = await updateAccountAction(a.id, { status: a.status === "suspended" ? "approved" : "suspended" }); if (r.ok) onChange(r.data); });
-  const regen = () => start(async () => { if (!confirm("Buat kode baru? Kode lama dan sesi masuk sebelumnya tidak akan berlaku lagi.")) return; const r = await regenerateCodeAction(a.id); if (r.ok) onChange(r.data); });
+  const regen = () => start(async () => { if (!confirm("Buat kode baru? Kode lama dan sesi masuk yang ada tidak berlaku lagi.")) return; const r = await regenerateCodeAction(a.id); if (r.ok) onChange(r.data); });
   return (
     <div className="card">
       <button onClick={onToggle} className="flex w-full items-center justify-between gap-3 p-4 text-left">
@@ -64,16 +65,16 @@ function AccountCard({ a, slots, settings, open, onToggle, onChange }: { a: Busi
           <div className="grid gap-3 sm:grid-cols-4">
             <Field label="Diskon akun (%)"><input type="number" step="0.5" min="0" max="20" className="input" value={form.discount_pct} onChange={(e) => setForm({ ...form, discount_pct: Number(e.target.value) })} /></Field>
             <Field label="Tempo pembayaran"><select className="input" value={form.payment_terms} onChange={(e) => setForm({ ...form, payment_terms: e.target.value as BusinessAccount["payment_terms"] })}>{Object.entries(TERMS_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-            <Field label="Jam pengiriman favorit"><select className="input" value={form.preferred_slot_id ?? ""} onChange={(e) => setForm({ ...form, preferred_slot_id: e.target.value || null })}><option value="">—</option>{bizSlots.map((s) => <option key={s.id} value={s.id}>{jamRange(s.start_time, s.end_time)} {s.label}</option>)}</select></Field>
-            <label className="flex items-end gap-2 pb-3 text-sm"><input type="checkbox" checked={form.allow_cod} onChange={(e) => setForm({ ...form, allow_cod: e.target.checked })} className="accent-ocean-900" /> Boleh COD</label>
+            <Field label="Jam pengiriman pilihan"><select className="input" value={form.preferred_slot_id ?? ""} onChange={(e) => setForm({ ...form, preferred_slot_id: e.target.value || null })}><option value="">—</option>{bizSlots.map((s) => <option key={s.id} value={s.id}>{jamRange(s.start_time, s.end_time)} {s.label}</option>)}</select></Field>
+            <label className="flex items-end gap-2 pb-3 text-sm"><input type="checkbox" checked={form.allow_cod} onChange={(e) => setForm({ ...form, allow_cod: e.target.checked })} className="accent-ocean-900" /> Boleh bayar di tempat (COD)</label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="NPWP (untuk faktur pajak)" hint="15 atau 16 angka, boleh dikosongkan"><input className="input" inputMode="numeric" value={form.npwp} onChange={(e) => setForm({ ...form, npwp: e.target.value })} /></Field>
+            <Field label="NPWP (untuk faktur pajak)" hint="15 atau 16 angka. Boleh dikosongkan."><input className="input" inputMode="numeric" value={form.npwp} onChange={(e) => setForm({ ...form, npwp: e.target.value })} /></Field>
             <Field label="Nama sesuai NPWP"><input className="input" value={form.tax_name} onChange={(e) => setForm({ ...form, tax_name: e.target.value })} placeholder="PT …" /></Field>
             <Field label="Alamat sesuai NPWP"><input className="input" value={form.tax_address} onChange={(e) => setForm({ ...form, tax_address: e.target.value })} /></Field>
           </div>
-          <Field label="Catatan internal"><textarea className="input" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Preferensi ukuran, hari pemesanan, kontak dapur…" /></Field>
-          <p className="mt-1 text-xs text-mute">Jenjang tempo dari rencana bisnis: bayar di muka → 3 hari setelah 10 pesanan lancar → mingguan setelah 30 pesanan. Mendaftar {formatDateTime(a.applied_at)}.</p>
+          <Field label="Catatan internal"><textarea className="input" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Ukuran yang disukai, hari memesan, kontak dapur…" /></Field>
+          <p className="mt-1 text-xs text-mute">Jenjang bayar tempo (sesuai rencana bisnis): bayar di muka → tempo 3 hari setelah 10 pesanan lancar → tempo mingguan setelah 30 pesanan. Mendaftar {formatDateTime(a.applied_at)}.</p>
           {err && <p className="mt-2 text-sm text-gold-ink" role="alert">{err}</p>}
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {a.status === "pending" ? (
@@ -82,6 +83,7 @@ function AccountCard({ a, slots, settings, open, onToggle, onChange }: { a: Busi
               <>
                 <button onClick={saveNotes} disabled={pending} className="btn-primary">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan"}</button>
                 <button onClick={toggleSuspend} disabled={pending} className="btn-secondary">{a.status === "suspended" ? "Aktifkan lagi" : "Tangguhkan (hentikan pengiriman)"}</button>
+                <Link href={`/admin/pelanggan/spek/${a.id}`} className="btn-ghost text-sm" data-spec-link={a.id}><ClipboardCheck className="h-4 w-4" /> Kartu spesifikasi</Link>
               </>
             )}
           </div>

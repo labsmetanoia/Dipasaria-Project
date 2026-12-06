@@ -42,14 +42,14 @@ export function ProductForm({ product, categories, campaigns = [] }: { product: 
           <Field label="Nama lain (pisahkan dengan koma)" hint="Dipakai untuk pencarian, mis. bambangan, red snapper"><input className="input" value={p.aliases.join(", ")} onChange={(e) => set("aliases", e.target.value.split(",").map((s) => s.trim()).filter(Boolean))} /></Field>
           <Field label="Kategori"><select className="input" value={p.category_id} onChange={(e) => set("category_id", e.target.value)}>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
           <Field label="Slug URL"><input className="input" value={p.slug} onChange={(e) => set("slug", e.target.value)} placeholder={slugify(p.name) || "otomatis"} /></Field>
-          <Field label="Penyimpanan"><select className="input" value={p.storage_class} onChange={(e) => set("storage_class", e.target.value as Product["storage_class"])}><option value="chilled">Segar 0–4 °C</option><option value="frozen">Beku −18 °C</option><option value="ambient">Suhu ruang</option></select></Field>
-          <Field label="Pre-order musiman" hint="Produk pre-order hanya dijual di halaman pre-order-nya, untuk tanggal kirimnya, dan harus berharga tetap."><select className="input" value={p.campaign_id ?? ""} onChange={(e) => set("campaign_id", e.target.value || null)}><option value="">Bukan pre-order (katalog harian)</option>{campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}{c.is_active ? "" : " (nonaktif)"}</option>)}</select></Field>
+          <Field label="Penyimpanan"><select className="input" value={p.storage_class} onChange={(e) => set("storage_class", e.target.value as Product["storage_class"])}><option value="chilled">Dingin 0–4 °C</option><option value="frozen">Beku −18 °C</option><option value="ambient">Suhu ruang</option></select></Field>
+          <Field label="Pre-order musiman" hint="Produk pre-order hanya dijual di halaman pre-order-nya, untuk tanggal kirim pre-order itu. Harganya harus tetap (tidak ditimbang)."><select className="input" value={p.campaign_id ?? ""} onChange={(e) => set("campaign_id", e.target.value || null)}><option value="">Bukan pre-order (katalog harian)</option>{campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}{c.is_active ? "" : " (nonaktif)"}</option>)}</select></Field>
           <Field label="Ikon"><select className="input" value={p.icon} onChange={(e) => set("icon", e.target.value)}>{ICONS.map((i) => <option key={i}>{i}</option>)}</select></Field>
         </div>
         <Field label="Deskripsi (ID)"><textarea className="input" rows={3} value={p.description} onChange={(e) => set("description", e.target.value)} /></Field>
         <Field label="Description (EN)"><textarea className="input" rows={2} value={p.description_en ?? ""} onChange={(e) => set("description_en", e.target.value)} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Asal (ID)"><input className="input" value={p.origin} onChange={(e) => set("origin", e.target.value)} placeholder="Muara Baru, didaratkan menjelang subuh" /></Field>
+          <Field label="Asal (ID)"><input className="input" value={p.origin} onChange={(e) => set("origin", e.target.value)} placeholder="Lelang subuh di Muara Baru" /></Field>
           <Field label="Origin (EN)"><input className="input" value={p.origin_en ?? ""} onChange={(e) => set("origin_en", e.target.value)} /></Field>
           <Field label="Catatan penyimpanan (ID)"><input className="input" value={p.storage_note} onChange={(e) => set("storage_note", e.target.value)} /></Field>
           <Field label="Storage note (EN)"><input className="input" value={p.storage_note_en ?? ""} onChange={(e) => set("storage_note_en", e.target.value)} /></Field>
@@ -57,8 +57,8 @@ export function ProductForm({ product, categories, campaigns = [] }: { product: 
           <Field label="Urutan"><input className="input" type="number" value={p.sort} onChange={(e) => set("sort", Number(e.target.value))} /></Field>
         </div>
         <div className="flex flex-wrap gap-5 text-sm">
-          <label className="flex items-center gap-2"><input type="checkbox" checked={p.is_catch_weight} onChange={(e) => set("is_catch_weight", e.target.checked)} className="accent-ocean-900" /> Ditimbang (harga per kg, total akhir setelah ditimbang)</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={p.is_featured} onChange={(e) => set("is_featured", e.target.checked)} className="accent-ocean-900" /> Tampilkan di “Pilihan dapur”</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={p.is_catch_weight} onChange={(e) => set("is_catch_weight", e.target.checked)} className="accent-ocean-900" /> Ditimbang (harga per kg, tagihan akhir setelah ditimbang)</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={p.is_featured} onChange={(e) => set("is_featured", e.target.checked)} className="accent-ocean-900" /> Tampilkan di “Favorit dapur”</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={p.is_active} onChange={(e) => set("is_active", e.target.checked)} className="accent-ocean-900" /> Aktif di katalog</label>
         </div>
         {err && <p className="text-sm text-gold-ink">{err}</p>}
@@ -84,8 +84,8 @@ export function ProductForm({ product, categories, campaigns = [] }: { product: 
             <NewVariant productId={product.id} onCreated={(v) => setVariants([...variants, v])} />
           </div>
           <div className="card p-5">
-            <h2 className="text-ocean-900">Opsi penyiapan</h2>
-            <p className="text-xs text-mute">Biaya tambahan per unit; muncul di daftar kerja mitra pengolah.</p>
+            <h2 className="text-ocean-900">Cara penyiapan</h2>
+            <p className="text-xs text-mute">Biaya tambahan per satuan. Muncul di daftar kerja mitra penyiapan.</p>
             <ul className="mt-3 space-y-2 text-sm">
               {preps.map((o) => (
                 <li key={o.id} className="flex items-center gap-2">
@@ -95,7 +95,7 @@ export function ProductForm({ product, categories, campaigns = [] }: { product: 
                 </li>
               ))}
             </ul>
-            <button onClick={() => { const o: PrepOption = { id: `pp_${Date.now().toString(36)}`, product_id: product.id, label: "Siangi", label_en: "Gutted & scaled", surcharge: 3000, note: null, note_en: null, sort: preps.length + 1 }; setPreps([...preps, o]); upsertPrepOptionAction(o); }} className="btn-secondary mt-3 text-sm"><Plus className="h-4 w-4" /> Tambah opsi</button>
+            <button onClick={() => { const o: PrepOption = { id: `pp_${Date.now().toString(36)}`, product_id: product.id, label: "Disiangi", label_en: "Gutted & scaled", surcharge: 3000, note: null, note_en: null, sort: preps.length + 1 }; setPreps([...preps, o]); upsertPrepOptionAction(o); }} className="btn-secondary mt-3 text-sm"><Plus className="h-4 w-4" /> Tambah opsi</button>
           </div>
         </div>
       )}

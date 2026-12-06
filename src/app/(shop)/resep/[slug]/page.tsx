@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const r = getRecipe(slug);
   if (!r) return { title: "Resep tidak ditemukan", robots: NOINDEX };
-  return pageMeta({ title: `Resep ${r.id.title.charAt(0).toLowerCase()}${r.id.title.slice(1)}`, description: `${r.id.excerpt} Untuk ${r.servings} porsi, ${r.minutes} menit; semua bahan masuk keranjang dalam satu ketukan.`, path: `/resep/${r.slug}`, image: r.image, type: "article" });
+  return pageMeta({ title: `Resep ${r.id.title.charAt(0).toLowerCase()}${r.id.title.slice(1)}`, description: `${r.id.excerpt} Untuk ${r.servings} porsi, ${r.minutes} menit. Semua bahan masuk keranjang sekali ketuk.`, path: `/resep/${r.slug}`, image: r.image, type: "article" });
 }
 
 export default async function RecipePage({ params }: { params: Promise<{ slug: string }> }) {

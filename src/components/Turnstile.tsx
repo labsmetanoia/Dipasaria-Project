@@ -87,7 +87,7 @@ export function Turnstile({ onToken, resetKey = 0, action }: { onToken: (token: 
   return (
     <div>
       <div ref={el} className="min-h-[65px]" />
-      {failed && <p role="alert" className="mt-1 bg-warn-50 px-3 py-2 text-xs text-warn-600">{locale === "en" ? "The security check could not load. Check your connection and reload the page, or order through WhatsApp." : "Verifikasi keamanan tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman, atau pesan melalui WhatsApp."}</p>}
+      {failed && <p role="alert" className="mt-1 bg-warn-50 px-3 py-2 text-xs text-warn-600">{locale === "en" ? "The security check could not load. Check your connection and reload the page, or order through WhatsApp." : "Pemeriksaan keamanan gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman. Anda juga bisa memesan lewat WhatsApp."}</p>}
     </div>
   );
 }

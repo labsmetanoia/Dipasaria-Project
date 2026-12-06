@@ -7,7 +7,7 @@ import type { Category, Product, Settings, Variant } from "./types";
 import type { Recipe } from "./content/recipes";
 import type { Guide } from "./content/guides";
 import { BRAND, SITE_URL, UNIT_LABEL } from "./config";
-import { rupiah } from "./format";
+import { isPlaceholderWhatsApp, rupiah } from "./format";
 
 export const abs = (path: string) => (/^https?:\/\//.test(path) ? path : `${SITE_URL}${path.startsWith("/") ? "" : "/"}${path}`);
 
@@ -70,7 +70,7 @@ export function productDescription(p: Product, cutoff: string): string {
   const price = fromPrice(p);
   const base = p.description.replace(/\s+/g, " ").trim().replace(/[.!]?$/, ".");
   const en = p.name_en && !base.toLowerCase().includes(p.name_en.toLowerCase()) ? ` (${p.name_en})` : "";
-  return clip(`${p.name}${en}: ${base.charAt(0).toLowerCase()}${base.slice(1)}${price ? ` ${price}${p.is_catch_weight ? ", ditimbang setelah disiapkan" : ""}.` : ""} Pesan sebelum pukul ${cutoff.replace(":", ".")}, diantar dingin besok ke Jakarta dan Tangerang.`);
+  return clip(`${p.name}${en}: ${base.charAt(0).toLowerCase()}${base.slice(1)}${price ? ` ${price}${p.is_catch_weight ? ", ditimbang setelah disiapkan" : ""}.` : ""} Pesan sebelum pukul ${cutoff.replace(":", ".")} WIB, diantar dingin besok ke Jakarta dan Tangerang.`);
 }
 
 /**
@@ -161,7 +161,7 @@ export function articleLd(g: Guide, image: string | undefined) {
 // ---------- the business ----------
 /** Who runs the shop: shown once per page. The WhatsApp number and Instagram account come from Pengaturan. */
 export function storeLd(s: Pick<Settings, "store_name" | "whatsapp_number" | "instagram" | "address_line">) {
-  const placeholder = /^62811000000/.test(s.whatsapp_number) || !s.whatsapp_number;
+  const placeholder = isPlaceholderWhatsApp(s.whatsapp_number);
   return {
     "@context": "https://schema.org",
     "@type": "OnlineStore",

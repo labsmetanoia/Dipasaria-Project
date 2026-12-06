@@ -41,9 +41,17 @@ export interface Settings {
   /** the seller's tax number and registered name, printed on invoices, statements and quotations (optional) */
   npwp: string | null;
   legal_name: string | null;
+  /** seller identity shown in the footer and the terms of sale: business registration number (NIB, 13 digits) and
+   *  full business address. Both optional; the footer shows what is filled in. */
+  nib: string | null;
+  legal_address: string | null;
+  /** ISO weekdays (1 = Monday … 7 = Sunday) with no deliveries: not offered at checkout and refused by the database */
+  closed_weekdays: number[];
   /** gross margin (%) the household and wholesale prices aim for; Harga hari ini suggests prices to keep them */
   target_margin_retail: number;
   target_margin_business: number;
+  /** percentage points added to the wholesale target when suggesting a restaurant price fixed for a week */
+  price_band_buffer: number;
   /** per message type: WhatsApp only, app notification first with WhatsApp as fallback, or app notification only */
   notify_channels: Partial<Record<WaKind, NotifyChannel>>;
   /** what one WhatsApp message costs (rupiah, with VAT), for the estimate on Pesan WA */
@@ -80,6 +88,8 @@ export interface Variant {
   business_only: boolean;
   is_active: boolean;
   sort: number;
+  /** weekly price band: the restaurant price is fixed until this day (inclusive); null = follows the daily price */
+  business_price_until?: string | null;
 }
 
 export interface PrepOption {
@@ -152,6 +162,8 @@ export interface DeliveryArea {
   fee: number;
   is_active: boolean;
   sort: number;
+  /** a shared drop point (one apartment tower or office lobby): orders go to this address plus the customer's unit */
+  drop_address?: string | null;
 }
 
 export interface DeliverySlot {
@@ -232,6 +244,9 @@ export interface OrderItem {
   line_total_final: number | null;
   /** the lot this line was packed from (set at packing, or filled in when the order leaves) */
   lot_code?: string | null;
+  /** photo of this line on the scale, taken when weighing: shown to the customer with the final invoice */
+  photo_url?: string | null;
+  photo_path?: string | null;
 }
 
 export interface StatusEvent {
@@ -750,4 +765,34 @@ export interface GiftBatch {
   created_by: string;
   paid_at: string | null;
   created_at: string;
+}
+
+/** A restaurant's spec card for one size: how its chef wants it prepared and packed. */
+export interface AccountSpec {
+  id: string;
+  account_id: string;
+  variant_id: string;
+  prep_option_id: string | null;
+  /** grams per portion when the fish is cut into portions; null = not portioned */
+  portion_g: number | null;
+  packing: string;
+  note: string;
+  updated_at: string;
+}
+export type AccountSpecInput = Pick<AccountSpec, "account_id" | "variant_id" | "prep_option_id" | "portion_g" | "packing" | "note">;
+
+export type SourcingStatus = "open" | "offered" | "declined" | "closed";
+/** Chef's sourcing desk: a restaurant asks for a species or size outside the range. */
+export interface SourcingRequest {
+  id: string;
+  account_id: string;
+  account_name?: string;
+  item: string;
+  qty: string;
+  needed_by: string | null;
+  note: string;
+  status: SourcingStatus;
+  reply: string;
+  created_at: string;
+  answered_at: string | null;
 }

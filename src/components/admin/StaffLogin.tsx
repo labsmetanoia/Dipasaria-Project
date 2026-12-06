@@ -35,7 +35,7 @@ export function StaffLogin() {
         </form>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); verify(); }} className="space-y-4">
-          <p className="text-sm text-ink/80">Bila nomor <b>+{sentTo}</b> terdaftar sebagai tim, kode 6 angka sudah dikirim ke WhatsApp-nya. Kode berlaku 10 menit.</p>
+          <p className="text-sm text-ink/80">Bila nomor <b>+{sentTo}</b> terdaftar sebagai tim, kode 6 angka sudah dikirim ke WhatsApp nomor itu. Kode berlaku 10 menit.</p>
           {demo && <p className="bg-sand-50 px-3 py-2 text-sm" data-demo-code>Mode demo, kode Anda: <b className="tabular-nums">{demo}</b></p>}
           <Field label="Kode dari WhatsApp"><input className="input tracking-[0.3em]" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} required /></Field>
           <button className="btn-primary w-full" disabled={pending || code.length !== 6}>{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Masuk"}</button>

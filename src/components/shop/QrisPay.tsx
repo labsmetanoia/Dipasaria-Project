@@ -59,7 +59,7 @@ export function QrisPay({ code, phone, onDone, fallback }: { code: string; phone
     return (
       <div className="mt-3 flex items-start gap-3 bg-success-50 px-4 py-3 text-success-600" role="status">
         <CheckCircle2 className="mt-0.5 h-5 w-5 flex-none" />
-        <p className="text-sm font-semibold">{done === "paid" ? (en ? "Payment received. Thank you! We'll pack your order." : "Pembayaran diterima. Terima kasih! Pesanan Anda segera kami siapkan.") : (en ? "Payment received. We are checking the amount and will confirm on WhatsApp." : "Pembayaran diterima. Kami sedang memeriksa nominalnya dan akan mengabari melalui WhatsApp.")}</p>
+        <p className="text-sm font-semibold">{done === "paid" ? (en ? "Payment received. Thank you! We'll pack your order." : "Pembayaran diterima. Terima kasih! Pesanan Anda segera kami siapkan.") : (en ? "Payment received. We are checking the amount and will confirm on WhatsApp." : "Pembayaran diterima. Kami sedang memeriksa nominalnya dan akan mengabari Anda lewat WhatsApp.")}</p>
       </div>
     );
   }
@@ -82,11 +82,11 @@ export function QrisPay({ code, phone, onDone, fallback }: { code: string; phone
           <p className="font-display text-[1.7rem] font-bold leading-none text-ocean-950">{rupiah(pay.amount)}</p>
           {!expired && pay.expires_at && <p className="text-mute">{en ? "Valid until" : "Berlaku sampai"} {formatDateTime(pay.expires_at, locale)} WIB · <span className="font-semibold tabular-nums text-ink">{mmss}</span></p>}
           <ol className="list-decimal space-y-1 pl-4 text-ink/80">
-            <li>{en ? "Open any bank or e-wallet app (GoPay, OVO, DANA, ShopeePay, m-banking) and choose Scan / Pay QRIS." : "Buka aplikasi bank atau e-wallet apa pun (GoPay, OVO, DANA, ShopeePay, m-banking), pilih Scan / Bayar QRIS."}</li>
+            <li>{en ? "Open any bank or e-wallet app (GoPay, OVO, DANA, ShopeePay, m-banking) and choose Scan / Pay QRIS." : "Buka aplikasi bank atau dompet digital apa pun (GoPay, OVO, DANA, ShopeePay, m-banking). Pilih menu Scan / Bayar QRIS."}</li>
             <li>{en ? "Scan this code. The amount is filled in for you." : "Pindai kode ini. Nominal sudah terisi otomatis."}</li>
-            <li>{en ? "This page confirms the payment by itself within seconds." : "Halaman ini mengonfirmasi pembayaran sendiri dalam beberapa detik."}</li>
+            <li>{en ? "This page confirms the payment by itself within seconds." : "Halaman ini mengonfirmasi pembayaran secara otomatis dalam beberapa detik."}</li>
           </ol>
-          <p className="flex items-start gap-1.5 text-xs text-mute"><Smartphone className="mt-0.5 h-3.5 w-3.5 flex-none" />{en ? "Paying on this phone? Save the QR image, then pick it from your gallery in the payment app." : "Membayar dari ponsel ini? Simpan gambar QR, lalu pilih dari galeri di aplikasi pembayaran."}</p>
+          <p className="flex items-start gap-1.5 text-xs text-mute"><Smartphone className="mt-0.5 h-3.5 w-3.5 flex-none" />{en ? "Paying on this phone? Save the QR image, then pick it from your gallery in the payment app." : "Membayar dari ponsel ini? Simpan gambar QR, lalu pilih gambar itu dari galeri di aplikasi pembayaran."}</p>
           {img && !expired && <a href={img} download={`QRIS-${code}.png`} className="btn-secondary py-2 text-xs"><Download className="h-4 w-4" /> {en ? "Save QR image" : "Simpan gambar QR"}</a>}
           {pay.demo && !expired && <button onClick={async () => { await simulateDemoPaymentAction(code, phone); await poll(); }} className="btn-outline ml-2 py-2 text-xs">{en ? "Simulate payment (demo)" : "Simulasikan pembayaran (demo)"}</button>}
           <p className="flex items-center gap-1.5 text-xs text-mute" aria-live="polite"><Loader2 className="h-3 w-3 animate-spin" />{en ? "Waiting for payment…" : "Menunggu pembayaran…"}</p>

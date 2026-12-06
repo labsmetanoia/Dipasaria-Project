@@ -12,7 +12,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   const optIn = customers.filter((c) => c.marketing_opt_in).length;
   return (
     <div className="space-y-4">
-      <div><p className="eyebrow">Pelanggan</p><h1 className="text-2xl text-ocean-900">Akun bisnis</h1><p className="text-sm text-mute">Setujui pendaftaran, tetapkan harga dan tempo, kirim kode akses melalui WhatsApp.</p></div>
+      <div><p className="eyebrow">Pelanggan</p><h1 className="text-2xl text-ocean-900">Akun bisnis</h1><p className="text-sm text-mute">Setujui pendaftaran, tetapkan harga dan tempo, lalu kirim kode akses lewat WhatsApp.</p></div>
       <AccountsAdmin accounts={accounts} slots={slots} settings={settings} focusId={id} />
       <div className="card p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-xl text-ocean-900">Pelanggan rumah tangga</h2><p className="text-xs text-mute">{customers.length} akun · {optIn} setuju menerima info & penawaran di WhatsApp</p></div>

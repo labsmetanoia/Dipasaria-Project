@@ -21,7 +21,7 @@ export default async function CompanyGiftsPage() {
       <div>
         <Link href="/akun" className="text-sm text-gold-ink">← {account.business_name}</Link>
         <h1 className="mt-2 text-[2.4rem]">Kirim hadiah ke banyak penerima</h1>
-        <p className="max-w-3xl text-sm text-mute">Untuk hadiah perusahaan (Lebaran, Imlek, akhir tahun): satu hadiah ke puluhan sampai ratusan alamat. Setiap penerima mendapat paket dengan kartu ucapan tanpa nota harga, diantar dingin atau beku. Anda menerima satu tagihan dan satu laporan pengiriman per alamat.</p>
+        <p className="max-w-3xl text-sm text-mute">Untuk hadiah perusahaan (Lebaran, Imlek, akhir tahun): kirim satu jenis hadiah ke puluhan sampai ratusan alamat. Setiap penerima mendapat paket dengan kartu ucapan, tanpa nota harga, diantar dingin atau beku. Anda menerima satu tagihan dan satu laporan pengiriman yang dirinci per alamat.</p>
       </div>
       {batches.length > 0 && (
         <div className="card p-5">

@@ -54,7 +54,7 @@ export function GiftBatchForm({ options, accounts, defaultSender, reportBase }: 
   });
   const readFile = (f: File | undefined) => {
     if (!f) return;
-    if (!/\.(csv|txt|tsv)$/i.test(f.name)) { setErr("Unggah file CSV. Dari Excel: File → Save As → CSV. Atau salin semua baris lalu tempel di kotak."); return; }
+    if (!/\.(csv|txt|tsv)$/i.test(f.name)) { setErr("Unggah file CSV. Di Excel, pilih File → Save As → CSV. Atau salin semua baris, lalu tempel di kotak Daftar penerima."); return; }
     f.text().then((t) => { setSheet(t); setPlan(null); });
   };
   const changed = () => setPlan(null);
@@ -91,8 +91,8 @@ export function GiftBatchForm({ options, accounts, defaultSender, reportBase }: 
         </div>
         <label className="text-sm font-semibold">Nama pengirim di kartu<input className="input mt-1" maxLength={60} value={sender} onChange={(e) => { setSender(e.target.value); changed(); }} /></label>
         <label className="text-sm font-semibold">Ucapan di kartu (untuk penerima yang tidak punya ucapan sendiri)<textarea className="input mt-1" rows={2} maxLength={300} value={card} onChange={(e) => { setCard(e.target.value); changed(); }} placeholder="Selamat Hari Raya Idulfitri, mohon maaf lahir dan batin." /></label>
-        <label className="text-sm font-semibold">Paling banyak per hari<input className="input mt-1" inputMode="numeric" value={perDay} onChange={(e) => { setPerDay(e.target.value.replace(/\D/g, "")); changed(); }} /><span className="mt-0.5 block text-xs font-normal text-mute">Pengiriman disebar ke beberapa hari bila lebih dari ini.</span></label>
-        <label className="text-sm font-semibold">Mulai kirim (opsional)<input className="input mt-1" type="date" value={fromDay} onChange={(e) => { setFromDay(e.target.value); changed(); }} /><span className="mt-0.5 block text-xs font-normal text-mute">Kosongkan untuk hari kirim terdekat.</span></label>
+        <label className="text-sm font-semibold">Paling banyak per hari<input className="input mt-1" inputMode="numeric" value={perDay} onChange={(e) => { setPerDay(e.target.value.replace(/\D/g, "")); changed(); }} /><span className="mt-0.5 block text-xs font-normal text-mute">Bila penerima lebih banyak dari angka ini, pengiriman dibagi ke beberapa hari.</span></label>
+        <label className="text-sm font-semibold">Mulai kirim (opsional)<input className="input mt-1" type="date" value={fromDay} onChange={(e) => { setFromDay(e.target.value); changed(); }} /><span className="mt-0.5 block text-xs font-normal text-mute">Kosongkan agar dikirim pada hari pengiriman terdekat.</span></label>
       </div>
 
       <div className="card space-y-3 p-5">
@@ -103,7 +103,7 @@ export function GiftBatchForm({ options, accounts, defaultSender, reportBase }: 
             <label className="btn-secondary cursor-pointer text-sm"><Upload className="h-4 w-4" /> Unggah CSV<input type="file" accept=".csv,.txt,.tsv,text/csv" className="sr-only" onChange={(e) => readFile(e.target.files?.[0])} /></label>
           </div>
         </div>
-        <p className="text-xs text-mute">Salin baris dari Excel atau Google Sheets (dengan judul kolom) lalu tempel di sini. Kolom: <b>nama, telepon, alamat, wilayah</b>, dan bila perlu <b>kartu</b> (ucapan khusus), <b>tanggal</b> (25/03/2027) dan <b>catatan</b> untuk kurir. Maksimal {MAX_RECIPIENTS} penerima.</p>
+        <p className="text-xs text-mute">Salin baris dari Excel atau Google Sheets, termasuk judul kolom, lalu tempel di sini. Kolom wajib: <b>nama, telepon, alamat, wilayah</b>. Kolom tambahan bila perlu: <b>kartu</b> (ucapan khusus), <b>tanggal</b> (25/03/2027), dan <b>catatan</b> untuk kurir. Maksimal {MAX_RECIPIENTS} penerima.</p>
         <textarea className="input font-mono text-xs" rows={8} aria-label="Daftar penerima" value={sheet} onChange={(e) => { setSheet(e.target.value); changed(); }} placeholder={"nama\ttelepon\talamat\twilayah\tkartu\nIbu Ratna\t0812 3456 7890\tJl. Kemang Raya 12\tJakarta Selatan\tSelamat Hari Raya"} />
         <button type="button" onClick={check} disabled={pending || !sheet.trim() || (accounts && !accountId)} className="btn-primary text-sm">{pending && !plan ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Periksa daftar</button>
       </div>
@@ -138,13 +138,13 @@ export function GiftBatchForm({ options, accounts, defaultSender, reportBase }: 
           <div className="flex flex-wrap items-end gap-3 border-t border-line pt-3">
             <label className="text-sm font-semibold">Pembayaran
               <select className="input mt-1 w-auto" value={plan.payments.includes(pay) ? pay : plan.payments[0]} onChange={(e) => setPay(e.target.value as "terms" | "transfer")}>
-                {plan.payments.map((p) => <option key={p} value={p}>{p === "terms" ? "Tempo (satu tagihan di piutang)" : "Transfer bank sekali untuk semua"}</option>)}
+                {plan.payments.map((p) => <option key={p} value={p}>{p === "terms" ? "Bayar tempo (satu tagihan)" : "Transfer bank, sekali untuk semua penerima"}</option>)}
               </select>
             </label>
             <button type="button" onClick={send} disabled={pending || plan.errors.length > 0 || bad.length > 0 || plan.ok === 0} className="btn-primary text-sm">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />} Kirim hadiah ke {plan.ok} penerima</button>
           </div>
           {plan.termsBlocked && <p className="text-xs text-mute">{plan.termsBlocked}</p>}
-          {bad.length > 0 && <p className="text-xs text-gold-ink">Perbaiki baris yang ditandai di spreadsheet atau di kotak di atas, lalu periksa lagi. Kiriman dibuat untuk semua penerima sekaligus atau tidak sama sekali.</p>}
+          {bad.length > 0 && <p className="text-xs text-gold-ink">Perbaiki baris yang ditandai di spreadsheet atau di kotak di atas, lalu periksa lagi. Kiriman hanya dibuat bila semua baris sudah benar.</p>}
         </div>
       )}
     </div>

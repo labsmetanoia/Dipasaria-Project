@@ -1,4 +1,8 @@
 import type {
+  AccountSpec,
+  AccountSpecInput,
+  SourcingRequest,
+  SourcingStatus,
   Campaign,
   SupplierDocument,
   Quotation,
@@ -238,6 +242,8 @@ export interface Repo {
   lotPhotos(date: string): Promise<Array<{ product_id: string; lot_code: string; photo_url: string; bought_at: string | null }>>;
   /** Choose the lot an order line was packed from (null clears it); it must be a lot of that product for the order's date. */
   setItemLot(orderId: string, itemId: string, lotCode: string | null): Promise<Result<Order>>;
+  /** photo of a line on the scale (null clears it) */
+  setItemPhoto(orderId: string, itemId: string, url: string | null, path: string | null): Promise<Result<Order>>;
   /** Core temperatures (°C, −30 to 15) at packing and dispatch; null clears. */
   setOrderTemps(orderId: string, packed: number | null, dispatch: number | null): Promise<Result<Order>>;
   listSupplierDocuments(): Promise<SupplierDocument[]>;
@@ -256,6 +262,16 @@ export interface Repo {
   listContractPrices(accountId?: string): Promise<ContractPrice[]>;
   addContractPrice(c: Pick<ContractPrice, "account_id" | "variant_id" | "price" | "starts_on" | "ends_on" | "note">): Promise<Result<ContractPrice>>;
   deleteContractPrice(id: string): Promise<void>;
+
+  // Spec cards (one per restaurant and size) and the chef's sourcing desk
+  listAccountSpecs(accountId?: string): Promise<AccountSpec[]>;
+  /** Creates or replaces the restaurant's card for that size. */
+  saveAccountSpec(s: AccountSpecInput): Promise<Result<AccountSpec>>;
+  deleteAccountSpec(id: string): Promise<void>;
+  /** Newest first, with the restaurant's name. */
+  listSourcingRequests(filter?: { accountId?: string; status?: SourcingStatus }): Promise<SourcingRequest[]>;
+  createSourcingRequest(r: Pick<SourcingRequest, "account_id" | "item" | "qty" | "needed_by" | "note">): Promise<Result<SourcingRequest>>;
+  answerSourcingRequest(id: string, status: SourcingStatus, reply: string): Promise<Result<SourcingRequest>>;
 
   // Refunds (rules in SQL record_refund)
   recordRefund(orderId: string, r: Pick<Refund, "amount" | "refunded_on" | "method" | "reference" | "proof" | "note" | "claim_id">): Promise<Result<string>>;

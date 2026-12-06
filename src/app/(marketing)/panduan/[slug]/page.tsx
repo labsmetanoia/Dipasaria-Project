@@ -39,7 +39,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
           <div className="mt-12 bg-ocean-950 p-7 text-white">
             <p className="eyebrow text-coral-500!">{locale === "en" ? "Shop" : "Belanja"}</p>
             <p className="mt-2 text-[1.8rem]">{locale === "en" ? "Named, size-graded fish delivered cold tomorrow morning." : "Ikan pilihan dengan jenis dan ukuran yang jelas, diantar dingin besok pagi."}</p>
-            <Link href="/belanja" className="btn-accent mt-5">{locale === "en" ? "See today's catch" : "Lihat tangkapan hari ini"} <ArrowRight className="h-4 w-4" /></Link>
+            <Link href="/belanja" className="btn-accent mt-5">{locale === "en" ? "See today's catch" : "Lihat ikan hari ini"} <ArrowRight className="h-4 w-4" /></Link>
           </div>
         </div>
         <div className="mx-auto mt-16 max-w-4xl">

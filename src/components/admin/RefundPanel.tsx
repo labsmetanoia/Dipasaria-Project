@@ -36,7 +36,7 @@ export function RefundPanel({ orderId, refunds, due, suggested, claims }: { orde
   return (
     <div className="card p-5" data-refunds>
       <h2 className="text-lg text-ocean-900">Pengembalian dana</h2>
-      {due && <p className="mt-2 bg-warn-50 px-3 py-2 text-sm text-warn-600">Pesanan ini menunggu pengembalian dana. Setelah dana dikirim, catat di sini; status pembayarannya menjadi “Dibatalkan”.</p>}
+      {due && <p className="mt-2 bg-warn-50 px-3 py-2 text-sm text-warn-600">Pesanan ini menunggu pengembalian dana. Setelah dana dikirim, catat di sini. Status pembayarannya lalu menjadi “Dibatalkan”.</p>}
       {refunds.length > 0 && (
         <ul className="mt-3 divide-y divide-line text-sm">
           {refunds.map((r) => (
@@ -44,7 +44,7 @@ export function RefundPanel({ orderId, refunds, due, suggested, claims }: { orde
               <span><b>{rupiah(r.amount)}</b> · {formatDate(r.refunded_on, "short")} · {METHOD[r.method]}{r.reference ? ` · ref. ${r.reference}` : ""}{r.note ? <span className="block text-xs text-mute">{r.note}</span> : null}</span>
               {r.proof && <details><summary className="cursor-pointer text-xs font-semibold text-gold-ink">Lihat bukti</summary>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={r.proof} alt={`Bukti pengembalian ${rupiah(r.amount)}`} className="mt-2 max-h-80 border border-line" /></details>}
+                <img src={r.proof} alt={`Bukti pengembalian dana ${rupiah(r.amount)}`} className="mt-2 max-h-80 border border-line" /></details>}
             </li>
           ))}
           <li className="py-2 text-right text-sm">Total dikembalikan: <b>{rupiah(total)}</b></li>

@@ -12,9 +12,9 @@ import { deleteStandingOrderAction, saveStandingOrderAction, setStandingSkipActi
 interface Preset { label: string; lines: StandingOrderLine[] }
 interface Draft { id?: string; name: string; weekdays: number[]; slot_id: string; payment_method: PaymentMethod; lines: StandingOrderLine[]; note: string }
 
-export function StandingOrdersPanel({ initial, runs, products, slots, payments, account, firstDate, presets }: {
+export function StandingOrdersPanel({ initial, runs, products, slots, payments, account, firstDate, presets, closedDays = [] }: {
   initial: StandingOrder[]; runs: StandingOrderRun[]; products: Product[]; slots: DeliverySlot[]; payments: PaymentMethod[];
-  account: BusinessAccount; firstDate: string; presets: Preset[];
+  account: BusinessAccount; firstDate: string; presets: Preset[]; closedDays?: number[];
 }) {
   const { t, locale } = useT();
   const en = locale === "en";
@@ -65,7 +65,7 @@ export function StandingOrdersPanel({ initial, runs, products, slots, payments, 
         <div>
           <p className="eyebrow flex items-center gap-1.5"><Repeat className="h-3.5 w-3.5" />{en ? "Standing orders" : "Pesanan rutin"}</p>
           <h2 className="mt-1 text-[1.9rem] leading-none">{en ? "Your kitchen, restocked automatically" : "Stok dapur terisi otomatis"}</h2>
-          <p className="mt-2 max-w-xl font-sans text-[13.5px] text-mute">{en ? "Set the items and days once. Each evening at 19.45 WIB we place the next day's order for you; change or skip a delivery until 19.30." : "Atur produk dan hari pengirimannya sekali saja. Setiap malam pukul 19.45 WIB kami membuatkan pesanan untuk esok hari; ubah atau lewati pengiriman paling lambat pukul 19.30."}</p>
+          <p className="mt-2 max-w-xl font-sans text-[13.5px] text-mute">{en ? "Set the items and days once. Each evening at 19.45 WIB we place the next day's order for you; change or skip a delivery until 19.30." : "Atur produk dan hari pengirimannya sekali saja. Setiap malam pukul 19.45 WIB, kami membuat pesanan untuk pengiriman besok. Ubah atau lewati pengiriman paling lambat pukul 19.30 WIB."}</p>
         </div>
         {!draft && <button type="button" onClick={() => newDraft()} className="btn-accent text-[12px]"><Plus className="h-4 w-4" /> {en ? "New standing order" : "Buat pesanan rutin"}</button>}
       </div>
@@ -86,8 +86,8 @@ export function StandingOrdersPanel({ initial, runs, products, slots, payments, 
           <fieldset className="mt-4"><legend className="label">{en ? "Delivery days" : "Hari pengiriman"}</legend>
             <div className="flex flex-wrap gap-2">
               {days.map((d, i) => { const n = i + 1; const on = draft.weekdays.includes(n); return (
-                <button key={d} type="button" aria-pressed={on} onClick={() => setDraft({ ...draft, weekdays: on ? draft.weekdays.filter((x) => x !== n) : [...draft.weekdays, n] })}
-                  className={`h-10 w-12 border font-sans text-[12px] font-bold uppercase tracking-[0.1em] ${on ? "border-ocean-950 bg-ocean-950 text-coral-500" : "border-line bg-white hover:border-ocean-950"}`}>{d}</button>); })}
+                <button key={d} type="button" aria-pressed={on} disabled={closedDays.includes(n) && !on} title={closedDays.includes(n) ? (en ? "No deliveries on this day" : "Tidak ada pengiriman di hari ini") : undefined} onClick={() => setDraft({ ...draft, weekdays: on ? draft.weekdays.filter((x) => x !== n) : [...draft.weekdays, n] })}
+                  className={`h-10 w-12 border font-sans text-[12px] font-bold uppercase tracking-[0.1em] disabled:cursor-not-allowed disabled:opacity-35 disabled:line-through ${on ? "border-ocean-950 bg-ocean-950 text-coral-500" : "border-line bg-white hover:border-ocean-950"}`}>{d}</button>); })}
             </div>
           </fieldset>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -166,7 +166,7 @@ export function StandingOrdersPanel({ initial, runs, products, slots, payments, 
             </li>
           );
         })}
-        {list.length === 0 && !draft && <li className="bg-sand-50 p-5 font-sans text-[13.5px] text-mute">{en ? "No standing orders yet. Create one from your last order in a few taps." : "Belum ada pesanan rutin. Buat dari pesanan terakhir Anda dalam beberapa sentuhan."}</li>}
+        {list.length === 0 && !draft && <li className="bg-sand-50 p-5 font-sans text-[13.5px] text-mute">{en ? "No standing orders yet. Create one from your last order in a few taps." : "Belum ada pesanan rutin. Buat dari pesanan terakhir Anda dengan beberapa ketukan."}</li>}
       </ul>
     </section>
   );

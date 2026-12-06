@@ -20,7 +20,7 @@ const DAY_NAMES = { id: ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "
 
 export function BoxPanel({ initial, runs, products, slots, addresses, areas, settings, firstDate, presets, preselect, phone }: {
   initial: StandingOrder[]; runs: StandingOrderRun[]; products: Product[]; slots: DeliverySlot[]; addresses: CustomerAddress[]; areas: DeliveryArea[];
-  settings: Pick<Settings, "min_order_retail" | "min_order_business" | "free_delivery_retail" | "free_delivery_business" | "cutoff_time">; firstDate: string;
+  settings: Pick<Settings, "min_order_retail" | "min_order_business" | "free_delivery_retail" | "free_delivery_business" | "cutoff_time"> & Partial<Pick<Settings, "closed_weekdays">>; firstDate: string;
   presets: BoxPreset[]; preselect?: string | null; phone: string;
 }) {
   const { t, locale } = useT();
@@ -107,11 +107,11 @@ export function BoxPanel({ initial, runs, products, slots, addresses, areas, set
           <h2 className="mt-1 text-[1.9rem] leading-none">{en ? "Your weekly box" : "Kotak mingguan Anda"}</h2>
           <p className="mt-2 max-w-xl font-sans text-[13.5px] text-mute">{en
             ? `Choose the items and the delivery day once. Two evenings before each delivery we prepare the order and send the payment link on WhatsApp; pay by ${jam(settings.cutoff_time)} the next evening. Skip a week, pause or stop any time. No contract, no subscription fee.`
-            : `Pilih isi kotak dan hari pengirimannya sekali saja. Dua malam sebelum pengiriman kami buatkan pesanannya dan mengirim tautan pembayaran lewat WhatsApp; bayar sebelum pukul ${jam(settings.cutoff_time)} keesokan harinya. Lewati satu minggu, jeda, atau berhenti kapan saja. Tanpa kontrak, tanpa biaya langganan.`}</p>
+            : `Pilih isi kotak dan hari pengirimannya sekali saja. Dua malam sebelum pengiriman, kami membuat pesanannya dan mengirim tautan pembayaran lewat WhatsApp. Bayar sebelum pukul ${jam(settings.cutoff_time)} WIB malam berikutnya. Anda dapat melewati satu minggu, menjeda, atau berhenti kapan saja. Tanpa kontrak dan tanpa biaya langganan.`}</p>
         </div>
         {!draft && list.length < MAX_BOXES && usable.length > 0 && <button type="button" onClick={() => newDraft()} className="btn-accent text-[12px]"><Plus className="h-4 w-4" /> {en ? "Start a weekly box" : "Buat kotak mingguan"}</button>}
       </div>
-      {usable.length === 0 && <p className="mt-4 bg-sand-100 px-4 py-3 font-sans text-sm">{en ? "Save a delivery address (with its area) in the address book below first; your box is delivered there." : "Simpan dulu alamat pengiriman (lengkap dengan wilayahnya) di buku alamat di bawah; kotak dikirim ke alamat itu."}</p>}
+      {usable.length === 0 && <p className="mt-4 bg-sand-100 px-4 py-3 font-sans text-sm">{en ? "Save a delivery address (with its area) in the address book below first; your box is delivered there." : "Simpan dulu alamat pengiriman beserta wilayahnya di buku alamat di bawah. Kotak mingguan dikirim ke alamat itu."}</p>}
       {error && <p role="alert" className="mt-4 bg-coral-50 px-4 py-3 font-sans text-sm text-gold-ink">{error}</p>}
 
       {draft && dt && (
@@ -143,8 +143,8 @@ export function BoxPanel({ initial, runs, products, slots, addresses, areas, set
           <fieldset className="mt-4"><legend className="label">{en ? "Delivery day" : "Hari pengiriman"}</legend>
             <div className="flex flex-wrap gap-2">
               {WEEKDAYS[locale].map((d, i) => { const n = i + 1; const on = draft.weekday === n; return (
-                <button key={d} type="button" aria-pressed={on} aria-label={DAY_NAMES[locale][i]} onClick={() => setDraft({ ...draft, weekday: n })}
-                  className={`h-10 w-12 border font-sans text-[12px] font-bold uppercase tracking-[0.1em] ${on ? "border-ocean-950 bg-ocean-950 text-coral-500" : "border-line bg-white hover:border-ocean-950"}`}>{d}</button>); })}
+                <button key={d} type="button" aria-pressed={on} aria-label={DAY_NAMES[locale][i]} disabled={(settings.closed_weekdays ?? []).includes(n) && !on} onClick={() => setDraft({ ...draft, weekday: n })}
+                  className={`h-10 w-12 border font-sans text-[12px] font-bold uppercase tracking-[0.1em] disabled:cursor-not-allowed disabled:opacity-35 disabled:line-through ${on ? "border-ocean-950 bg-ocean-950 text-coral-500" : "border-line bg-white hover:border-ocean-950"}`}>{d}</button>); })}
             </div>
           </fieldset>
           <fieldset className="mt-4"><legend className="label">{en ? "How often" : "Seberapa sering"}</legend>
@@ -166,7 +166,7 @@ export function BoxPanel({ initial, runs, products, slots, addresses, areas, set
           <label className="mt-4 block"><span className="label">{en ? "Note for us (optional)" : "Catatan untuk kami (opsional)"}</span><input className="input" value={draft.note} maxLength={140} onChange={(e) => setDraft({ ...draft, note: e.target.value })} placeholder={en ? "e.g. leave with the security desk" : "mis. titip ke satpam bila tidak ada orang"} /></label>
           <div className="mt-5 border-t border-line pt-4 font-sans text-[13px]">
             <p>{dt.estimate ? (en ? "Estimate per box" : "Perkiraan per kotak") : (en ? "Per box" : "Per kotak")}: <b className="text-ink">{rupiah(dt.total)}</b> <span className="text-mute">({rupiah(dt.subtotal)} + {dt.fee ? `${en ? "delivery" : "ongkos kirim"} ${rupiah(dt.fee)}` : (en ? "free delivery" : "gratis ongkos kirim")})</span></p>
-            {dt.estimate && <p className="mt-1 text-[12px] text-mute">{en ? "Items sold by weight are weighed at dawn; the final amount follows the weight." : "Produk yang ditimbang dihitung dari berat saat subuh; tagihan akhir mengikuti hasil timbang."}</p>}
+            {dt.estimate && <p className="mt-1 text-[12px] text-mute">{en ? "Items sold by weight are weighed at dawn; the final amount follows the weight." : "Berat produk timbang kami ukur saat subuh. Tagihan akhir mengikuti hasil timbangan."}</p>}
             {short > 0 && <p className="mt-1 text-[12px] font-semibold text-gold-ink">{en ? `Add ${rupiah(short)} more to reach the minimum order.` : `Tambah ${rupiah(short)} lagi untuk mencapai minimal pesanan.`}</p>}
             {draftDates[0] && !draft.id && <p className="mt-1 text-[12px] text-mute">{en ? "First delivery" : "Pengiriman pertama"}: <b className="text-ink">{formatDate(draftDates[0], "long", locale)}</b></p>}
           </div>
@@ -193,11 +193,11 @@ export function BoxPanel({ initial, runs, products, slots, addresses, areas, set
               </div>
               <p className="mt-3 font-sans text-[13px] text-ink/80">{so.lines.map(lineLabel).join(" · ")}</p>
               {so.lines.map((l) => variantInfo.get(l.variant_id)?.product).filter((p, k, all): p is Product => Boolean(p?.curated) && all.indexOf(p) === k).map((p) => { const text = ((en && p.weekly_contents_en) || p.weekly_contents || "").trim(); return (
-                <p key={p.id} className="mt-1 font-sans text-[12.5px]"><b>{en ? "This week" : "Minggu ini"}:</b> {text || (en ? "chosen at the auction; listed on the product page." : "dipilih di lelang; isinya tertulis di halaman produk.")}</p>); })}
+                <p key={p.id} className="mt-1 font-sans text-[12.5px]"><b>{en ? "This week" : "Minggu ini"}:</b> {text || (en ? "chosen at the auction; listed on the product page." : "dipilih di lelang subuh. Isinya tercantum di halaman produk.")}</p>); })}
               <p className="mt-1 font-sans text-[12.5px] text-mute">{tt.estimate ? (en ? "Estimate per box" : "Perkiraan per kotak") : (en ? "Per box" : "Per kotak")}: <b className="text-ink">{rupiah(tt.total)}</b></p>
               {so.status === "paused" && so.paused_reason && (
                 <p className="mt-3 border-l-4 border-coral-500 bg-coral-50 px-3 py-2 font-sans text-[12.5px]">{so.paused_reason === "unpaid"
-                  ? (en ? "Paused automatically because the last two boxes were not paid. Resume whenever you like." : "Dijeda otomatis karena dua kotak terakhir tidak dibayar. Lanjutkan kapan saja Anda mau.")
+                  ? (en ? "Paused automatically because the last two boxes were not paid. Resume whenever you like." : "Dijeda otomatis karena dua kotak terakhir tidak dibayar. Anda dapat melanjutkannya kapan saja.")
                   : (en ? "Paused because its delivery address was removed. Choose another address (Edit), then resume." : "Dijeda karena alamat pengirimannya dihapus. Pilih alamat lain (Ubah), lalu lanjutkan.")}</p>
               )}
               {so.status === "active" && (

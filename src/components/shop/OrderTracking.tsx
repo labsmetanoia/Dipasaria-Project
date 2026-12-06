@@ -42,7 +42,7 @@ export function OrderTracking({ order: initial, settings, isNew, qrisAuto, vaBan
  const paidAuto = (s: "paid" | "checking") => { setQrisDone(s); setOrder((o) => ({ ...o, payment_status: s === "paid" ? "paid" : "awaiting_confirmation", pay_by: null })); };
  const en = locale === "en";
  const skippedByCustomer = order.history.some((h) => h.status === "cancelled" && h.note?.startsWith("Dilewati pelanggan"));
- const skipWeek = () => { if (confirm(en ? "Skip this week's box? Next time's box stays as planned." : "Lewati kotak minggu ini? Kotak berikutnya tetap berjalan.")) start(async () => { const r = await skipBoxOrderAction(order.code, order.phone); if (r.ok) setOrder(r.data); else setMsg(r.error); }); };
+ const skipWeek = () => { if (confirm(en ? "Skip this week's box? Next time's box stays as planned." : "Lewati kotak minggu ini? Kotak minggu berikutnya tetap dikirim sesuai jadwal.")) start(async () => { const r = await skipBoxOrderAction(order.code, order.phone); if (r.ok) setOrder(r.data); else setMsg(r.error); }); };
  const markPaid = () => start(async () => { const r = await confirmPaymentAction(order.code, order.phone); if (r.ok) { setOrder(r.data); setMsg(t.tracking.paidThanks); } else setMsg(r.error); });
  const unit = (u: Order["items"][number]["unit"]) => t.unit[u];
 
@@ -61,7 +61,7 @@ export function OrderTracking({ order: initial, settings, isNew, qrisAuto, vaBan
             {box.skippable && order.status !== "cancelled" && order.payment_status === "unpaid" && <button type="button" disabled={pending} onClick={skipWeek} className="btn-outline px-3 py-2 text-[11.5px]">{pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} {en ? "Skip this week" : "Lewati minggu ini"}</button>}
           </div>
         )}
-        {order.status === "cancelled" && skippedByCustomer ? <p className="mt-5 bg-sand-100 px-4 py-3 text-sm">{en ? "You skipped this week's box. Nothing to pay; your next box stays as planned." : "Kotak minggu ini Anda lewati. Tidak ada yang perlu dibayar; kotak berikutnya tetap berjalan."}</p> : order.status === "cancelled" ? <p className="mt-5 bg-sand-100 px-4 py-3 text-sm">{order.history.some((h) => h.status === "cancelled" && h.note?.startsWith("Dibatalkan otomatis")) ? t.tracking.expired : t.tracking.cancelled}</p> : (
+        {order.status === "cancelled" && skippedByCustomer ? <p className="mt-5 bg-sand-100 px-4 py-3 text-sm">{en ? "You skipped this week's box. Nothing to pay; your next box stays as planned." : "Kotak minggu ini Anda lewati. Tidak ada yang perlu dibayar. Kotak minggu berikutnya tetap dikirim sesuai jadwal."}</p> : order.status === "cancelled" ? <p className="mt-5 bg-sand-100 px-4 py-3 text-sm">{order.history.some((h) => h.status === "cancelled" && h.note?.startsWith("Dibatalkan otomatis")) ? t.tracking.expired : t.tracking.cancelled}</p> : (
           <ol className="mt-6 grid grid-cols-5 gap-1">
             {STEPS.map((s, i) => {
  const done = i <= idx;
@@ -85,7 +85,14 @@ export function OrderTracking({ order: initial, settings, isNew, qrisAuto, vaBan
           <tbody className="divide-y divide-line">
             {order.items.map((i) => (
               <tr key={i.id}>
-                <td className="py-2"><span className="font-semibold">{i.product_name}</span><span className="block text-xs text-mute">{i.variant_label}{i.prep_label ? ` · ${i.prep_label}` : ""} · {rupiah(i.unit_price)}/{unit(i.unit)}</span><span className="mt-0.5 block text-xs font-semibold text-ink sm:hidden">{t.tracking.ordered}: {qtyUnit(i.qty_ordered, i.unit, locale)}{i.qty_final !== null && i.is_catch_weight ? ` · ${t.tracking.weighed}: ${qtyUnit(i.qty_final, i.unit, locale)}` : ""}</span></td>
+                <td className="py-2"><span className="font-semibold">{i.product_name}</span><span className="block text-xs text-mute">{i.variant_label}{i.prep_label ? ` · ${i.prep_label}` : ""} · {rupiah(i.unit_price)}/{unit(i.unit)}</span><span className="mt-0.5 block text-xs font-semibold text-ink sm:hidden">{t.tracking.ordered}: {qtyUnit(i.qty_ordered, i.unit, locale)}{i.qty_final !== null && i.is_catch_weight ? ` · ${t.tracking.weighed}: ${qtyUnit(i.qty_final, i.unit, locale)}` : ""}</span>
+                  {i.photo_url && (
+                    <a href={i.photo_url} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2" data-weigh-photo>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={i.photo_url} alt={locale === "en" ? `${i.product_name} on the scale` : `${i.product_name} di timbangan`} loading="lazy" className="h-16 w-16 flex-none border border-line object-cover" />
+                      <span className="text-xs text-mute">{locale === "en" ? "Your item on the scale" : "Pesanan Anda di timbangan"}{i.qty_final !== null ? ` · ${qtyUnit(i.qty_final, i.unit, locale)}` : ""}</span>
+                    </a>
+                  )}</td>
                 <td className="hidden whitespace-nowrap py-2 pl-3 text-right sm:table-cell">{qtyUnit(i.qty_ordered, i.unit, locale)}</td>
                 {order.has_catch_weight && <td className="hidden whitespace-nowrap py-2 pl-3 text-right sm:table-cell">{i.qty_final !== null ? qtyUnit(i.qty_final, i.unit, locale) : i.is_catch_weight ? "—" : qtyUnit(i.qty_ordered, i.unit, locale)}</td>}
                 <td className="whitespace-nowrap py-2 pl-3 text-right font-bold">{rupiah(i.line_total_final ?? i.line_total_est)}</td>
@@ -125,7 +132,7 @@ export function OrderTracking({ order: initial, settings, isNew, qrisAuto, vaBan
           )}
           <div className="mt-4 flex flex-wrap gap-2">
             {order.payment_status === "unpaid" && !auto && <button onClick={markPaid} disabled={pending} className="btn-primary">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : t.tracking.paid}</button>}
-            {!auto && <a href={waLink(settings.whatsapp_number, msgCustomerPaid(order, settings))} target="_blank" rel="noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" /> {t.tracking.sendProof}</a>}
+            {settings.whatsapp_number && !auto && <a href={waLink(settings.whatsapp_number, msgCustomerPaid(order, settings))} target="_blank" rel="noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" /> {t.tracking.sendProof}</a>}
           </div>
           {msg && <p className="mt-2 text-sm text-tide-700">{msg}</p>}
         </div>
@@ -135,19 +142,19 @@ export function OrderTracking({ order: initial, settings, isNew, qrisAuto, vaBan
       {order.gift_message != null && (
         <div className="card p-5 text-sm">
           <p className="font-semibold">🎁 {locale === "en" ? `A gift for ${order.customer_name}` : `Hadiah untuk ${order.customer_name}`}</p>
-          <p className="mt-1 text-mute">{order.gift_message ? `${locale === "en" ? "Card" : "Kartu"}: “${order.gift_message}”${order.gift_from ? ` — ${order.gift_from}` : ""}` : locale === "en" ? "No card message." : "Tanpa pesan kartu."} {locale === "en" ? "The parcel carries no prices; updates come to your WhatsApp." : "Paket tidak berisi nota harga; kabar pesanan dikirim ke WhatsApp Anda."}</p>
+          <p className="mt-1 text-mute">{order.gift_message ? `${locale === "en" ? "Card" : "Kartu"}: “${order.gift_message}”${order.gift_from ? ` — ${order.gift_from}` : ""}` : locale === "en" ? "No card message." : "Tanpa pesan kartu."} {locale === "en" ? "The parcel carries no prices; updates come to your WhatsApp." : "Paket tidak berisi nota harga. Kabar pesanan kami kirim ke WhatsApp Anda."}</p>
         </div>
       )}
       {rating && <RatingForm order={order} existing={rating === "open" ? null : rating} claimOpen={Boolean(claimUntil)} />}
       {claims.map((c) => (
         <div key={c.id} className="card flex items-start gap-3 p-5 text-sm">
           <ShieldCheck className="mt-0.5 h-5 w-5 flex-none text-tide-600" />
-          <p>{locale === "en" ? "Your report" : "Laporan Anda"} ({formatDateTime(c.created_at, locale)}): <b>{c.status === "open" ? (locale === "en" ? "being reviewed" : "sedang kami periksa") : c.status === "replace" ? (locale === "en" ? "replaced on your next delivery" : "diganti pada pengiriman berikutnya") : c.status === "refund" ? `${locale === "en" ? "refunded" : "dana dikembalikan"}${c.refund_amount ? ` ${rupiah(c.refund_amount)}` : ""}` : (locale === "en" ? "not accepted" : "belum dapat kami ganti")}</b>{c.resolution_note ? ` · ${c.resolution_note}` : ""}</p>
+          <p>{locale === "en" ? "Your report" : "Laporan Anda"} ({formatDateTime(c.created_at, locale)}): <b>{c.status === "open" ? (locale === "en" ? "being reviewed" : "sedang kami periksa") : c.status === "replace" ? (locale === "en" ? "replaced on your next delivery" : "diganti pada pengiriman berikutnya") : c.status === "refund" ? `${locale === "en" ? "refunded" : "dana dikembalikan"}${c.refund_amount ? ` ${rupiah(c.refund_amount)}` : ""}` : (locale === "en" ? "not accepted" : "tidak dapat kami ganti")}</b>{c.resolution_note ? ` · ${c.resolution_note}` : ""}</p>
         </div>
       ))}
       {claimUntil && claims.length < 3 && <ClaimForm order={order} until={claimUntil} />}
       <div className="flex flex-wrap gap-2">
-        <a href={waLink(settings.whatsapp_number, msgCustomerAsk(order.code, settings))} target="_blank" rel="noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" /> {t.tracking.ask}</a>
+        {settings.whatsapp_number && <a href={waLink(settings.whatsapp_number, msgCustomerAsk(order.code, settings))} target="_blank" rel="noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" /> {t.tracking.ask}</a>}
         <ReorderButton order={order} className="btn-secondary" />
       </div>
     </div>

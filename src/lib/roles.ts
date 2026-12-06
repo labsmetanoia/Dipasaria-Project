@@ -28,9 +28,9 @@ export const ROLE_CAPS: Record<Role, readonly Cap[]> = {
 export const ROLE_LABEL: Record<Role, string> = { owner: "Pemilik", finance: "Keuangan", packer: "Pengemas", driver: "Kurir" };
 
 export const ROLE_DESC: Record<StaffRole, string> = {
-  finance: "Pembayaran, pembatalan dan refund, piutang restoran, penawaran harga, laporan, pelanggan dan pesan WA. Tidak bisa mengubah harga atau pengaturan.",
-  packer: "Pesanan, penimbangan, Belanja subuh, lot dan suhu, dokumen pemasok, rute dan pengemasan. Tidak melihat pembayaran, piutang atau laporan.",
-  driver: "Hanya lembar rute: alamat, kontak dan tanda terkirim atau gagal antar.",
+  finance: "Pembayaran, pembatalan, pengembalian dana, piutang restoran, penawaran harga, laporan, pelanggan, dan Pesan WA. Tidak dapat mengubah harga atau pengaturan.",
+  packer: "Pesanan, penimbangan, Belanja subuh, lot dan suhu, dokumen pemasok, serta rute dan pengemasan. Tidak dapat melihat pembayaran, piutang, atau laporan.",
+  driver: "Hanya lembar rute: alamat, kontak, serta tanda terkirim atau gagal antar.",
 };
 
 /** null cap = owner only. */
@@ -62,6 +62,7 @@ export const SECTION_CAP: Array<[string, Cap | null]> = [
   ["/admin/whatsapp", "messages"],
   ["/admin/piutang", "finance"],
   ["/admin/penawaran", "finance"],
+  ["/admin/permintaan", "customers"],
   ["/admin/laporan", "finance"],
   ["/admin/pengaturan", null],
   ["/admin/sistem", null],
@@ -77,7 +78,7 @@ export function sectionCap(path: string): Cap | null {
 
 /** Validation of a team member from Tim. */
 export function staffError(s: { name: string; phone: string; role: string }): string | null {
-  if (s.name.trim().length < 2 || s.name.trim().length > 60) return "Nama 2 sampai 60 karakter.";
+  if (s.name.trim().length < 2 || s.name.trim().length > 60) return "Nama harus 2–60 karakter.";
   if (!/^62\d{8,13}$/.test(s.phone)) return "Nomor WhatsApp tidak valid.";
   if (!["finance", "packer", "driver"].includes(s.role)) return "Peran tidak dikenal.";
   return null;
@@ -90,27 +91,31 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   "order.weigh": "Penimbangan",
   "order.payment": "Status pembayaran",
   "order.pay_by": "Batas bayar",
-  "order.refund": "Refund",
+  "order.refund": "Pengembalian dana",
   "order.lot": "Lot baris pesanan",
   "order.temps": "Suhu pesanan",
   "order.delivered": "Terkirim",
   "order.failed": "Gagal antar",
-  "claim.resolve": "Klaim garansi",
+  "claim.resolve": "Keputusan laporan garansi",
   "variant.update": "Harga atau ukuran",
   "variant.create": "Ukuran baru",
   "product.save": "Produk",
   "product.availability": "Ketersediaan produk",
   "prices.daily": "Harga hari ini",
+  "prices.band_break": "Harga mingguan diubah sebelum Minggu",
+  "spec.save": "Kartu spesifikasi restoran",
+  "spec.delete": "Kartu spesifikasi dihapus",
+  "sourcing.answer": "Jawaban permintaan restoran",
   "promo.save": "Promo",
   "promo.delete": "Hapus promo",
   "campaign.save": "Pre-order musiman",
   "settings.update": "Pengaturan",
-  "area.save": "Area antar",
-  "slot.save": "Slot antar",
+  "area.save": "Wilayah pengiriman",
+  "slot.save": "Jam pengiriman",
   "account.approve": "Persetujuan akun bisnis",
   "account.update": "Akun bisnis",
   "account.code": "Kode akses akun bisnis",
-  "account.credit": "Limit dan tempo",
+  "account.credit": "Batas kredit dan tempo",
   "account.payment": "Pembayaran restoran",
   "account.payment_delete": "Hapus pembayaran restoran",
   "contract.add": "Harga kontrak",
@@ -122,7 +127,7 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   "document.add": "Dokumen pemasok",
   "document.delete": "Hapus dokumen pemasok",
   "staff.save": "Anggota tim",
-  "order.read": "Baca pesan WA (pembaca pesanan)",
+  "order.read": "Pesan WA dibaca",
   "order.from_wa": "Pesanan dari WhatsApp",
   "gift.batch": "Kiriman hadiah perusahaan",
   "gift.paid": "Kiriman hadiah lunas",
