@@ -2,6 +2,8 @@
 // It applies the same business rules as the SQL functions, via src/lib/pricing.ts.
 
 import type {
+  AccountSpec,
+  SourcingRequest,
   Campaign,
   SupplierDocument,
   Quotation,
@@ -67,6 +69,8 @@ interface Store {
   refunds: Refund[];
   quotes: Quotation[];
   giftBatches?: GiftBatch[];
+  specs?: AccountSpec[];
+  sourcing?: SourcingRequest[];
 }
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -544,7 +548,8 @@ export const memoryRepo: Repo = {
       account_id: account?.id ?? null,
       customer_name: input.customer_name.trim(),
       phone,
-      address: input.address.trim(),
+      // a shared drop point: the building's address, then the customer's unit or name (as place_order does)
+      address: area.drop_address?.trim() ? `${area.drop_address.trim()} · ${input.address.trim()}` : input.address.trim(),
       area_id: area.id,
       area_name: area.name,
       maps_url: safeMapsUrl(input.maps_url),
@@ -1578,6 +1583,46 @@ export const memoryRepo: Repo = {
   async deleteContractPrice(id) {
     const store = getStore();
     store.contracts = store.contracts.filter((c) => c.id !== id);
+  },
+
+  async listAccountSpecs(accountId) {
+    return clone((getStore().specs ?? []).filter((x) => !accountId || x.account_id === accountId));
+  },
+  async saveAccountSpec(input) {
+    const store = getStore();
+    store.specs ??= [];
+    const product = store.products.find((p) => p.variants.some((v) => v.id === input.variant_id));
+    if (!product) return fail("Produk tidak ditemukan.");
+    if (input.prep_option_id && !product.prep_options.some((o) => o.id === input.prep_option_id)) return fail("Cara penyiapan tidak tersedia untuk produk ini.");
+    const now = new Date().toISOString();
+    const old = store.specs.find((x) => x.account_id === input.account_id && x.variant_id === input.variant_id);
+    if (old) { Object.assign(old, input, { updated_at: now }); return ok(clone(old)); }
+    const row: AccountSpec = { ...input, id: newId("sp"), updated_at: now };
+    store.specs.push(row);
+    return ok(clone(row));
+  },
+  async deleteAccountSpec(id) {
+    const store = getStore();
+    store.specs = (store.specs ?? []).filter((x) => x.id !== id);
+  },
+  async listSourcingRequests(filter) {
+    const store = getStore();
+    return clone((store.sourcing ?? []).filter((r) => (!filter?.accountId || r.account_id === filter.accountId) && (!filter?.status || r.status === filter.status)))
+      .map((r) => ({ ...r, account_name: store.accounts.find((a) => a.id === r.account_id)?.business_name }))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  },
+  async createSourcingRequest(r) {
+    const store = getStore();
+    store.sourcing ??= [];
+    const row: SourcingRequest = { ...r, id: newId("sr"), status: "open", reply: "", created_at: new Date().toISOString(), answered_at: null };
+    store.sourcing.push(row);
+    return ok(clone(row));
+  },
+  async answerSourcingRequest(id, status, reply) {
+    const row = (getStore().sourcing ?? []).find((x) => x.id === id);
+    if (!row) return fail("Permintaan tidak ditemukan.");
+    Object.assign(row, { status, reply, answered_at: new Date().toISOString() });
+    return ok(clone(row));
   },
 
   async recordRefund(orderId, r) {

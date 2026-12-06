@@ -13,11 +13,11 @@ import { expireIfDue } from "@/lib/expiry";
 import { cancelOpenAtGateway, syncPayment } from "@/lib/payments/service";
 import { notify, deliver, waApiEnabled, notifyRestock } from "@/lib/notify/service";
 import type { Purchase } from "@/lib/types";
-import { rupiah } from "@/lib/format";
+import { nowJakarta, rupiah } from "@/lib/format";
 import { after } from "next/server";
 import { cleanNpwp, npwpError } from "@/lib/sales";
 import { quoteUrl } from "@/lib/quoteLink";
-import { priceChangeError, type PriceChange } from "@/lib/dailyPrice";
+import { bandBreakError, bandEnd, bandUntil, priceChangeError, type PriceChange } from "@/lib/dailyPrice";
 import { fromDataUrl, sniffMime } from "@/lib/lots";
 import { putFile, removeFile } from "@/lib/media";
 import { buildBrief } from "@/lib/brief";
@@ -266,6 +266,11 @@ export async function updateSettingsAction(patch: Partial<Settings>) {
     if (!Number.isFinite(m) || m < 0 || m > 80) return wrap({ ok: false as const, error: "Target margin harus 0–80%." });
     patch = { ...patch, [k]: Math.round(m * 10) / 10 };
   }
+  if (patch.price_band_buffer !== undefined) {
+    const m = Number(patch.price_band_buffer);
+    if (!Number.isFinite(m) || m < 0 || m > 20) return wrap({ ok: false as const, error: "Cadangan margin harga mingguan harus 0–20 poin persen." });
+    patch = { ...patch, price_band_buffer: Math.round(m * 10) / 10 };
+  }
   if (patch.legal_name !== undefined) patch = { ...patch, legal_name: String(patch.legal_name ?? "").trim().slice(0, 120) || null };
   if (patch.nib !== undefined) {
     const n = String(patch.nib ?? "").replace(/\D/g, "");
@@ -299,8 +304,11 @@ export async function updateSettingsAction(patch: Partial<Settings>) {
 
 export async function upsertAreaAction(a: DeliveryArea) {
   const me = await guard(null);
-  const r = await (await getRepo()).upsertArea(a);
-  if (r.ok) await logActivity(me, "area.save", a.name, { fee: a.fee, active: a.is_active });
+  // a shared drop point (apartment tower, office lobby) needs its building address before it can be switched on
+  const drop = a.drop_address === null || a.drop_address === undefined ? null : String(a.drop_address).trim().slice(0, 300);
+  if (drop !== null && a.is_active && drop.length < 5) return wrap<DeliveryArea>({ ok: false, error: "Isi alamat gedung titik antar sebelum mengaktifkannya." });
+  const r = await (await getRepo()).upsertArea({ ...a, drop_address: drop });
+  if (r.ok) await logActivity(me, "area.save", a.name, { fee: a.fee, active: a.is_active, ...(drop !== null ? { drop_address: drop } : {}) });
   revalidatePath("/", "layout");
   return wrap(r);
 }
@@ -517,30 +525,41 @@ export async function setQuoteStatusAction(id: string, status: "draft" | "sent" 
 }
 
 // ---- daily prices (Harga hari ini) ----
-/** Save the costs and prices the owner confirmed on Harga hari ini. Each size is checked; nothing is saved if one is invalid. */
-export async function applyDailyPricesAction(changes: PriceChange[]) {
+/** Save the costs and prices the owner confirmed on Harga hari ini. Each size is checked; nothing is saved if one is invalid.
+ *  A restaurant price fixed for the week (a band) changes or ends early only with a reason, which is logged. */
+export async function applyDailyPricesAction(changes: PriceChange[], reason = "") {
   const me = await guard("catalogue");
   if (!Array.isArray(changes) || changes.length === 0 || changes.length > 300) return wrap<number>({ ok: false, error: "Tidak ada perubahan untuk disimpan." });
+  const why = String(reason ?? "").trim().slice(0, 200);
+  const today = nowJakarta().date;
   const repo = await getRepo();
   const products = await repo.getProducts({ includeInactive: true, includeCost: true });
   const clean: PriceChange[] = [];
   for (const raw of changes) {
-    const c = { variant_id: String(raw.variant_id), cost: Math.round(Number(raw.cost)), price_retail: Math.round(Number(raw.price_retail)), price_business: Math.round(Number(raw.price_business)) };
+    const c: PriceChange = { variant_id: String(raw.variant_id), cost: Math.round(Number(raw.cost)), price_retail: Math.round(Number(raw.price_retail)), price_business: Math.round(Number(raw.price_business)), ...(typeof raw.lock === "boolean" ? { lock: raw.lock } : {}) };
     const p = products.find((x) => x.variants.some((v) => v.id === c.variant_id));
     const v = p?.variants.find((x) => x.id === c.variant_id);
     if (!p || !v) return wrap<number>({ ok: false, error: "Salah satu produk tidak ditemukan." });
-    const e = priceChangeError(c, { business_only: v.business_only, name: `${p.name} ${v.label}` });
+    const name = `${p.name} ${v.label}`;
+    const e = priceChangeError(c, { business_only: v.business_only, name }) ?? bandBreakError(c, { ...v, name }, today, why);
     if (e) return wrap<number>({ ok: false, error: e });
     clean.push(c);
   }
   const log: Array<Record<string, unknown>> = [];
+  const broken: string[] = [];
+  const until = bandEnd(today);
   for (const c of clean) {
     const p = products.find((x) => x.variants.some((v) => v.id === c.variant_id))!, v = p.variants.find((x) => x.id === c.variant_id)!;
-    log.push({ size: `${p.name} ${v.label}`, cost: [v.cost, c.cost], price_retail: [v.price_retail, c.price_retail], price_business: [v.price_business, c.price_business] });
-    const r = await repo.updateVariant(c.variant_id, { cost: c.cost, price_retail: c.price_retail, price_business: c.price_business });
+    const was = bandUntil(v, today);
+    // a new band runs to the end of this week; keeping a band (lock absent or true while one runs) keeps its end date
+    const next = c.lock === false ? null : c.lock === true ? (was ?? until) : (v.business_price_until ?? null);
+    if (was && (c.price_business !== v.price_business || c.lock === false)) broken.push(`${p.name} ${v.label}`);
+    log.push({ size: `${p.name} ${v.label}`, cost: [v.cost, c.cost], price_retail: [v.price_retail, c.price_retail], price_business: [v.price_business, c.price_business], ...(next !== (v.business_price_until ?? null) ? { band: [v.business_price_until ?? null, next] } : {}) });
+    const r = await repo.updateVariant(c.variant_id, { cost: c.cost, price_retail: c.price_retail, price_business: c.price_business, business_price_until: next });
     if (!r.ok) return wrap<number>({ ok: false, error: r.error });
   }
   await logActivity(me, "prices.daily", `${clean.length} ukuran`, { changes: log });
+  if (broken.length) await logActivity(me, "prices.band_break", broken.join(", "), { reason: why, sizes: broken });
   revalidatePath("/", "layout");
   return wrap<number>({ ok: true, data: clean.length });
 }

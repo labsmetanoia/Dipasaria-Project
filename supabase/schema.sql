@@ -829,6 +829,45 @@ create table if not exists activity_log (
 );
 create index if not exists activity_log_at_idx on activity_log(at desc);
 
+-- Weekly price bands: a restaurant price fixed until this date (inclusive), set on Harga hari ini. A change before
+-- then needs a reason (logged). The households' price is not affected.
+alter table variants add column if not exists business_price_until date;
+-- margin buffer (percentage points) added to the wholesale target when suggesting a price fixed for a week
+alter table settings add column if not exists price_band_buffer numeric not null default 2;
+-- Shared drop points: an area that is one building (an apartment tower, an office lobby). Orders to it go to this
+-- address, with the customer's unit or name added; its fee is the area's fee.
+alter table delivery_areas add column if not exists drop_address text;
+
+-- Spec cards: how one restaurant wants one size prepared (cut, portion weight, packing), agreed with its chef. Shown
+-- on the order, the packing sheet and the cleaning partner's sheet, and used as the default preparation when ordering.
+create table if not exists account_specs (
+  id text primary key default new_id('sp'),
+  account_id text not null references business_accounts(id) on delete cascade,
+  variant_id text not null references variants(id) on delete cascade,
+  prep_option_id text references prep_options(id) on delete set null,
+  portion_g int check (portion_g is null or portion_g between 20 and 5000),
+  packing text not null default '' check (length(packing) <= 120),
+  note text not null default '' check (length(note) <= 300),
+  updated_at timestamptz not null default now(),
+  unique (account_id, variant_id)
+);
+create index if not exists account_specs_account_idx on account_specs(account_id);
+
+-- Chef's sourcing desk: a restaurant asks for a species or size outside the range; the owner answers the same day.
+create table if not exists sourcing_requests (
+  id text primary key default new_id('sr'),
+  account_id text not null references business_accounts(id) on delete cascade,
+  item text not null check (length(trim(item)) between 3 and 200),
+  qty text not null default '' check (length(qty) <= 60),
+  needed_by date,
+  note text not null default '' check (length(note) <= 300),
+  status text not null default 'open' check (status in ('open', 'offered', 'declined', 'closed')),
+  reply text not null default '' check (length(reply) <= 500),
+  created_at timestamptz not null default now(),
+  answered_at timestamptz
+);
+create index if not exists sourcing_requests_account_idx on sourcing_requests(account_id, created_at desc);
+
 -- ---------- row level security ----------
 -- Everything is denied to anon. Authenticated users listed in admins may read and write
 -- through the Supabase client; the Next.js server uses the service role (bypasses RLS)
@@ -854,7 +893,8 @@ begin
     ('settings', 'settings_cutoff_format', 'check (cutoff_time ~ ''^([01][0-9]|2[0-3]):[0-5][0-9]$'')'),
     ('settings', 'settings_payment_window_range', 'check (payment_window_minutes between 0 and 10080)'),
     ('settings', 'settings_target_margin_range', 'check (target_margin_retail between 0 and 80 and target_margin_business between 0 and 80)'),
-    ('settings', 'settings_wa_cost_range', 'check (wa_cost_idr between 0 and 100000)')
+    ('settings', 'settings_wa_cost_range', 'check (wa_cost_idr between 0 and 100000)'),
+    ('settings', 'settings_band_buffer_range', 'check (price_band_buffer between 0 and 20)')
   ) as t(tbl, name, def) loop
     if not exists (select 1 from pg_constraint where conname = c.name) then
       execute format('alter table %I add constraint %I %s not valid', c.tbl, c.name, c.def);
@@ -878,7 +918,7 @@ create index if not exists customer_sessions_expires_idx on customer_sessions(ex
 do $$
 declare t text;
 begin
-  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents','staff','staff_login_codes','staff_sessions','activity_log','push_subscriptions','gift_batches']) loop
+  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents','staff','staff_login_codes','staff_sessions','activity_log','push_subscriptions','gift_batches','account_specs','sourcing_requests']) loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists admin_all on %I', t);
     execute format('create policy admin_all on %I for all to authenticated using (is_admin()) with check (is_admin())', t);
@@ -940,6 +980,7 @@ declare
   camp campaigns%rowtype;
   n_camp int;
   v_camp text;
+  v_address text;
 begin
   -- Idempotency: the same checkout submission never creates a second order.
   if v_ref is not null then
@@ -995,6 +1036,11 @@ begin
 
   select * into area from delivery_areas where id = p->>'area_id' and is_active;
   if not found then raise exception 'Wilayah pengiriman tidak valid.'; end if;
+  -- a shared drop point: the building's address, then the customer's unit or name (what they typed)
+  v_address := trim(p->>'address');
+  if nullif(trim(coalesce(area.drop_address, '')), '') is not null then
+    v_address := trim(area.drop_address) || ' · ' || v_address;
+  end if;
 
   select * into slot from delivery_slots where id = p->>'slot_id' and is_active and (segment = 'all' or segment = seg);
   if not found then raise exception 'Jam pengiriman ini tidak tersedia untuk pesanan Anda.'; end if;
@@ -1026,7 +1072,7 @@ begin
   insert into orders (id, code, segment, account_id, customer_name, phone, address, area_id, area_name, maps_url, delivery_date,
     slot_id, slot_label, payment_method, payment_status, status, customer_note, history, client_ref, wa_opt_in, substitution,
     recipient_phone, gift_from, gift_message, campaign_id)
-  values (oid, v_code, seg, acc.id, trim(p->>'customer_name'), v_phone, trim(p->>'address'), area.id, area.name, v_maps, d,
+  values (oid, v_code, seg, acc.id, trim(p->>'customer_name'), v_phone, v_address, area.id, area.name, v_maps, d,
     slot.id, slot.label || ' ' || replace(slot.start_time, ':', '.') || '–' || replace(slot.end_time, ':', '.'), pm, 'unpaid', 'new', coalesce(trim(p->>'customer_note'), ''),
     jsonb_build_array(jsonb_build_object('status', 'new', 'at', now())), v_ref, coalesce(p->>'wa_opt_in', 'true') <> 'false',
     case when p->>'substitution' in ('similar','contact','remove') then p->>'substitution' else 'contact' end,

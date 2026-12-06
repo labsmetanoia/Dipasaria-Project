@@ -22,7 +22,8 @@ export function SettingsAdmin({ settings: initial, areas: a0, slots: s0, push = 
     if (!r.ok) { setErr(r.error); return; }
     setSaved(true); setTimeout(() => setSaved(false), 1500);
   });
-  const saveArea = (a: DeliveryArea) => start(async () => { const r = await upsertAreaAction(a); if (r.ok) setAreas((xs) => xs.map((x) => (x.id === a.id ? r.data : x))); });
+  const [areaErr, setAreaErr] = useState<string | null>(null);
+  const saveArea = (a: DeliveryArea) => start(async () => { setAreaErr(null); const r = await upsertAreaAction(a); if (r.ok) setAreas((xs) => xs.map((x) => (x.id === a.id ? r.data : x))); else setAreaErr(r.error); });
   const saveSlot = (sl: DeliverySlot) => start(async () => { const r = await upsertSlotAction(sl); if (r.ok) setSlots((xs) => xs.map((x) => (x.id === sl.id ? r.data : x))); });
   const num = (v: string) => Number(v.replace(/[^\d.]/g, "")) || 0;
 
@@ -62,6 +63,7 @@ export function SettingsAdmin({ settings: initial, areas: a0, slots: s0, push = 
           <Field label="Batas waktu pembayaran (menit)" hint="Pesanan rumah tangga via transfer/QRIS dengan total pasti dibatalkan otomatis bila belum dibayar dalam waktu ini (paling lambat pukul 00.00 di hari kirim). 0 = tidak pernah. Pesanan timbang, akun bisnis, COD dan tempo tidak terpengaruh."><input className="input" type="number" min={0} max={10080} step={15} value={s.payment_window_minutes} onChange={(e) => set("payment_window_minutes", Number(e.target.value))} /></Field>
           <Field label="Target margin harga rumah tangga (%)" hint="Dipakai Harga hari ini untuk menyarankan harga dari modal pagi ini"><input className="input" type="number" min={0} max={80} step={0.5} value={s.target_margin_retail} onChange={(e) => set("target_margin_retail", Number(e.target.value))} /></Field>
           <Field label="Target margin harga grosir (%)" hint="Juga batas peringatan harga kontrak restoran"><input className="input" type="number" min={0} max={80} step={0.5} value={s.target_margin_business} onChange={(e) => set("target_margin_business", Number(e.target.value))} /></Field>
+          <Field label="Cadangan margin harga mingguan (poin %)" hint="Ditambahkan ke target grosir untuk saran harga restoran yang tetap sampai Minggu"><input className="input" type="number" min={0} max={20} step={0.5} value={s.price_band_buffer} onChange={(e) => set("price_band_buffer", Number(e.target.value))} /></Field>
           <Field label="Toleransi jatuh tempo tempo (hari)" hint="Restoran dengan tagihan tempo yang lewat jatuh tempo lebih dari sekian hari tidak dapat memesan dengan tempo sampai tagihan itu dilunasi (transfer, QRIS dan COD tetap bisa). Batas kredit per restoran diatur di Piutang."><input className="input" type="number" min={0} max={60} value={s.terms_grace_days} onChange={(e) => set("terms_grace_days", Number(e.target.value))} /></Field>
           <Field label="Minimal pesanan rumah tangga"><input className="input" value={s.min_order_retail} onChange={(e) => set("min_order_retail", num(e.target.value))} /></Field>
           <Field label="Minimal pesanan bisnis"><input className="input" value={s.min_order_business} onChange={(e) => set("min_order_business", num(e.target.value))} /></Field>
@@ -102,14 +104,22 @@ export function SettingsAdmin({ settings: initial, areas: a0, slots: s0, push = 
         <p className="text-xs text-mute">Tiga sampai lima wilayah dengan ongkos kirim tetap lebih mudah dipahami pelanggan daripada tarif per km.</p>
         <ul className="mt-3 space-y-2">
           {areas.map((a) => (
-            <li key={a.id} className="flex items-center gap-2 text-sm">
+            <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm" data-area={a.id}>
               <input className="input py-1.5" value={a.name} onChange={(e) => setAreas(areas.map((x) => (x.id === a.id ? { ...x, name: e.target.value } : x)))} onBlur={() => saveArea(a)} />
               <input className="input w-28 py-1.5 text-right" value={a.fee} onChange={(e) => setAreas(areas.map((x) => (x.id === a.id ? { ...x, fee: num(e.target.value) } : x)))} onBlur={() => saveArea(a)} />
               <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={a.is_active} onChange={(e) => { const na = { ...a, is_active: e.target.checked }; setAreas(areas.map((x) => (x.id === a.id ? na : x))); saveArea(na); }} /> aktif</label>
+              {a.drop_address !== null && a.drop_address !== undefined && (
+                <input className="input basis-full py-1.5" value={a.drop_address} aria-label={`Alamat gedung ${a.name}`} placeholder="Alamat gedung dan tempat serah terima, mis. Apartemen Gading Nias, lobi Tower A" onChange={(e) => setAreas(areas.map((x) => (x.id === a.id ? { ...x, drop_address: e.target.value } : x)))} onBlur={() => saveArea(a)} />
+              )}
             </li>
           ))}
         </ul>
-        <button onClick={() => { const a: DeliveryArea = { id: `a_${Date.now().toString(36)}`, name: "Wilayah baru", fee: 25000, is_active: false, sort: areas.length + 1 }; setAreas([...areas, a]); saveArea(a); }} className="btn-secondary mt-3 text-sm"><Plus className="h-4 w-4" /> Tambah wilayah</button>
+        {areaErr && <p className="mt-2 text-sm text-gold-ink" role="alert">{areaErr}</p>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button onClick={() => { const a: DeliveryArea = { id: `a_${Date.now().toString(36)}`, name: "Wilayah baru", fee: 25000, is_active: false, sort: areas.length + 1, drop_address: null }; setAreas([...areas, a]); saveArea(a); }} className="btn-secondary text-sm"><Plus className="h-4 w-4" /> Tambah wilayah</button>
+          <button onClick={() => { const a: DeliveryArea = { id: `a_${Date.now().toString(36)}`, name: "Titik antar: nama gedung", fee: 5000, is_active: false, sort: areas.length + 1, drop_address: "" }; setAreas([...areas, a]); saveArea(a); }} className="btn-secondary text-sm" data-add-drop-point><Plus className="h-4 w-4" /> Tambah titik antar bersama</button>
+        </div>
+        <p className="mt-2 text-xs text-mute">Titik antar bersama: satu gedung apartemen atau kantor di rute Anda. Pelanggan rumah tangga memilihnya di checkout dan hanya menulis unit atau namanya; beberapa pesanan diantar sekali jalan ke lobi, dengan ongkos kirim lebih rendah. Isi alamat gedung, lalu aktifkan.</p>
       </div>
       <div className="card p-5">
         <h2 className="text-ocean-900">Jam pengiriman</h2>

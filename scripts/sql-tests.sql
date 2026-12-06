@@ -66,6 +66,23 @@ begin
   update settings set closed_weekdays = array[extract(isodow from _date()::date)::smallint];
   perform _expect_error(format($q$select place_order('{"customer_name":"A","phone":"081200000000","address":"Jl. Contoh 1","area_id":"a_utara","delivery_date":"%s","slot_id":"s_pagi","payment_method":"qris","lines":[{"variant_id":"v_salmon","qty":2}]}'::jsonb)$q$, _date()), 'Tidak ada pengiriman pada tanggal');
   update settings set closed_weekdays = '{}';
+  -- a shared drop point: the order goes to the building with the customer's unit added, at the drop point's fee
+  insert into delivery_areas (id, name, fee, is_active, sort, drop_address) values ('a_drop_sql', 'Titik antar: Apartemen Uji', 5000, true, 9, 'Apartemen Uji, lobi Tower A');
+  oid2 := place_order(jsonb_build_object('customer_name', 'Ibu Lobi', 'phone', '081200000077', 'address', 'Tower B unit 12-05', 'area_id', 'a_drop_sql',
+    'delivery_date', _date(), 'slot_id', 's_pagi', 'payment_method', 'qris', 'lines', jsonb_build_array(jsonb_build_object('variant_id', 'v_nugget', 'qty', 4))));
+  select * into o from orders where id = oid2;
+  if o.address <> 'Apartemen Uji, lobi Tower A · Tower B unit 12-05' then raise exception 'drop point address: %', o.address; end if;
+  if o.delivery_fee <> (case when o.subtotal_est >= (select free_delivery_retail from settings) then 0 else 5000 end) then raise exception 'drop point fee: %', o.delivery_fee; end if;
+  update orders set status = 'cancelled' where id = oid2;
+  update delivery_areas set is_active = false where id = 'a_drop_sql';
+  -- spec cards: one per restaurant and size; a sourcing request needs words and a known status
+  insert into account_specs (account_id, variant_id, prep_option_id, portion_g, packing) values ('ba_bahari', 'v_kakap_l', 'pp_kakap_porsi', 150, 'vakum per 1 kg');
+  perform _expect_error($q$insert into account_specs (account_id, variant_id, portion_g) values ('ba_bahari', 'v_kakap_l', 200)$q$, 'duplicate key');
+  perform _expect_error($q$insert into account_specs (account_id, variant_id, portion_g) values ('ba_bahari', 'v_kerapu', 5)$q$, 'account_specs_portion_g_check');
+  perform _expect_error($q$insert into sourcing_requests (account_id, item, status) values ('ba_bahari', 'Kerapu macan', 'maybe')$q$, 'sourcing_requests_status_check');
+  perform _expect_error($q$insert into sourcing_requests (account_id, item) values ('ba_bahari', '  ')$q$, 'sourcing_requests_item_check');
+  -- weekly price band and its buffer setting exist with their defaults
+  if (select price_band_buffer from settings) <> 2 or exists (select 1 from variants where business_price_until is not null) then raise exception 'band defaults'; end if;
   -- whole fish: the starter sizes start at one fish at the lower bound of their grade (orders below are rounded up to it)
   if (select min_qty from variants where id = 'v_kakap_l') <> 1 or (select min_qty from variants where id = 'v_tutuh') <> 3 then
     raise exception 'whole-fish minimums: 1–2 kg kakap must start at 1 kg and 3–5 kg tenggiri at 3 kg';

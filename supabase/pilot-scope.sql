@@ -10,6 +10,8 @@ begin;
 
 -- 1. One route. Only Jakarta Utara stays open; the other areas are switched off (their customers see them disappear
 --    from the area list at checkout). Rename the area to the streets you actually serve if you like.
+--    Shared drop points (apartment or office buildings) you add later in Pengaturan are new areas: add them after
+--    running this, or they are switched off too if you run it again.
 update delivery_areas set is_active = (id = 'a_utara');
 
 -- 2. One kitchen window (05:00–08:00, restaurants) and one midday household window. The afternoon window is switched

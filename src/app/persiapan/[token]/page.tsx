@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getRepo } from "@/lib/data";
+import { specLines } from "@/lib/specs";
 import { verifyPrepToken } from "@/lib/prepLink";
 import { formatDate } from "@/lib/format";
 import { STORAGE_LABEL, UNIT_LABEL } from "@/lib/config";
@@ -15,14 +16,18 @@ export default async function PrepSheet({ params }: { params: Promise<{ token: s
   const date = verifyPrepToken((await params).token);
   if (!date) notFound();
   // built from the orders, not the buying list's notes (those carry customer names): order codes only
-  const orders = (await (await getRepo()).listOrders({ date })).filter((o) => o.status !== "cancelled");
+  const repo = await getRepo();
+  const orders = (await repo.listOrders({ date })).filter((o) => o.status !== "cancelled");
+  // restaurants' spec cards (cut, portion weight, packing) travel with their lines
+  const specs = specLines(await repo.listAccountSpecs(), await repo.getProducts({ includeInactive: true }));
   const rows = new Map<string, { name: string; label: string; storage: string; unit: string; qty: number; notes: string[] }>();
   for (const o of orders) for (const i of o.items) {
-    if (!i.prep_label) continue;
+    const spec = o.account_id ? specs[`${o.account_id}|${i.variant_id}`] : undefined;
+    if (!i.prep_label && !spec) continue;
     const k = `${i.product_id}|${i.variant_label}`;
     const r = rows.get(k) ?? { name: i.product_name, label: i.variant_label, storage: i.storage_class, unit: i.unit, qty: 0, notes: [] };
     r.qty += i.qty_ordered;
-    r.notes.push(`${o.code}: ${i.prep_label}, ${String(i.qty_ordered).replace(".", ",")} ${UNIT_LABEL[i.unit] ?? i.unit}`);
+    r.notes.push(`${o.code}: ${i.prep_label ?? "utuh"}, ${String(i.qty_ordered).replace(".", ",")} ${UNIT_LABEL[i.unit] ?? i.unit}${spec ? ` · spek: ${spec}` : ""}`);
     rows.set(k, r);
   }
   const withPrep = [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));

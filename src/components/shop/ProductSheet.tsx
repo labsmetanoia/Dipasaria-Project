@@ -4,7 +4,8 @@ import { Check, Scale, Snowflake, MapPin, ShieldCheck, Fish, BadgeCheck, Shoppin
 import Link from "next/link";
 import type { BusinessAccount, Product } from "@/lib/types";
 import { contractPrice, lineTotal, segmentOf, unitPrice } from "@/lib/pricing";
-import { rupiah } from "@/lib/format";
+import { formatDate, nowJakarta, rupiah } from "@/lib/format";
+import { bandUntil } from "@/lib/dailyPrice";
 import { pick } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/dict";
 import { useT } from "@/lib/i18n/client";
@@ -13,12 +14,13 @@ import { StockAlert } from "./StockAlert";
 import { QtyStepper } from "./QtyStepper";
 
 /** `weeklyBox`: households can sign in (WhatsApp codes work), so "get this box every week" leads somewhere. */
-export function ProductSheet({ product, account, locked = null, weeklyBox = false }: { product: Product; account: BusinessAccount | null; locked?: string | null; weeklyBox?: boolean }) {
+/** `specPrep`: the restaurant's spec card per size (variant id → preparation), pre-selected when ordering that size. */
+export function ProductSheet({ product, account, locked = null, weeklyBox = false, specPrep = {} }: { product: Product; account: BusinessAccount | null; locked?: string | null; weeklyBox?: boolean; specPrep?: Record<string, string | null> }) {
  const { t, locale } = useT();
  const segment = segmentOf(account);
  const variants = product.variants.filter((v) => v.is_active && (segment === "business" || !v.business_only));
  const [variantId, setVariantId] = useState(variants[0]?.id);
- const [prepId, setPrepId] = useState<string | null>(null);
+ const [prepId, setPrepId] = useState<string | null>(variants[0] ? specPrep[variants[0].id] ?? null : null);
  const variant = variants.find((v) => v.id === variantId) ?? variants[0];
  const [qty, setQty] = useState(variant?.min_qty ?? 1);
  const [added, setAdded] = useState(false);
@@ -68,19 +70,20 @@ export function ProductSheet({ product, account, locked = null, weeklyBox = fals
         <p className="pb-1 font-sans text-[13px] font-semibold text-mute">/{unit}{product.is_catch_weight ? ` · ± ${t.shop.weighed.toLowerCase()}` : ""}</p>
         {retail !== null && <p className="pb-1 font-sans text-[14px] text-mute line-through">{rupiah(retail)}</p>}
         {segment === "business" && variant && contractPrice(variant, account) && <p className="mb-1 bg-coral-50 px-2 py-0.5 font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-gold-ink">{locale === "en" ? "Your contract price" : "Harga kontrak Anda"}</p>}
+        {segment === "business" && variant && !contractPrice(variant, account) && bandUntil(variant, nowJakarta().date) && <p className="mb-1 bg-sand-100 px-2 py-0.5 font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-ocean-950" data-band-note>{locale === "en" ? `Fixed price until ${formatDate(variant.business_price_until!, "short", "en")}` : `Harga tetap s/d ${formatDate(variant.business_price_until!, "short")}`}</p>}
       </div>
 
       {variants.length > 1 && (
         <div>
           <p className="label">{t.shop.sizeGrade}</p>
-          <div className="flex flex-wrap gap-2">{variants.map((v) => <button key={v.id} type="button" onClick={() => { setVariantId(v.id); setQty(v.min_qty); }} className={`chip ${v.id === variant.id ? "chip-on" : ""}`}>{pick(locale, v.label, v.label_en)}<span className={`ml-1 normal-case tracking-normal ${v.id === variant.id ? "text-white/70" : "text-mute"}`}>{rupiah(unitPrice(v, segment, account))}</span></button>)}</div>
+          <div className="flex flex-wrap gap-2">{variants.map((v) => <button key={v.id} type="button" onClick={() => { setVariantId(v.id); setQty(v.min_qty); if (v.id in specPrep) setPrepId(specPrep[v.id] ?? null); }} className={`chip ${v.id === variant.id ? "chip-on" : ""}`}>{pick(locale, v.label, v.label_en)}<span className={`ml-1 normal-case tracking-normal ${v.id === variant.id ? "text-white/70" : "text-mute"}`}>{rupiah(unitPrice(v, segment, account))}</span></button>)}</div>
         </div>
       )}
       {variants.length === 1 && <p className="font-sans text-[12px] font-bold uppercase tracking-[0.14em] text-mute">{pick(locale, variant.label, variant.label_en)}</p>}
 
       {product.prep_options.length > 0 && (
         <div>
-          <p className="label">{t.shop.prep}</p>
+          <p className="label">{t.shop.prep}{variant.id in specPrep && <span className="ml-2 normal-case tracking-normal text-tide-700" data-spec-default>{locale === "en" ? "· from your spec card" : "· sesuai kartu spesifikasi Anda"}</span>}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className={`flex cursor-pointer items-center justify-between border px-3.5 py-3 font-sans text-[13px] ${prepId === null ? "border-ocean-950 bg-white" : "border-line bg-white/60"}`}><span className="flex items-center gap-2"><input type="radio" name="prep" checked={prepId === null} onChange={() => setPrepId(null)} className="accent-ocean-950" /> {t.shop.prepNone}</span><span className="text-mute">+Rp0</span></label>
             {product.prep_options.map((p) => (

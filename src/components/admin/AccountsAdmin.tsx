@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
-import { Check, Copy, KeyRound, Loader2, MessageCircle, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { Check, ClipboardCheck, Copy, KeyRound, Loader2, MessageCircle, RefreshCw } from "lucide-react";
 import type { BusinessAccount, DeliverySlot, Settings } from "@/lib/types";
 import { approveAccountAction, regenerateCodeAction, updateAccountAction } from "@/actions/admin";
 import { msgAccessCode, waTo } from "@/lib/wa";
@@ -82,6 +83,7 @@ function AccountCard({ a, slots, settings, open, onToggle, onChange }: { a: Busi
               <>
                 <button onClick={saveNotes} disabled={pending} className="btn-primary">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan"}</button>
                 <button onClick={toggleSuspend} disabled={pending} className="btn-secondary">{a.status === "suspended" ? "Aktifkan lagi" : "Tangguhkan (hentikan pengiriman)"}</button>
+                <Link href={`/admin/pelanggan/spek/${a.id}`} className="btn-ghost text-sm" data-spec-link={a.id}><ClipboardCheck className="h-4 w-4" /> Kartu spesifikasi</Link>
               </>
             )}
           </div>

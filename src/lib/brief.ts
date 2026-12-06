@@ -91,6 +91,8 @@ export async function buildBrief(repo: Repo, date: string, now: Date = new Date(
     attention.push(`${failed.length} pesanan rutin/kotak gagal dibuat: ${failed.slice(0, 3).map((r) => `${label(r.standing_order_id)} (${formatDate(r.delivery_date, "short")}): ${(r.error ?? "").slice(0, 90)}`).join("; ")}`);
   }
   if (claims.length) attention.push(`${claims.length} laporan garansi menunggu keputusan`);
+  const sourcing = await repo.listSourcingRequests({ status: "open" }).catch(() => []);
+  if (sourcing.length) attention.push(`${sourcing.length} permintaan restoran belum dijawab (Permintaan restoran)`);
   // money received for cancelled orders, not yet given back (closed by recording the refund on the order)
   const refundDue = (await repo.listOrders({ status: "cancelled", limit: 500 })).filter((o) => o.payment_status === "refund_due");
   if (refundDue.length) attention.push(`${refundDue.length} pesanan menunggu pengembalian dana: ${refundDue.slice(0, 3).map((o) => o.code).join(", ")}`);

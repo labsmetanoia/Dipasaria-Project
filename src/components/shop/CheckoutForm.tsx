@@ -47,6 +47,10 @@ export function CheckoutForm({ products, settings, areas, slots, slotUsage, camp
  const [address, setAddress] = useState("");
  const [maps, setMaps] = useState("");
  const [areaId, setAreaId] = useState("");
+ // shared drop points (one apartment tower or office lobby) are for households; a kitchen has its own address
+ const regular = areas.filter((a) => !a.drop_address);
+ const drops = account ? [] : areas.filter((a) => a.drop_address);
+ const dropPoint = drops.find((a) => a.id === areaId) ?? null;
  const [addrId, setAddrId] = useState<string>("new"); // saved address chosen, or "new"
  const [saveNew, setSaveNew] = useState(true);
  const [newLabel, setNewLabel] = useState("");
@@ -140,7 +144,7 @@ export function CheckoutForm({ products, settings, areas, slots, slotUsage, camp
  submitting.current = true;
  setError(null);
  start(async () => {
- const r = await placeOrderAction({ lines, customer_name: name, phone, address, area_id: areaId, maps_url: maps, delivery_date: date, slot_id: slotId, payment_method: payment, promo_code: promo?.code, customer_note: note, client_ref: clientRef.current, wa_opt_in: waOptIn, substitution: subst, gift: gift ? { recipient_phone: giftPhone, message: giftMsg, from: giftFrom } : null }, { turnstileToken: tsToken, saveAddress: household && addrId === "new" && saveNew ? { label: newLabel } : null });
+ const r = await placeOrderAction({ lines, customer_name: name, phone, address, area_id: areaId, maps_url: dropPoint ? "" : maps, delivery_date: date, slot_id: slotId, payment_method: payment, promo_code: promo?.code, customer_note: note, client_ref: clientRef.current, wa_opt_in: waOptIn, substitution: subst, gift: gift ? { recipient_phone: giftPhone, message: giftMsg, from: giftFrom } : null }, { turnstileToken: tsToken, saveAddress: household && addrId === "new" && saveNew ? { label: newLabel } : null });
  if (!r.ok) { submitting.current = false; setError(r.error); setTsReset((n) => n + 1); return; }
  if (!account && !gift) saveCustomer({ name, phone, address, area_id: areaId, maps_url: maps }); // a gift address is not "my" address
  rememberOrder({ code: r.data.code, phone: r.data.phone, at: new Date().toISOString() });
@@ -209,9 +213,16 @@ export function CheckoutForm({ products, settings, areas, slots, slotUsage, camp
                 </div>
               )}
               <div className="mt-4 space-y-4">
-                <Field label={t.checkout.area}><select className="input" value={areaId} onChange={(e) => setAreaId(e.target.value)}><option value="">{t.checkout.chooseArea}</option>{areas.map((a) => <option key={a.id} value={a.id}>{a.name} · {t.checkout.fee} {rupiah(a.fee)}</option>)}</select></Field>
-                <Field label={t.checkout.fullAddress}><textarea className="input" rows={3} value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t.checkout.addressPlaceholder} /></Field>
-                <Field label={t.checkout.maps}><input className="input" value={maps} onChange={(e) => setMaps(e.target.value)} placeholder="https://maps.app.goo.gl/…" /></Field>
+                <Field label={t.checkout.area}>
+                  <select className="input" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+                    <option value="">{t.checkout.chooseArea}</option>
+                    {drops.length > 0 ? <optgroup label={en ? "Areas" : "Wilayah"}>{regular.map((a) => <option key={a.id} value={a.id}>{a.name} · {t.checkout.fee} {rupiah(a.fee)}</option>)}</optgroup> : regular.map((a) => <option key={a.id} value={a.id}>{a.name} · {t.checkout.fee} {rupiah(a.fee)}</option>)}
+                    {drops.length > 0 && <optgroup label={en ? "Shared drop points (lower fee)" : "Titik antar bersama (ongkir lebih hemat)"}>{drops.map((a) => <option key={a.id} value={a.id}>{a.name} · {t.checkout.fee} {rupiah(a.fee)}</option>)}</optgroup>}
+                  </select>
+                </Field>
+                {dropPoint && <p className="bg-sand-50 px-3 py-2 text-sm" data-drop-point>{en ? "Delivered to" : "Diantar ke"}: <b>{dropPoint.drop_address}</b>. {en ? "Your order arrives with your neighbours' orders in the same run." : "Pesanan Anda diantar bersama pesanan tetangga dalam satu perjalanan."}</p>}
+                <Field label={dropPoint ? (en ? "Unit, tower or name for the lobby" : "Unit, tower, atau nama untuk lobi") : t.checkout.fullAddress}><textarea className="input" rows={dropPoint ? 2 : 3} value={address} onChange={(e) => setAddress(e.target.value)} placeholder={dropPoint ? (en ? "Tower B, unit 12-05" : "Tower B, unit 12-05") : t.checkout.addressPlaceholder} /></Field>
+                {!dropPoint && <Field label={t.checkout.maps}><input className="input" value={maps} onChange={(e) => setMaps(e.target.value)} placeholder="https://maps.app.goo.gl/…" /></Field>}
                 {household && addrId === "new" && (
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={saveNew} onChange={(e) => setSaveNew(e.target.checked)} className="accent-ocean-950" />{t.checkout.saveAddress}</label>

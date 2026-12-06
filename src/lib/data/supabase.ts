@@ -3,6 +3,8 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
+  AccountSpec,
+  SourcingRequest,
   StaffMember,
   GiftBatch,
   PushSubscriptionRow,
@@ -87,6 +89,7 @@ function mapVariant(r: Row): Variant {
     business_only: Boolean(r.business_only),
     is_active: Boolean(r.is_active),
     sort: num(r.sort),
+    business_price_until: (r.business_price_until as string | null) ?? null,
   };
 }
 
@@ -272,6 +275,21 @@ async function fetchOrder(id: string): Promise<Order | null> {
   return data ? mapOrder(data as Row) : null;
 }
 
+function mapSpec(r: Row): AccountSpec {
+  return {
+    id: r.id as string, account_id: r.account_id as string, variant_id: r.variant_id as string,
+    prep_option_id: (r.prep_option_id as string | null) ?? null, portion_g: numOrNull(r.portion_g),
+    packing: (r.packing as string) ?? "", note: (r.note as string) ?? "", updated_at: r.updated_at as string,
+  };
+}
+function mapSourcing(r: Row): SourcingRequest {
+  const acc = r.business_accounts as { business_name?: string } | null | undefined;
+  return {
+    id: r.id as string, account_id: r.account_id as string, account_name: acc?.business_name,
+    item: r.item as string, qty: (r.qty as string) ?? "", needed_by: (r.needed_by as string | null) ?? null, note: (r.note as string) ?? "",
+    status: r.status as SourcingRequest["status"], reply: (r.reply as string) ?? "", created_at: r.created_at as string, answered_at: (r.answered_at as string | null) ?? null,
+  };
+}
 function mapContract(r: Row): ContractPrice {
   return {
     id: String(r.id), account_id: String(r.account_id), variant_id: String(r.variant_id), price: num(r.price),
@@ -318,6 +336,7 @@ export const supabaseRepo: Repo = {
       closed_weekdays: Array.isArray(r.closed_weekdays) ? (r.closed_weekdays as unknown[]).map(Number) : [],
       target_margin_retail: r.target_margin_retail === undefined || r.target_margin_retail === null ? 20 : num(r.target_margin_retail),
       target_margin_business: r.target_margin_business === undefined || r.target_margin_business === null ? 12 : num(r.target_margin_business),
+      price_band_buffer: r.price_band_buffer === undefined || r.price_band_buffer === null ? 2 : num(r.price_band_buffer),
       notify_channels: (r.notify_channels as Settings["notify_channels"] | null) ?? {},
       wa_cost_idr: r.wa_cost_idr === undefined || r.wa_cost_idr === null ? 396 : num(r.wa_cost_idr),
     };
@@ -346,7 +365,7 @@ export const supabaseRepo: Repo = {
     if (!opts?.includeInactive) q = q.eq("is_active", true);
     const { data, error } = await q;
     if (error) throw error;
-    return (data as Row[]).map((r) => ({ id: r.id as string, name: r.name as string, fee: num(r.fee), is_active: Boolean(r.is_active), sort: num(r.sort) }));
+    return (data as Row[]).map((r) => ({ id: r.id as string, name: r.name as string, fee: num(r.fee), is_active: Boolean(r.is_active), sort: num(r.sort), drop_address: (r.drop_address as string | null) ?? null }));
   },
   async getCampaigns(opts) {
     let q = sb().from("campaigns").select("*").order("deliver_from", { ascending: false });
@@ -608,7 +627,7 @@ export const supabaseRepo: Repo = {
     const { data, error } = await sb().from("delivery_areas").upsert({ ...a, id: a.id || newId("a") }).select("*").single();
     if (error) return fail(msg(error));
     const r = data as Row;
-    return ok({ id: r.id as string, name: r.name as string, fee: num(r.fee), is_active: Boolean(r.is_active), sort: num(r.sort) } as DeliveryArea);
+    return ok({ id: r.id as string, name: r.name as string, fee: num(r.fee), is_active: Boolean(r.is_active), sort: num(r.sort), drop_address: (r.drop_address as string | null) ?? null } as DeliveryArea);
   },
   async upsertSlot(s) {
     const { data, error } = await sb().from("delivery_slots").upsert({ ...s, id: s.id || newId("s") }).select("*").single();
@@ -1210,6 +1229,45 @@ export const supabaseRepo: Repo = {
   async deleteContractPrice(id) {
     const { error } = await sb().from("contract_prices").delete().eq("id", id);
     if (error) throw error;
+  },
+
+  async listAccountSpecs(accountId) {
+    let q = sb().from("account_specs").select("*").order("variant_id");
+    if (accountId) q = q.eq("account_id", accountId);
+    const { data, error } = await q;
+    if (error) throw error;
+    return (data as Row[]).map(mapSpec);
+  },
+  async saveAccountSpec(input) {
+    const { data: old } = await sb().from("account_specs").select("id").eq("account_id", input.account_id).eq("variant_id", input.variant_id).maybeSingle();
+    const row = { ...input, updated_at: new Date().toISOString() };
+    const { data, error } = old
+      ? await sb().from("account_specs").update(row).eq("id", (old as Row).id as string).select("*").single()
+      : await sb().from("account_specs").insert({ ...row, id: newId("sp") }).select("*").single();
+    if (error) return fail(msg(error));
+    return ok(mapSpec(data as Row));
+  },
+  async deleteAccountSpec(id) {
+    const { error } = await sb().from("account_specs").delete().eq("id", id);
+    if (error) throw error;
+  },
+  async listSourcingRequests(filter) {
+    let q = sb().from("sourcing_requests").select("*, business_accounts(business_name)").order("created_at", { ascending: false }).limit(200);
+    if (filter?.accountId) q = q.eq("account_id", filter.accountId);
+    if (filter?.status) q = q.eq("status", filter.status);
+    const { data, error } = await q;
+    if (error) throw error;
+    return (data as Row[]).map(mapSourcing);
+  },
+  async createSourcingRequest(r) {
+    const { data, error } = await sb().from("sourcing_requests").insert({ ...r, id: newId("sr") }).select("*").single();
+    if (error) return fail(msg(error));
+    return ok(mapSourcing(data as Row));
+  },
+  async answerSourcingRequest(id, status, reply) {
+    const { data, error } = await sb().from("sourcing_requests").update({ status, reply, answered_at: new Date().toISOString() }).eq("id", id).select("*").single();
+    if (error) return fail(msg(error));
+    return ok(mapSourcing(data as Row));
   },
 
   async recordRefund(orderId, r) {

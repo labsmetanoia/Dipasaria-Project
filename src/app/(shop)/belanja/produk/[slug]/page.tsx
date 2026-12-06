@@ -56,6 +56,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const repo = await getRepo();
   const [product, account, categories, products, { locale, t }, ratings, campaigns, settings, lotPhotos] = await Promise.all([repo.getProductBySlug(slug), getCurrentAccount(), repo.getCategories(), repo.getProducts().then(everyday), getT(), repo.productRatings(), repo.getCampaigns(), repo.getSettings(), repo.lotPhotos(nowJakarta().date)]);
   if (!product) notFound();
+  // a restaurant's spec cards for this product's sizes: their preparation is pre-selected
+  const specPrep = account ? Object.fromEntries((await repo.listAccountSpecs(account.id)).filter((sp) => product.variants.some((v) => v.id === sp.variant_id)).map((sp) => [sp.variant_id, sp.prep_option_id])) : {};
   // delivery windows in the FAQ come from the slots switched on in the back-office
   const slots = await repo.getSlots();
   const faq = FAQ[locale].map(([q, a]) => [q, a.replace("{retail}", slotWindows(slots, "retail", locale) || "-").replace("{business}", slotWindows(slots, "business", locale) || "-")]);
@@ -124,7 +126,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <Link href={`/belanja/musim/${campaign.slug}`} className="mt-2 inline-block font-sans text-[12px] font-bold text-gold-ink underline">{en ? `All ${campaign.name_en || campaign.name} pre-orders` : `Semua pre-order ${campaign.name}`} →</Link>
               </div>
             )}
-            <div className="mt-6"><ProductSheet product={product} account={account} locked={badge && !badge.open ? badge.text : !contentsCurrent(product) ? (en ? "Contents not written yet" : "Isi minggu ini belum ditulis") : null} weeklyBox={otpChannel() !== null} /></div>
+            <div className="mt-6"><ProductSheet product={product} account={account} locked={badge && !badge.open ? badge.text : !contentsCurrent(product) ? (en ? "Contents not written yet" : "Isi minggu ini belum ditulis") : null} weeklyBox={otpChannel() !== null} specPrep={specPrep} /></div>
             {pairs.length > 0 && (
               <div className="mt-8">
                 <p className="eyebrow">{en ? "Often bought together" : "Sering dibeli bersama"}</p>

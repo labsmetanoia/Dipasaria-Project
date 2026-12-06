@@ -142,7 +142,7 @@ dig +short www.dipasaria.com
 1. Use (or create) a Supabase project in Singapore.
 2. In the SQL editor:
    - **A new project:** run `supabase/schema.sql`, then `supabase/seed.sql`.
-   - **An existing project:** run each file in `supabase/migrations/` that it has not run yet, in order. That includes `022_function_lockdown.sql` (security fix), `023_gift_batches.sql` and `024_launch_readiness.sql`. Then re-run `schema.sql` and `seed.sql`.
+   - **An existing project:** run each file in `supabase/migrations/` that it has not run yet, in order. That includes `022_function_lockdown.sql` (security fix), `023_gift_batches.sql`, `024_launch_readiness.sql` and `025_tier1_services.sql`. Then re-run `schema.sql` and `seed.sql`.
    - Never run `seed-demo.sql` on the live project.
 3. **Authentication → URL Configuration:** set **Site URL** to `https://dipasaria.com`.
 4. **Authentication → Users:** add your owner login (email and password). In the SQL editor, insert its id into the `admins` table, as in the README.

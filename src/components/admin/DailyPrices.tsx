@@ -3,14 +3,14 @@
 // that keep the target margins. Nothing changes until the owner saves; lowering a price is always a manual choice.
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Wand2 } from "lucide-react";
+import { CalendarCheck, Loader2, Lock, Wand2 } from "lucide-react";
 import type { PriceRow } from "@/lib/dailyPrice";
-import { marginPct, suggestPrice } from "@/lib/dailyPrice";
+import { bandEnd, marginPct, suggestPrice } from "@/lib/dailyPrice";
 import { applyDailyPricesAction } from "@/actions/admin";
 import { formatDate, rupiah } from "@/lib/format";
 import { UNIT_LABEL } from "@/lib/config";
 
-type Edit = { cost: string; price_retail: string; price_business: string };
+type Edit = { cost: string; price_retail: string; price_business: string; lock: boolean };
 type Filter = "check" | "bought" | "all";
 const num = (s: string) => Number(String(s).replace(/\D/g, "")) || 0;
 const pct = (m: number | null) => (m === null ? "—" : `${m.toFixed(1).replace(".", ",")}%`);
@@ -19,20 +19,30 @@ export function DailyPrices({ rows, categories, targetRetail, targetBusiness, to
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [reason, setReason] = useState("");
+  const weekEnd = bandEnd(today);
   const bought = rows.some((r) => r.cost.source === "today");
   const [filter, setFilter] = useState<Filter>(bought ? "check" : "all");
   const [cat, setCat] = useState("");
   // the cost starts at this morning's (or the latest logged) cost; prices start at what the shop charges now
-  const initial = useMemo(() => Object.fromEntries(rows.map((r) => [r.variant_id, { cost: String(r.cost.cost), price_retail: String(r.price_retail), price_business: String(r.price_business) }])) as Record<string, Edit>, [rows]);
+  const initial = useMemo(() => Object.fromEntries(rows.map((r) => [r.variant_id, { cost: String(r.cost.cost), price_retail: String(r.price_retail), price_business: String(r.price_business), lock: Boolean(r.business_price_until) }])) as Record<string, Edit>, [rows]);
   const [edits, setEdits] = useState<Record<string, Edit>>(initial);
   const set = (id: string, patch: Partial<Edit>) => { setMsg(null); setEdits((e) => ({ ...e, [id]: { ...e[id], ...patch } })); };
 
   const live = (r: PriceRow) => {
     const e = edits[r.variant_id];
     const cost = num(e.cost), pr = num(e.price_retail), pb = num(e.price_business);
-    return { cost, pr, pb, mr: r.business_only ? null : marginPct(pr, cost), mb: marginPct(pb, cost), sr: r.business_only ? 0 : suggestPrice(cost, targetRetail), sb: suggestPrice(cost, targetBusiness) };
+    return { cost, pr, pb, lock: e.lock, mr: r.business_only ? null : marginPct(pr, cost), mb: marginPct(pb, cost), sr: r.business_only ? 0 : suggestPrice(cost, targetRetail), sb: suggestPrice(cost, targetBusiness) };
   };
-  const changed = rows.filter((r) => { const l = live(r); return l.cost !== r.stored_cost || l.pr !== r.price_retail || l.pb !== r.price_business; });
+  const changed = rows.filter((r) => { const l = live(r); return l.cost !== r.stored_cost || l.pr !== r.price_retail || l.pb !== r.price_business || l.lock !== Boolean(r.business_price_until); });
+  // a restaurant price promised for the week that changes or ends before Sunday: saving needs a reason
+  const breaking = changed.filter((r) => { const l = live(r); return r.business_price_until && (l.pb !== r.price_business || !l.lock); });
+  const weekly = () => {
+    for (const r of shown) {
+      if (r.business_price_until || !(r.suggest_band > 0)) continue;
+      set(r.variant_id, { price_business: String(r.suggest_band), lock: true });
+    }
+  };
   const needsCheck = (r: PriceRow) => { const l = live(r); return r.cost.source === "today" || (l.mr !== null && l.mr < targetRetail) || (l.mb !== null && l.mb < targetBusiness); };
   const shown = rows.filter((r) => (!cat || r.category_id === cat) && (filter === "all" || (filter === "bought" ? r.cost.source === "today" : needsCheck(r))));
   const raiseAll = () => {
@@ -45,8 +55,9 @@ export function DailyPrices({ rows, categories, targetRetail, targetBusiness, to
     }
   };
   const save = () => start(async () => {
-    const r = await applyDailyPricesAction(changed.map((x) => { const l = live(x); return { variant_id: x.variant_id, cost: l.cost, price_retail: l.pr, price_business: l.pb }; }));
+    const r = await applyDailyPricesAction(changed.map((x) => { const l = live(x); return { variant_id: x.variant_id, cost: l.cost, price_retail: l.pr, price_business: l.pb, ...(l.lock !== Boolean(x.business_price_until) ? { lock: l.lock } : {}) }; }), reason);
     if (!r.ok) { setMsg({ ok: false, text: r.error }); return; }
+    setReason("");
     setMsg({ ok: true, text: `${r.data} ukuran disimpan. Harga baru berlaku di toko sekarang.` });
     router.refresh();
   });
@@ -73,7 +84,7 @@ export function DailyPrices({ rows, categories, targetRetail, targetBusiness, to
               const e = edits[r.variant_id], l = live(r), unit = UNIT_LABEL[r.unit] ?? r.unit;
               const lowR = l.mr !== null && l.mr < targetRetail, lowB = l.mb !== null && l.mb < targetBusiness;
               return (
-                <tr key={r.variant_id} className="border-b border-line/60 align-top" data-price-row={r.variant_id}>
+                <tr key={r.variant_id} className="border-b border-line/60 align-top" data-price-row={r.variant_id} data-band={r.business_price_until ?? ""}>
                   <td className="py-2 pr-2"><b>{r.product_name}</b> <span className="text-mute">{r.label}</span>{!r.available && <span className="ml-1 text-xs text-mute">(tidak tersedia)</span>}</td>
                   <td className="py-2 pr-2">
                     <input className="input w-28 py-1.5" inputMode="numeric" aria-label={`Modal ${r.product_name} ${r.label}`} value={e.cost} onChange={(ev) => set(r.variant_id, { cost: ev.target.value })} />
@@ -89,7 +100,11 @@ export function DailyPrices({ rows, categories, targetRetail, targetBusiness, to
                   </td>
                   <td className="py-2 pr-2">
                     <input className="input w-28 py-1.5" inputMode="numeric" aria-label={`Harga grosir ${r.product_name} ${r.label}`} value={e.price_business} onChange={(ev) => set(r.variant_id, { price_business: ev.target.value })} />
-                    <span className={`mt-0.5 block text-[11px] ${lowB ? "font-bold text-gold-ink" : "text-mute"}`}>margin {pct(l.mb)}{l.sb && l.sb !== l.pb ? <> · <button type="button" className="underline" onClick={() => set(r.variant_id, { price_business: String(l.sb) })}>saran {rupiah(l.sb)}</button></> : null}</span>
+                    <span className={`mt-0.5 block text-[11px] ${lowB ? "font-bold text-gold-ink" : "text-mute"}`}>margin {pct(l.mb)}{l.sb && l.sb !== l.pb ? <> · <button type="button" className="underline" onClick={() => set(r.variant_id, { price_business: String(l.sb) })}>saran {rupiah(l.sb)}</button></> : null}{r.suggest_band && r.suggest_band !== l.pb && r.suggest_band !== l.sb ? <> · <button type="button" className="underline" onClick={() => set(r.variant_id, { price_business: String(r.suggest_band) })}>mingguan {rupiah(r.suggest_band)}</button></> : null}</span>
+                    <label className={`mt-1 flex items-center gap-1 text-[11px] ${l.lock ? "font-bold text-ocean-950" : "text-mute"}`}>
+                      <input type="checkbox" className="accent-ocean-950" checked={l.lock} onChange={(ev) => set(r.variant_id, { lock: ev.target.checked })} aria-label={`Harga grosir tetap minggu ini: ${r.product_name} ${r.label}`} />
+                      <Lock className="h-3 w-3" /> {r.business_price_until ? `tetap s/d ${formatDate(r.business_price_until, "short")}` : `tetap s/d ${formatDate(weekEnd, "short")}`}
+                    </label>
                   </td>
                   <td className="py-2 text-right">{(l.sr !== l.pr && !r.business_only) || l.sb !== l.pb ? <button type="button" onClick={() => set(r.variant_id, { ...(r.business_only ? {} : { price_retail: String(l.sr) }), price_business: String(l.sb) })} className="btn-ghost px-2 py-1 text-xs">Pakai saran</button> : null}</td>
                 </tr>
@@ -102,10 +117,13 @@ export function DailyPrices({ rows, categories, targetRetail, targetBusiness, to
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" onClick={raiseAll} className="btn-secondary text-sm"><Wand2 className="h-4 w-4" /> Naikkan yang di bawah target ke harga saran</button>
-        <button type="button" onClick={save} disabled={pending || changed.length === 0} className="btn-primary text-sm">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : changed.length ? `Simpan ${changed.length} perubahan` : "Tidak ada perubahan"}</button>
+        <button type="button" onClick={weekly} className="btn-secondary text-sm" data-weekly-band><CalendarCheck className="h-4 w-4" /> Harga grosir mingguan s/d {formatDate(weekEnd, "short")}</button>
+        {breaking.length > 0 && <input className="input w-full max-w-md py-1.5 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} aria-label="Alasan mengubah harga mingguan" placeholder={`Alasan mengubah ${breaking.length} harga mingguan (mis. cuaca ekstrem)`} />}
+        <button type="button" onClick={save} disabled={pending || changed.length === 0 || (breaking.length > 0 && reason.trim().length < 5)} className="btn-primary text-sm">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : changed.length ? `Simpan ${changed.length} perubahan` : "Tidak ada perubahan"}</button>
         {changed.length > 0 && <button type="button" onClick={() => setEdits(initial)} className="btn-ghost text-sm">Batalkan perubahan</button>}
         {msg && <p className={`text-sm ${msg.ok ? "text-success-600" : "text-gold-ink"}`} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
       </div>
+      <p className="mt-2 text-xs text-mute"><b>Harga grosir mingguan:</b> restoran dengan pesanan rutin mendapat harga yang tetap sampai Minggu. Saran mingguan = modal rata-rata 7 hari dengan target grosir ditambah cadangan margin (Pengaturan). Mengubah atau mengakhiri harga mingguan sebelum Minggu memerlukan alasan, dan tercatat di Aktivitas. Harga rumah tangga tetap mengikuti hari.</p>
       <p className="mt-2 text-xs text-mute">Menyimpan juga memperbarui modal tersimpan, sehingga margin di laporan dan penawaran memakai modal terbaru. Untuk produk dengan beberapa ukuran, modal pagi ini dibagi menurut perbandingan modal tersimpan tiap ukuran. Harga lama pada pesanan yang sudah dibuat tidak berubah.</p>
     </div>
   );

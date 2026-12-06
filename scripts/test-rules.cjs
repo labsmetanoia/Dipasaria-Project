@@ -483,6 +483,47 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
   check(FMT.slotWindows(SL, "retail") === "10.00–13.00 atau 15.00–18.00" && FMT.slotWindows(SL.map((x) => x.id === "s_sore" ? { ...x, is_active: false } : x), "retail") === "10.00–13.00" && FMT.slotWindows(SL, "business", "en") === "05:00–08:00 or 10:00–13:00", "delivery windows on the site follow the slots switched on (pilot: one household window)");
 
   }
+  { // ---- Tier 1 services: weekly price bands, spec cards, sourcing desk, shared drop points ----
+    const DP = await jiti.import("../src/lib/dailyPrice.ts");
+    check(DP.bandEnd("2026-12-07") === "2026-12-13" && DP.bandEnd("2026-12-12") === "2026-12-13" && DP.bandEnd("2026-12-06") === "2026-12-13", "a weekly band set Monday to Saturday ends that Sunday; set on a Sunday, it covers the new week");
+    check(DP.bandUntil({ business_price_until: "2026-12-13" }, "2026-12-13") === "2026-12-13" && DP.bandUntil({ business_price_until: "2026-12-13" }, "2026-12-14") === null && DP.bandUntil({ business_price_until: null }, "2026-12-10") === null, "a band holds through its last day and lapses after it");
+    const bv = { name: "Kakap", price_business: 92000, business_price_until: "2026-12-13" };
+    const bc = { variant_id: "v", cost: 70000, price_retail: 115000, price_business: 95000 };
+    check(DP.bandBreakError(bc, bv, "2026-12-09", "") !== null && DP.bandBreakError(bc, bv, "2026-12-09", "cuaca ekstrem, lelang sepi") === null, "raising a restaurant price fixed for the week needs a reason");
+    check(DP.bandBreakError({ ...bc, price_business: 92000, lock: false }, bv, "2026-12-09", "") !== null && DP.bandBreakError({ ...bc, price_business: 92000 }, bv, "2026-12-09", "") === null, "ending a band early needs a reason; changing only the cost or household price does not");
+    check(DP.bandBreakError(bc, bv, "2026-12-14", "") === null, "after Sunday the price follows the day again");
+    const rows = DP.priceRows([{ ...(await repo.getProducts({ includeCost: true }))[0] }], [], { target_margin_retail: 20, target_margin_business: 12, price_band_buffer: 3 }, "2026-12-09");
+    check(rows.length > 0 && rows.every((r) => r.suggest_band >= r.suggest_business), "the weekly suggestion keeps a buffer above the daily wholesale suggestion");
+
+    const SP = await jiti.import("../src/lib/specs.ts");
+    const kakap = (await repo.getProducts()).find((p) => p.id === "p_kakap");
+    const card = SP.cleanSpec({ account_id: "ba_bahari", variant_id: "v_kakap_l", prep_option_id: "pp_kakap_porsi", portion_g: "150", packing: " Vakum per 1 kg ", note: "" });
+    check(card.portion_g === 150 && card.packing === "Vakum per 1 kg" && SP.specError(card, kakap) === null, "a spec card with a cut, a portion weight and packing is valid");
+    check(SP.specLine(card, kakap) === "Fillet porsi · porsi 150 g · Vakum per 1 kg", "the spec card reads as one line for the packer");
+    check(SP.specError({ ...card, prep_option_id: "pp_udang_kupas" }, kakap) !== null && SP.specError({ ...card, portion_g: 5 }, kakap) !== null && SP.specError({ ...card, prep_option_id: null, portion_g: null, packing: "", note: "" }, kakap) !== null, "a card refuses another product's cut, a 5 g portion, or nothing at all");
+    const saved1 = await repo.saveAccountSpec(card), saved2 = await repo.saveAccountSpec({ ...card, portion_g: 180 });
+    const cards = await repo.listAccountSpecs("ba_bahari");
+    check(saved1.ok && saved2.ok && cards.length === 1 && cards[0].portion_g === 180, "saving a card for the same restaurant and size replaces it");
+    check(SP.specLines(cards, [kakap])["ba_bahari|v_kakap_l"].includes("porsi 180 g"), "order lines find their restaurant's card");
+    await repo.deleteAccountSpec(cards[0].id);
+
+    const SR = await jiti.import("../src/lib/sourcing.ts");
+    const today = nowJakarta().date;
+    const ask = SR.cleanSourcing({ item: "Kerapu macan 1,5–2 kg", qty: "3 ekor", needed_by: addDays(today, 3), note: "" });
+    check(SR.sourcingError(ask, today) === null && SR.sourcingError({ ...ask, item: "ab" }, today) !== null && SR.sourcingError({ ...ask, needed_by: today }, today) !== null && SR.sourcingError({ ...ask, needed_by: addDays(today, 90) }, today) !== null, "a sourcing request needs a species and a date from tomorrow up to 60 days ahead");
+    check(SR.answerError("offered", "") !== null && SR.answerError("offered", "Bisa, Rp185.000/kg, kirim Jumat") === null && SR.answerError("closed", "") === null && SR.answerError("open", "x") !== null, "an offer or a refusal always says something; closing needs no words");
+    const req = await repo.createSourcingRequest({ account_id: "ba_bahari", ...ask });
+    const ans = req.ok ? await repo.answerSourcingRequest(req.data.id, "offered", "Bisa, Rp185.000/kg, kirim Jumat") : req;
+    const open = await repo.listSourcingRequests({ status: "open" });
+    const mine = await repo.listSourcingRequests({ accountId: "ba_bahari" });
+    check(ans.ok && ans.data.answered_at !== null && !open.some((r) => r.id === ans.data.id) && mine[0].account_name && mine[0].reply.startsWith("Bisa"), "an answered request leaves the open list and shows its reply to the restaurant");
+
+    await repo.upsertArea({ id: "a_drop_test", name: "Titik antar: Apartemen Uji", fee: 5000, is_active: true, sort: 9, drop_address: "Apartemen Uji, lobi Tower A, Jl. Boulevard 1" });
+    const dropOrder = await repo.placeOrder({ lines: [{ product_id: "p_salmon", variant_id: "v_salmon", qty: 3, prep_option_id: null }], customer_name: "Ibu Lobi", phone: "081377770095", address: "Tower B unit 12-05", area_id: "a_drop_test", delivery_date: availableDates(await repo.getSettings(), nowJakarta())[0], slot_id: "s_pagi", payment_method: "qris" }, null);
+    check(dropOrder.ok && dropOrder.data.address === "Apartemen Uji, lobi Tower A, Jl. Boulevard 1 · Tower B unit 12-05" && dropOrder.data.area_name.startsWith("Titik antar"), "an order to a shared drop point goes to the building, with the customer's unit added");
+    check(dropOrder.ok && dropOrder.data.delivery_fee === (dropOrder.data.subtotal_est >= (await repo.getSettings()).free_delivery_retail ? 0 : 5000), "a drop point charges its own (lower) fee below the free-delivery threshold");
+    await repo.upsertArea({ id: "a_drop_test", name: "Titik antar: Apartemen Uji", fee: 5000, is_active: false, sort: 9, drop_address: "Apartemen Uji, lobi Tower A, Jl. Boulevard 1" });
+  }
   console.log(fails ? `\n${fails} FAILURES` : `\nALL RULES CHECKS PASSED (${oks})`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

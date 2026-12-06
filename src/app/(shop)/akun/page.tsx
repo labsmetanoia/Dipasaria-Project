@@ -8,7 +8,9 @@ import { fmt } from "@/lib/i18n/dict";
 import { BusinessLogin } from "@/components/shop/BusinessLogin";
 import { ReorderButton } from "@/components/shop/ReorderPanel";
 import { businessLogoutAction } from "@/actions/shop";
-import { formatDate, rupiah, waLink, jamRange, qtyUnit } from "@/lib/format";
+import { addDays, formatDate, rupiah, waLink, jamRange, qtyUnit } from "@/lib/format";
+import { specLine } from "@/lib/specs";
+import { SourcingDesk } from "@/components/shop/SourcingDesk";
 import { StatusBadge, PaymentBadge, Badge } from "@/components/ui";
 import { StandingOrdersPanel } from "@/components/shop/StandingOrdersPanel";
 import { availableDates } from "@/lib/pricing";
@@ -142,7 +144,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       </div>
     );
   }
-  const [orders, slots, standing, products, receivables] = await Promise.all([repo.getOrdersForAccount(account.id, 10), repo.getSlots(), repo.listStandingOrders({ accountId: account.id }), repo.getProducts().then(everyday), repo.listReceivables({ accountId: account.id })]);
+  const [orders, slots, standing, products, receivables, specs, sourcing] = await Promise.all([repo.getOrdersForAccount(account.id, 10), repo.getSlots(), repo.listStandingOrders({ accountId: account.id }), repo.getProducts().then(everyday), repo.listReceivables({ accountId: account.id }), repo.listAccountSpecs(account.id), repo.listSourcingRequests({ accountId: account.id })]);
   const ledger = buildLedger(account, receivables.orders, receivables.payments, receivables.allocations);
   const blocked = account.payment_terms === "prepaid" ? null : termsBlock(ledger, account, settings, 0);
   const runs = (await Promise.all(standing.map((s) => repo.listStandingRuns({ standingOrderId: s.id, limit: 3 })))).flat();
@@ -169,6 +171,16 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <TermsCard account={account} ledger={ledger} blocked={blocked} products={products} locale={locale} />
       {vapid() && <PushOptIn publicKey={vapid()!.publicKey} scope={null} />}
       {account.status === "approved" && <Link href="/akun/hadiah" className="card flex items-center justify-between gap-3 p-5" data-gift-link><span><b className="text-ocean-950">{en ? "Send a gift to many recipients" : "Kirim hadiah ke banyak penerima"}</b><span className="block text-xs text-mute">{en ? "Corporate gifts for Lebaran, Chinese New Year or year end: one list, a card for each recipient, one bill." : "Hadiah perusahaan untuk Lebaran, Imlek atau akhir tahun: satu daftar, kartu untuk setiap penerima, satu tagihan."}</span></span><span className="text-gold-ink">→</span></Link>}
+      {specs.length > 0 && (
+        <section className="card p-5" data-my-specs>
+          <p className="eyebrow">{en ? "Your kitchen's spec cards" : "Kartu spesifikasi dapur Anda"}</p>
+          <ul className="mt-2 divide-y divide-line text-sm">
+            {specs.map((sp) => { const p = products.find((x) => x.variants.some((v) => v.id === sp.variant_id)); const v = p?.variants.find((x) => x.id === sp.variant_id); return p && v ? <li key={sp.id} className="py-2"><b className="text-ocean-950">{en && p.name_en ? p.name_en : p.name}</b> <span className="text-mute">{en && v.label_en ? v.label_en : v.label}</span><span className="block text-xs">{specLine(sp, p)}</span></li> : null; })}
+          </ul>
+          <p className="mt-2 text-xs text-mute">{en ? "We cut and pack every order of these sizes this way. To change a card, message us." : "Setiap pesanan ukuran ini kami siapkan dan kemas seperti ini. Untuk mengubahnya, hubungi kami."}</p>
+        </section>
+      )}
+      {account.status === "approved" && <SourcingDesk requests={sourcing.slice(0, 5)} locale={locale} minDate={addDays(nowJakarta().date, 1)} />}
       {account.status === "approved" && <StandingOrdersPanel closedDays={settings.closed_weekdays} initial={standing} runs={runs} products={products} slots={businessSlots} payments={allowedPayments(account)} account={account} firstDate={firstDate} presets={presets} />}
       <section>
         <h2 className="mb-3 font-bold text-ocean-950">{t.account.history}</h2>

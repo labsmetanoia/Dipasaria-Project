@@ -47,6 +47,7 @@ export const seedSettings: Settings = {
   closed_weekdays: [],
   target_margin_retail: 20,
   target_margin_business: 12,
+  price_band_buffer: 2,
   notify_channels: {},
   wa_cost_idr: 396,
 };
@@ -117,6 +118,7 @@ const productSeeds: ProductSeed[] = [
       { id: "pp_kakap_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi (sisik dan isi perut dibuang)", surcharge: 3000, note: null },
       { id: "pp_kakap_fillet", label_en: "Fillet", note_en: "Yield ±45%; price per kg of whole fish", label: "Fillet", surcharge: 20000, note: "Hasil daging ±45%; harga dihitung per kg ikan utuh" },
       { id: "pp_kakap_steak", label_en: "Cut into steaks", note_en: null, label: "Dipotong steak", surcharge: 8000, note: null },
+      { id: "pp_kakap_porsi", label_en: "Portioned fillet", note_en: "Yield ±40%; price per kg of whole fish. Portion weight from your spec card or the order note", label: "Fillet porsi", surcharge: 25000, note: "Hasil ±40%; harga per kg ikan utuh. Berat per porsi mengikuti kartu spesifikasi Anda atau catatan pesanan" },
     ],
   },
   {
@@ -126,7 +128,7 @@ const productSeeds: ProductSeed[] = [
     origin: "Tambak Lampung dan Kepulauan Seribu, melalui Muara Baru", origin_en: "Lampung and Seribu Islands farms via Muara Baru", description_en: "Farmed grouper with a steady supply. The restaurant choice for steamed whole fish.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: true, icon: "fish",
     variants: [v("600–900 g/ekor", "kg", 165000, 135000, 118000, { id: "v_kerapu" })],
-    prep_options: [{ id: "pp_kerapu_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi", surcharge: 3000, note: null }],
+    prep_options: [{ id: "pp_kerapu_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi", surcharge: 3000, note: null }, { id: "pp_kerapu_porsi", label_en: "Portioned fillet", note_en: "Yield ±40%; price per kg of whole fish. Portion weight from your spec card or the order note", label: "Fillet porsi", surcharge: 25000, note: "Hasil ±40%; harga per kg ikan utuh. Berat per porsi mengikuti kartu spesifikasi Anda atau catatan pesanan" }],
   },
   {
     id: "p_kembung", slug: "kembung", category_id: "c_ikan", name: "Kembung", name_en: "Indian Mackerel",
@@ -438,6 +440,26 @@ const productSeeds: ProductSeed[] = [
     available_today: true, is_featured: false, icon: "shrimp", campaign_id: "cm_tahun_baru",
     variants: [v("1 kg, 10–15 ekor", "pack", 285000, 285000, 225000, { id: "v_ty_udang", stock_qty: 30, label_en: "1 kg, 10–15 prawns" })],
   },
+  // Chinese New Year (campaign cm_imlek, switched off until the owner confirms the dates): whole fish for the reunion
+  // dinner, sold at a fixed price per fish so it can be paid in advance.
+  {
+    id: "p_imlek_bandeng", slug: "bandeng-imlek", category_id: "c_paket", name: "Bandeng Imlek, Ekor Besar", name_en: "Chinese New Year Milkfish, Large",
+    scientific_name: "Chanos chanos", aliases: ["bandeng imlek", "imlek", "sincia", "chinese new year", "bandeng besar"],
+    description: "Bandeng ekor besar untuk santap malam Imlek, 1–1,5 kg per ekor, disiangi dan dibersihkan. Kami memilihnya satu per satu dan mengantarnya dingin sehari sebelum Imlek. Harga tetap per ekor, dibayar di muka.",
+    description_en: "A large milkfish for the Chinese New Year reunion dinner, 1–1.5 kg each, gutted and cleaned. Chosen one by one and delivered cold the day before the New Year. Fixed price per fish, paid in advance.",
+    origin: "Tambak Lampung dan Jawa Barat, dipilih sesuai pesanan", origin_en: "Lampung and West Java ponds, chosen to order", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: false,
+    available_today: true, is_featured: false, icon: "fish", campaign_id: "cm_imlek",
+    variants: [v("1 ekor, 1–1,5 kg, disiangi", "pcs", 95000, 95000, 68000, { id: "v_imlek_bandeng", stock_qty: 80, label_en: "1 fish, 1–1.5 kg, gutted" })],
+  },
+  {
+    id: "p_imlek_kerapu", slug: "kerapu-utuh-imlek", category_id: "c_paket", name: "Kerapu Utuh untuk Dikukus", name_en: "Whole Grouper for Steaming",
+    scientific_name: "Epinephelus coioides", aliases: ["kerapu imlek", "imlek", "ikan kukus", "steamed fish", "grouper"],
+    description: "Kerapu utuh 700–900 g, disiangi dan siap dikukus untuk Imlek. Harga tetap per ekor, dibayar di muka, diantar dingin sehari sebelum Imlek.",
+    description_en: "Whole grouper, 700–900 g, gutted and ready to steam for Chinese New Year. Fixed price per fish, paid in advance, delivered cold the day before.",
+    origin: "Tambak Lampung dan Kepulauan Seribu, melalui Muara Baru", origin_en: "Lampung and Seribu Islands farms via Muara Baru", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: false,
+    available_today: true, is_featured: false, icon: "fish", campaign_id: "cm_imlek",
+    variants: [v("1 ekor, 700–900 g, disiangi", "pcs", 149000, 149000, 108000, { id: "v_imlek_kerapu", stock_qty: 40, label_en: "1 fish, 700–900 g, gutted" })],
+  },
   // Corporate gifts for Lebaran (campaign cm_lebaran, switched off until the owner confirms the dates). Companies order
   // it for many recipients at once from their account (Kirim hadiah ke banyak penerima).
   {
@@ -465,7 +487,7 @@ const moreSeeds: ProductSeed[] = [
     origin: "Tambak Lampung dan Situbondo, melalui agen tetap", origin_en: "Lampung and Situbondo farms via regular agents", description_en: "Farmed barramundi with thick white flesh and a mild flavour, for pan-fried fillets, grilled steaks or fish soup.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: true, icon: "fish",
     variants: [v("1–2 kg/ekor", "kg", 105000, 88000, 75000, { id: "v_kputih_l" }), v("600–900 g/ekor", "kg", 92000, 78000, 66000, { id: "v_kputih_s" })],
-    prep_options: [SIANGI("pp_kputih_siangi"), { id: "pp_kputih_fillet", label_en: "Fillet", note_en: "Yield ±45%; price per kg of whole fish", label: "Fillet", surcharge: 20000, note: "Hasil daging ±45%; harga dihitung per kg ikan utuh" }, { id: "pp_kputih_steak", label_en: "Cut into steaks", note_en: null, label: "Dipotong steak", surcharge: 8000, note: null }],
+    prep_options: [SIANGI("pp_kputih_siangi"), { id: "pp_kputih_fillet", label_en: "Fillet", note_en: "Yield ±45%; price per kg of whole fish", label: "Fillet", surcharge: 20000, note: "Hasil daging ±45%; harga dihitung per kg ikan utuh" }, { id: "pp_kputih_steak", label_en: "Cut into steaks", note_en: null, label: "Dipotong steak", surcharge: 8000, note: null }, { id: "pp_kputih_porsi", label_en: "Portioned fillet", note_en: "Yield ±40%; price per kg of whole fish. Portion weight from your spec card or the order note", label: "Fillet porsi", surcharge: 25000, note: "Hasil ±40%; harga per kg ikan utuh. Berat per porsi mengikuti kartu spesifikasi Anda atau catatan pesanan" }],
   },
   {
     id: "p_tenggiri_utuh", slug: "tenggiri-utuh", category_id: "c_ikan", name: "Tenggiri Utuh", name_en: "Spanish Mackerel",
@@ -715,6 +737,14 @@ export const seedCampaigns: Campaign[] = [
     intro_en: "Order a grill box and jumbo prawns for New Year's Eve. We buy them at the dawn auction to the number of orders and deliver them cold on 30 or 31 December. Quantities are limited and paid in advance.",
     image_url: "/images/products/paket-bakar-malam-tahun-baru.jpg",
     opens_on: "2026-11-24", order_by: "2026-12-28", deliver_from: "2026-12-30", deliver_to: "2026-12-31", is_active: true, created_at: "2026-11-24T00:00:00.000Z",
+  },
+  {
+    // Imlek 2027 falls on Saturday 6 February: check the date, then switch it on in Pre-order musiman.
+    id: "cm_imlek", slug: "ikan-imlek", name: "Ikan Imlek", name_en: "Chinese New Year Fish",
+    intro: "Pesan bandeng ekor besar dan kerapu utuh untuk santap malam Imlek. Kami memilih setiap ekor di lelang dan tambak sesuai jumlah pesanan, menyianginya, dan mengantarnya dingin sehari sebelum Imlek. Jumlahnya terbatas dan dibayar di muka.",
+    intro_en: "Order a large milkfish or a whole grouper for the Chinese New Year reunion dinner. We choose each fish to the number of orders, gut it and deliver it cold the day before the New Year. Quantities are limited and paid in advance.",
+    image_url: null,
+    opens_on: "2027-01-11", order_by: "2027-02-01", deliver_from: "2027-02-04", deliver_to: "2027-02-05", is_active: false, created_at: "2026-12-06T00:00:00.000Z",
   },
   {
     // Lebaran 2027 is expected around 9–10 March (Ramadan from about 8 February): check the official calendar, set the

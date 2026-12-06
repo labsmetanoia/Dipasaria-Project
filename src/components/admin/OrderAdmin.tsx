@@ -16,7 +16,7 @@ import { ItemPhoto } from "./ItemPhoto";
 
 const PAY_LABEL: Record<Payment["status"], string> = { pending: "menunggu", paid: "dibayar", expired: "kedaluwarsa", failed: "gagal", cancelled: "dibatalkan" };
 
-export function OrderAdmin({ order: initial, settings, accountTerms, payments = [], wa = [], waApi = false, claimsOpen = 0, rating = null, role = "owner" }: { role?: Role; order: Order; settings: Settings; accountTerms?: string; payments?: Payment[]; wa?: WaMessage[]; waApi?: boolean; claimsOpen?: number; rating?: { stars: number; comment: string } | null }) {
+export function OrderAdmin({ order: initial, settings, accountTerms, payments = [], wa = [], waApi = false, claimsOpen = 0, rating = null, role = "owner", specs = {} }: { role?: Role; order: Order; settings: Settings; accountTerms?: string; payments?: Payment[]; wa?: WaMessage[]; waApi?: boolean; claimsOpen?: number; rating?: { stars: number; comment: string } | null; specs?: Record<string, string> }) {
   const [order, setOrder] = useState(initial);
   // a refresh after a change elsewhere on the page (refund recorded, payment synced) brings the new order in
   useEffect(() => { setOrder(initial); }, [initial]);
@@ -89,7 +89,7 @@ export function OrderAdmin({ order: initial, settings, accountTerms, payments = 
             <tbody className="divide-y divide-line">
               {order.items.map((i) => (
                 <tr key={i.id}>
-                  <td className="py-2"><p className="font-medium">{i.product_name} <span className="text-mute">{i.variant_label}</span></p><p className="flex flex-wrap items-center gap-1 text-xs text-mute">{i.prep_label && <span className="bg-warn-50 px-1.5 py-0.5 font-semibold text-warn-600">{i.prep_label}</span>}<StorageBadge storage={i.storage_class} /> {rupiah(i.unit_price)}/{UNIT_LABEL[i.unit]}{money ? ` · modal ${rupiah(i.unit_cost)}` : ""}</p>{(i.is_catch_weight || i.photo_url) && <ItemPhoto orderId={order.id} itemId={i.id} url={i.photo_url ?? null} label={`${i.product_name} ${i.variant_label}`} canEdit={mayWeigh && order.status !== "cancelled"} />}</td>
+                  <td className="py-2"><p className="font-medium">{i.product_name} <span className="text-mute">{i.variant_label}</span></p>{specs[`${order.account_id}|${i.variant_id}`] && <p className="text-xs font-semibold text-ocean-950" data-spec-line>Spek dapur: {specs[`${order.account_id}|${i.variant_id}`]}</p>}<p className="flex flex-wrap items-center gap-1 text-xs text-mute">{i.prep_label && <span className="bg-warn-50 px-1.5 py-0.5 font-semibold text-warn-600">{i.prep_label}</span>}<StorageBadge storage={i.storage_class} /> {rupiah(i.unit_price)}/{UNIT_LABEL[i.unit]}{money ? ` · modal ${rupiah(i.unit_cost)}` : ""}</p>{(i.is_catch_weight || i.photo_url) && <ItemPhoto orderId={order.id} itemId={i.id} url={i.photo_url ?? null} label={`${i.product_name} ${i.variant_label}`} canEdit={mayWeigh && order.status !== "cancelled"} />}</td>
                   <td className="py-2 text-right">{i.qty_ordered} {UNIT_LABEL[i.unit]}</td>
                   {order.has_catch_weight && (
                     <td className="py-2 text-right">

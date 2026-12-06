@@ -1573,6 +1573,107 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await lxc.close();
   }
 
+  { // ---- Tier 1 services: weekly price band, spec cards, sourcing desk, shared drop points ----
+  const tac = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ta = await tac.newPage();
+  ta.on("pageerror", (e) => fails.push("pageerror(tier1 admin) at " + ta.url() + ": " + e.message));
+  await ta.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
+  await ta.getByLabel("Email").fill("owner@example.com");
+  await ta.getByLabel("Kata sandi").fill("dipasaria");
+  await ta.getByRole("button", { name: "Masuk" }).click();
+  await ta.waitForURL(/\/admin$/, { timeout: 15000 });
+  check((await ta.getByRole("link", { name: "Permintaan restoran" }).count()) === 1, "the back-office menu has the restaurants' sourcing requests");
+
+  // weekly price band: fix the kerapu restaurant price until Sunday; a change before then needs a reason
+  await ta.goto(BASE + "/admin/harga", { waitUntil: "networkidle" });
+  await ta.getByRole("button", { name: "Semua", exact: true }).click();
+  const kr = ta.locator('[data-price-row="v_kerapu"]');
+  await kr.locator('input[type="checkbox"]').check();
+  await ta.getByRole("button", { name: /Simpan 1 perubahan/ }).click();
+  await ta.waitForSelector("text=ukuran disimpan");
+  await ta.reload({ waitUntil: "networkidle" });
+  await ta.getByRole("button", { name: "Semua", exact: true }).click();
+  check(((await kr.getAttribute("data-band")) || "").length === 10, "a restaurant price can be fixed until Sunday");
+  const krPrice = kr.getByLabel(/^Harga grosir Kerapu/);
+  await krPrice.fill(String(Number((await krPrice.inputValue()).replace(/\D/g, "")) + 1000));
+  const saveBtn = ta.getByRole("button", { name: /Simpan 1 perubahan/ });
+  check(await saveBtn.isDisabled(), "changing a fixed restaurant price is blocked until a reason is written");
+  await ta.getByLabel("Alasan mengubah harga mingguan").fill("Cuaca ekstrem, lelang sepi");
+  await saveBtn.click();
+  await ta.waitForSelector("text=ukuran disimpan");
+  await ta.goto(BASE + "/admin/aktivitas", { waitUntil: "networkidle" });
+  check((await ta.getByText("Harga mingguan diubah sebelum Minggu").count()) >= 1, "breaking a weekly price is logged with its reason");
+
+  // spec card for Bahari: kakap merah 1–2 kg, portioned fillet of 150 g, vacuum-packed
+  await ta.goto(BASE + "/admin/pelanggan/spek/ba_bahari", { waitUntil: "networkidle" });
+  const sf = ta.locator("[data-spec-form]");
+  await sf.getByLabel("Produk").selectOption("p_kakap");
+  await sf.getByLabel("Ukuran").selectOption("v_kakap_l");
+  await sf.getByLabel("Cara penyiapan").selectOption("pp_kakap_porsi");
+  await sf.getByLabel(/Berat per porsi/).fill("150");
+  await sf.getByLabel("Kemasan").fill("Vakum per 1 kg");
+  await sf.getByRole("button", { name: "Simpan kartu" }).click();
+  await ta.waitForSelector('[data-spec="v_kakap_l"]');
+  check(/Fillet porsi · porsi 150 g · Vakum per 1 kg/.test(await ta.locator('[data-spec="v_kakap_l"]').innerText()), "the back-office keeps a spec card per restaurant and size");
+
+  // shared drop point: an apartment lobby with a lower fee
+  await ta.goto(BASE + "/admin/pengaturan", { waitUntil: "networkidle" });
+  await ta.getByRole("button", { name: "Tambah titik antar bersama" }).click();
+  const dropRow = ta.locator("[data-area]").last();
+  await dropRow.getByLabel(/Alamat gedung/).fill("Apartemen Uji Gading, lobi Tower A");
+  await dropRow.locator("input").first().fill("Titik antar: Apartemen Uji Gading");
+  await dropRow.locator("input").first().blur();
+  await ta.waitForTimeout(400);
+  await dropRow.getByRole("checkbox").check();
+  await ta.waitForTimeout(600);
+  check((await ta.locator('[role="alert"]').filter({ hasText: "alamat gedung" }).count()) === 0, "a drop point with its building address can be switched on");
+
+  // the restaurant: weekly price note, its spec card pre-selected, the card on its account, a sourcing request
+  const tbc = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const tb = await tbc.newPage();
+  tb.on("pageerror", (e) => fails.push("pageerror(tier1 business) at " + tb.url() + ": " + e.message));
+  await tb.goto(BASE + "/akun", { waitUntil: "networkidle" });
+  await tb.locator("form", { has: tb.getByLabel("Kode akses") }).getByLabel("Nomor WhatsApp").fill("081200000001");
+  await tb.getByLabel("Kode akses").fill("bhr123");
+  await tb.getByRole("button", { name: "Masuk" }).click();
+  await tb.waitForURL(/\/belanja/, { timeout: 15000 });
+  await tb.goto(BASE + "/belanja/produk/kerapu", { waitUntil: "networkidle" });
+  check((await tb.locator("[data-band-note]").count()) === 1, "a restaurant sees that the price is fixed until Sunday");
+  await tb.goto(BASE + "/belanja/produk/kakap-merah", { waitUntil: "networkidle" });
+  await tb.getByRole("button", { name: /1–2 kg/ }).first().click();
+  check((await tb.locator("[data-spec-default]").count()) === 1 && (await tb.getByRole("radio", { name: /Fillet porsi/ }).isChecked()), "the restaurant's spec card pre-selects its cut");
+  await tb.goto(BASE + "/akun", { waitUntil: "networkidle" });
+  check(/porsi 150 g/.test(await tb.locator("[data-my-specs]").innerText()), "the restaurant sees its spec cards on its account");
+  const desk = tb.locator("[data-sourcing-desk]");
+  await desk.getByLabel("Jenis dan ukuran").fill("Kerapu macan 1,5–2 kg/ekor");
+  await desk.getByLabel("Jumlah").fill("3 ekor");
+  await desk.getByRole("button", { name: "Kirim permintaan" }).click();
+  await tb.waitForSelector("text=Terkirim");
+  check((await tb.locator('[data-sourcing-request="open"]').count()) >= 1, "a restaurant can ask for a species outside the range");
+
+  // the owner answers; the restaurant reads the answer on its account
+  await ta.goto(BASE + "/admin/permintaan", { waitUntil: "networkidle" });
+  const req = ta.locator("[data-sourcing-admin]", { hasText: "Kerapu macan" }).first();
+  await req.getByRole("textbox").fill("Bisa, Rp210.000/kg, kirim Jumat subuh");
+  await req.getByRole("button", { name: "Bisa dicarikan" }).click();
+  await ta.waitForSelector("text=Sudah dijawab");
+  await tb.reload({ waitUntil: "networkidle" });
+  check(/Rp210\.000\/kg/.test(await tb.locator("[data-sourcing-reply]").first().innerText()), "the restaurant reads the owner's answer on its account");
+
+  // a household chooses the drop point at checkout: only the unit is asked for
+  const thc = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const th = await thc.newPage();
+  th.on("pageerror", (e) => fails.push("pageerror(tier1 household) at " + th.url() + ": " + e.message));
+  await th.goto(BASE + "/belanja/produk/salmon-fillet", { waitUntil: "networkidle" });
+  await th.getByRole("button", { name: "Tambah ke keranjang" }).click();
+  await th.goto(BASE + "/checkout", { waitUntil: "networkidle" });
+  const areaSel = th.locator("select", { has: th.locator("optgroup") }).first();
+  const dropValue = await areaSel.locator("option", { hasText: "Apartemen Uji Gading" }).getAttribute("value");
+  await areaSel.selectOption(dropValue);
+  check(/Apartemen Uji Gading, lobi Tower A/.test(await th.locator("[data-drop-point]").innerText()) && (await th.getByLabel(/Unit, tower/).count()) === 1 && (await th.getByPlaceholder("https://maps.app.goo.gl/…").count()) === 0, "a household picks a shared drop point and only types its unit");
+  await thc.close(); await tbc.close(); await tac.close();
+  }
+
   await browser.close();
   if (fails.length) console.log("\nFailed:\n- " + fails.join("\n- ")); // includes page errors, which are not printed as they happen
   console.log(fails.length ? `\n${fails.length} FAILURES` : "\nALL E2E CHECKS PASSED");
