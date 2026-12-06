@@ -23,7 +23,8 @@ export function SettingsAdmin({ settings: initial, areas: a0, slots: s0, push = 
     setSaved(true); setTimeout(() => setSaved(false), 1500);
   });
   const [areaErr, setAreaErr] = useState<string | null>(null);
-  const saveArea = (a: DeliveryArea) => start(async () => { setAreaErr(null); const r = await upsertAreaAction(a); if (r.ok) setAreas((xs) => xs.map((x) => (x.id === a.id ? r.data : x))); else setAreaErr(r.error); });
+  // saves keep what is on screen (a slow reply must not undo typing that happened meanwhile); a refused switch-on is undone
+  const saveArea = (a: DeliveryArea) => start(async () => { setAreaErr(null); const r = await upsertAreaAction(a); if (!r.ok) { setAreaErr(r.error); if (a.is_active) setAreas((xs) => xs.map((x) => (x.id === a.id ? { ...x, is_active: false } : x))); } });
   const saveSlot = (sl: DeliverySlot) => start(async () => { const r = await upsertSlotAction(sl); if (r.ok) setSlots((xs) => xs.map((x) => (x.id === sl.id ? r.data : x))); });
   const num = (v: string) => Number(v.replace(/[^\d.]/g, "")) || 0;
 
