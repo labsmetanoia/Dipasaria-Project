@@ -2,10 +2,11 @@
 # Runs at 02:17 WIB. Scheduled workflows only run from the repository's default branch.
 #
 # Repository secrets (Settings → Secrets and variables → Actions):
-#   SUPABASE_DB_URL     Supabase → Connect → "Session pooler" connection string, with the database password filled in
+#   SUPABASE_DB_URL     Supabase → Connect → "Session pooler" connection string, with the database password filled in.
+#                       Copy it whole: the user name is postgres.<project-ref>, not plain postgres.
 #   BACKUP_PASSPHRASE   long random passphrase; keep a copy in your password manager (needed to restore)
 #   APP_URL             e.g. https://dipasaria.com   (the result is shown on Back-office → Sistem)
-#   CRON_SECRET         same value as in Vercel
+#   CRON_SECRET         same value as in Netlify
 # Optional off-site copy (e.g. Cloudflare R2, free up to 10 GB):
 #   BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY_ID, BACKUP_S3_SECRET_ACCESS_KEY
 name: Daily database backup
@@ -61,7 +62,10 @@ jobs:
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
-          sudo apt-get update -qq
+          # The runner image lists other package sources (e.g. packages.microsoft.com). When one of them is down,
+          # apt-get update fails although the PostgreSQL source works, so drop them and only warn on errors.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get update -qq || echo "::warning::apt-get update reported errors; installing anyway"
           sudo apt-get install -y -qq "postgresql-client-$PG_MAJOR"
           echo "/usr/lib/postgresql/$PG_MAJOR/bin" >> "$GITHUB_PATH"
 
@@ -95,7 +99,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           size=$(du -h backup/*.gpg 2>/dev/null | cut -f1 | head -n 1)
-          counts=$(cat backup/counts.json 2>/dev/null || echo '{}')
+          # A failed dump can leave counts.json empty; an empty value would make the report invalid JSON.
+          counts=$(cat backup/counts.json 2>/dev/null || true); [ -n "$counts" ] || counts='{}'
           ok=false; [ "$JOB_STATUS" = "success" ] && ok=true
           body=$(printf '{"ok":%s,"size":"%s","counts":%s,"verified":%s,"run_url":"%s"}' "$ok" "${size:-}" "$counts" "$ok" "$RUN_URL")
           curl -fsS -X POST "$APP_URL/api/backup/report" -H "Authorization: Bearer $CRON_SECRET" -H "Content-Type: application/json" -d "$body" || echo "::warning::Could not report to $APP_URL"

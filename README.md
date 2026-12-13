@@ -164,7 +164,7 @@ Every night at 02.17 WIB, a GitHub Action (`.github/workflows/backup.yml`):
 **Setup (10 minutes):**
 1. Merge this branch into the repository's default branch. GitHub only runs scheduled workflows from the default branch.
 2. Repository → Settings → Secrets and variables → Actions → **New repository secret**:
-   - **`SUPABASE_DB_URL`:** Supabase → **Connect** → **Session pooler** connection string, with your database password filled in. The session pooler works over IPv4, which GitHub needs.
+   - **`SUPABASE_DB_URL`:** Supabase → **Connect** → **Session pooler** connection string, with your database password filled in. The session pooler works over IPv4, which GitHub needs. Copy the string whole: its user name is `postgres.<project-ref>`, not plain `postgres`. If you do not know the database password, reset it under Project Settings → Database; the website does not use it.
    - **`BACKUP_PASSPHRASE`:** a long random passphrase. **Also save it in your password manager: without it a backup cannot be opened.**
    - **`APP_URL`:** your shop address, for example `https://dipasaria.com`.
    - **`CRON_SECRET`:** the same value as in `PRODUCTION_ENV`.
