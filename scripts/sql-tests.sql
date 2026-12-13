@@ -764,5 +764,16 @@ begin
     if not has_function_privilege('authenticated', 'is_admin()', 'execute') then raise exception 'is_admin() must stay callable for the row-level security policies'; end if;
   end if;
 
+  -- two-step login: an owner's token opens the tables only at assurance level aal2 (password plus authenticator code)
+  insert into admins (user_id, label) values ('00000000-0000-4000-8000-0000000000a1', 'Uji Pemilik') on conflict do nothing;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","aal":"aal1"}', true);
+  if is_admin() then raise exception 'a password-only (aal1) owner session must not pass is_admin()'; end if;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","aal":"aal2"}', true);
+  if not is_admin() then raise exception 'an owner after two-step login (aal2) must pass is_admin()'; end if;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b2","aal":"aal2"}', true);
+  if is_admin() then raise exception 'a user who is not in admins must not pass is_admin(), even at aal2'; end if;
+  perform set_config('request.jwt.claims', '', true);
+  delete from admins where user_id = '00000000-0000-4000-8000-0000000000a1';
+
   raise notice 'all assertions passed';
 end $$;
