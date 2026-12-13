@@ -1,5 +1,6 @@
 # Checks every hour that the shop answers and its database is reachable. A failed run is emailed by GitHub to
-# whoever last edited this file's schedule (and shows red under Actions). Set the SITE_URL repository variable.
+# whoever last edited this file's schedule (and shows red under Actions). Checks https://dipasaria.com unless the
+# SITE_URL repository variable names another address (e.g. for a copy of the shop on another domain).
 name: Uptime
 
 on:
@@ -12,13 +13,12 @@ permissions:
 
 jobs:
   check:
-    if: vars.SITE_URL != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Health check
         env:
-          SITE_URL: ${{ vars.SITE_URL }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://dipasaria.com' }}
         run: |
           for i in 1 2 3; do
             if curl -fsS -m 15 "$SITE_URL/api/health"; then echo; exit 0; fi
