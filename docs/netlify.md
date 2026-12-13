@@ -76,8 +76,10 @@ Optional, when you are ready for each (explained in `.env.example`): `TURNSTILE_
 `ALERT_WEBHOOK_URL`, `MIDTRANS_SERVER_KEY`, `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`, `VAPID_PUBLIC_KEY`,
 `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`, `ANTHROPIC_API_KEY`, `GOOGLE_SITE_VERIFICATION`.
 
-After adding or changing variables: **Deploys → Trigger deploy → Deploy project**. Settings reach the site only with
-a new deploy.
+After adding or changing variables, start a new deploy: settings reach the site only with a new deploy. In the
+classic view: **Deploys → Trigger deploy → Deploy project**. Netlify's newer **Manage** view has no such button
+(the **⋯** menu on a deploy only offers download, deploy ID and log): merge any change into `main` (Claude can do
+this for you), or create a build hook once under **Build and deploy → Hooks** and send it an empty POST request.
 
 ## 5. Connect dipasaria.com
 
@@ -135,8 +137,8 @@ logs one line.
 | Task | How |
 |---|---|
 | Publish a change | Merge to `main`: Netlify builds and publishes it (15 credits) |
-| Roll back | **Deploys** → an earlier deploy → **Publish deploy** (free) |
-| Change a setting | Environment variables, then **Trigger deploy** |
+| Roll back | **Deploys** → an earlier deploy → **Publish deploy** (free; classic view), or revert the change on `main` |
+| Change a setting | Environment variables, then a new deploy (see step 4) |
 | See errors | **Logs → Functions**, and **Back-office → Sistem** |
 | Watch the allowance | **Team → Usage** (or **Billing**): credits used this month |
 
