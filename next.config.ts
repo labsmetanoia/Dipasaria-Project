@@ -34,7 +34,9 @@ const nextConfig: NextConfig = {
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   // On Netlify (NETLIFY=true during its build) the visitor's IP for the rate limits comes from the one header Netlify
   // guarantees and overwrites. A CLIENT_IP_HEADER set explicitly wins.
-  ...(process.env.NETLIFY === "true" ? { env: { CLIENT_IP_HEADER: process.env.CLIENT_IP_HEADER || "x-nf-client-connection-ip" } } : {}),
+  // BADGE_SPACE: room kept free at the bottom of the screen for the host's "Powered by Netlify" badge (free plan), so
+  // it never covers the WhatsApp button or a buy/checkout button. HOST_BADGE_SPACE=0px removes it after an upgrade.
+  ...(process.env.NETLIFY === "true" ? { env: { CLIENT_IP_HEADER: process.env.CLIENT_IP_HEADER || "x-nf-client-connection-ip", BADGE_SPACE: process.env.HOST_BADGE_SPACE || "52px" } } : {}),
   reactStrictMode: true,
   poweredByHeader: false,
   // Title, description and canonical address always go in the <head> of the first HTML. By default Next.js sends

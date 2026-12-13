@@ -20,7 +20,7 @@ export default async function WhatsAppPage() {
     <div className="space-y-5">
       <div><p className="eyebrow">Pesan WA</p><h1 className="text-2xl text-ocean-900">Pesan WhatsApp ke pelanggan</h1></div>
       <p className={`px-4 py-3 text-sm ${api ? "bg-success-50 text-success-600" : "bg-warn-50 text-warn-600"}`}>
-        {api ? "WhatsApp Cloud API aktif: pesan dikirim otomatis. Yang gagal tampil di bawah untuk dikirim ulang atau dikirim manual." : "WhatsApp Cloud API belum diatur. Pesan otomatis tetap disiapkan di sini: ketuk “Kirim via WhatsApp”, lalu tekan kirim di WhatsApp. Lihat README untuk mengaktifkan pengiriman otomatis."}
+        {api ? "WhatsApp Cloud API aktif: pesan dikirim otomatis. Pesan yang gagal tampil di bawah. Kirim ulang atau kirim manual." : "WhatsApp Cloud API belum diatur. Pesan otomatis tetap disiapkan di sini: ketuk “Kirim via WhatsApp”, lalu tekan kirim di WhatsApp. Lihat README untuk mengaktifkan pengiriman otomatis."}
       </p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-channel-stats>
         <div className="card p-3"><p className="text-xs text-mute">WhatsApp otomatis bulan ini</p><p className="text-xl font-bold">{st.wa}</p><p className="text-xs text-mute">perkiraan {rupiah(st.waCost)}</p></div>

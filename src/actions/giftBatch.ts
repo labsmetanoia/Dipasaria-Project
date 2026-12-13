@@ -49,7 +49,7 @@ export async function placeGiftBatchAction(input: GiftBatchInput, accountId?: st
   const plan = await planGiftBatch(repo, who.account, i);
   const bad = plan.recipients.filter((r) => r.errors.length);
   if (plan.errors.length) return { ok: false, error: plan.errors[0] };
-  if (bad.length) return { ok: false, error: `${bad.length} penerima belum benar (baris ${bad.slice(0, 5).map((r) => r.row).join(", ")}${bad.length > 5 ? ", …" : ""}). Perbaiki daftar, lalu periksa lagi.` };
+  if (bad.length) return { ok: false, error: `Data ${bad.length} penerima belum benar (baris ${bad.slice(0, 5).map((r) => r.row).join(", ")}${bad.length > 5 ? ", …" : ""}). Perbaiki daftar, lalu periksa lagi.` };
   const productId = (await repo.getProducts()).find((p) => p.variants.some((v) => v.id === i.variant_id))!.id;
   const r = await repo.placeGiftBatch(
     { account_id: who.account.id, sender_name: i.sender_name.trim(), variant_id: i.variant_id, prep_option_id: i.prep_option_id, payment_method: i.payment_method, client_ref: i.client_ref, created_by: who.by },

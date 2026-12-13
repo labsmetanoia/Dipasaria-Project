@@ -55,7 +55,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ slug:
       : null;
   const steps = en
     ? ["Choose boxes and quantities", `Pick a delivery day, ${dayRange(c.deliver_from, c.deliver_to, "en")}`, "Pay in advance by QRIS or transfer", "We buy to order at the dawn auction and deliver cold"]
-    : ["Pilih paket dan jumlahnya", `Pilih hari kirim, ${dayRange(c.deliver_from, c.deliver_to)}`, "Bayar di muka dengan QRIS atau transfer", "Kami beli sesuai pesanan di lelang subuh dan antar dingin"];
+    : ["Pilih paket dan jumlahnya", `Pilih hari pengiriman, ${dayRange(c.deliver_from, c.deliver_to)}`, "Bayar di muka dengan QRIS atau transfer", "Kami beli sesuai pesanan di lelang subuh, lalu kami antar dingin"];
   const icons = [<ClipboardList key="a" className="h-5 w-5" />, <CalendarDays key="b" className="h-5 w-5" />, <Wallet key="c" className="h-5 w-5" />, <Truck key="d" className="h-5 w-5" />];
   return (
     <>
@@ -85,7 +85,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ slug:
         <p className="mt-8 max-w-2xl font-sans text-[12.5px] leading-relaxed text-mute">
           {en
             ? `Quantities are limited: when a size is gone it is gone. A pre-order can include everyday products with a fixed price for the same delivery; weighed fresh fish is ordered separately. Unpaid orders are cancelled automatically after the payment window. Order by ${jam(settings.cutoff_time)} on ${formatDate(c.order_by, "long", "en")}.`
-            : `Jumlahnya terbatas: ukuran yang habis tidak kami tambah. Pre-order dapat digabung dengan produk harian berharga tetap untuk pengiriman yang sama; ikan segar yang ditimbang dipesan terpisah. Pesanan yang belum dibayar dibatalkan otomatis setelah batas waktu pembayaran. Pesan paling lambat ${formatDate(c.order_by, "long")} pukul ${jam(settings.cutoff_time)} WIB.`}
+            : `Jumlahnya terbatas. Ukuran yang sudah habis tidak kami tambah. Pre-order dapat digabung dengan produk harian berharga tetap untuk pengiriman yang sama. Ikan segar yang ditimbang dipesan terpisah. Pesanan yang belum dibayar dibatalkan otomatis setelah batas waktu pembayaran. Pesan paling lambat ${formatDate(c.order_by, "long")} pukul ${jam(settings.cutoff_time)} WIB.`}
         </p>
         <Link href="/belanja" className="btn-outline mt-6">{en ? "Back to the shop" : "Kembali ke belanja"}</Link>
       </Band>

@@ -24,5 +24,5 @@ export async function checkBackupFreshness(): Promise<void> {
   const s = backupState(await repo.listJobs());
   if (s.state !== "stale") return; // failures alert immediately from the report; "none" means not set up yet
   if (!(await repo.hitRateLimit("alert:backup-stale", 12 * 3600, 1))) return;
-  await alert(`Cadangan harian terakhir ${s.last ? new Date(s.last.last_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "-"} WIB: lebih dari ${BACKUP_MAX_AGE_HOURS} jam lalu. Periksa GitHub → Actions → Daily database backup.`);
+  await alert(`Cadangan harian terakhir dibuat ${s.last ? new Date(s.last.last_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "-"} WIB, lebih dari ${BACKUP_MAX_AGE_HOURS} jam lalu. Periksa GitHub → Actions → Daily database backup.`);
 }

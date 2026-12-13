@@ -29,7 +29,7 @@ export default async function DailyPricePage() {
       <div>
         <p className="eyebrow">Penjualan</p>
         <h1 className="text-2xl text-ocean-900">Harga hari ini</h1>
-        <p className="max-w-3xl text-sm text-mute">Setelah lelang: modal pagi ini dari Belanja subuh, harga yang sedang berlaku dan marginnya, serta harga yang menjaga target margin. Tidak ada harga yang berubah sebelum Anda menyimpan. Lalu buat kartu harga untuk Status WhatsApp dan grup restoran.</p>
+        <p className="max-w-3xl text-sm text-mute">Buka setelah lelang. Halaman ini menampilkan modal pagi ini dari Belanja subuh, harga yang berlaku beserta marginnya, dan harga yang menjaga target margin. Harga baru berubah setelah Anda menyimpan. Lalu buat kartu harga untuk Status WhatsApp dan grup restoran.</p>
       </div>
       <DailyPrices rows={rows} categories={categories.map((c) => ({ id: c.id, name: c.name }))} targetRetail={settings.target_margin_retail} targetBusiness={settings.target_margin_business} today={today} />
 

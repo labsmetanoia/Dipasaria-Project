@@ -8,7 +8,9 @@ import { fmt } from "@/lib/i18n/dict";
 import { BusinessLogin } from "@/components/shop/BusinessLogin";
 import { ReorderButton } from "@/components/shop/ReorderPanel";
 import { businessLogoutAction } from "@/actions/shop";
-import { formatDate, rupiah, waLink, jamRange, qtyUnit } from "@/lib/format";
+import { addDays, formatDate, rupiah, waLink, jamRange, qtyUnit } from "@/lib/format";
+import { specLine } from "@/lib/specs";
+import { SourcingDesk } from "@/components/shop/SourcingDesk";
 import { StatusBadge, PaymentBadge, Badge } from "@/components/ui";
 import { StandingOrdersPanel } from "@/components/shop/StandingOrdersPanel";
 import { availableDates } from "@/lib/pricing";
@@ -27,6 +29,7 @@ import { contractPrice } from "@/lib/pricing";
 import { BoxPanel, type BoxPreset } from "@/components/shop/BoxPanel";
 import type { Locale } from "@/lib/i18n";
 import { NOINDEX } from "@/lib/seo";
+import { publicSettings } from "@/lib/contact";
 
 export const metadata = { title: "Akun", robots: NOINDEX };
 export const dynamic = "force-dynamic";
@@ -91,7 +94,7 @@ function TermsCard({ account, ledger, blocked, products, locale }: { account: Bu
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ next?: string; dihapus?: string; langganan?: string }> }) {
   const repo = await getRepo();
   const [account, { t, locale }, sp] = await Promise.all([getCurrentAccount(), getT(), searchParams]);
-  const settings = await repo.getSettings();
+  const settings = publicSettings(await repo.getSettings());
   const en = locale === "en";
   if (!account) {
     const customer = await getCurrentCustomer();
@@ -102,7 +105,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           {sp.dihapus === "1" && <p className="bg-success-50 px-4 py-3 text-sm text-success-600">{en ? "Your account has been deleted." : "Akun Anda sudah dihapus."}</p>}
           {sp.langganan && <p className="bg-sand-100 px-4 py-3 text-sm">{en ? "Sign in with WhatsApp to start your weekly box." : "Masuk dengan WhatsApp untuk memulai kotak mingguan Anda."}</p>}
           <CustomerLogin next={sp.next ?? (sp.langganan && /^[a-z0-9_]{1,40}$/.test(sp.langganan) ? `/akun?langganan=${sp.langganan}#langganan` : undefined)} available={otpChannel() !== null} />
-          <div className="pt-2"><p className="eyebrow">{en ? "Restaurants & caterers" : "Restoran & katering"}</p><p className="mt-1 font-sans text-sm text-mute">{t.account.sub}</p></div>
+          <div className="pt-2"><p className="eyebrow">{en ? "Restaurants & caterers" : "Restoran dan katering"}</p><p className="mt-1 font-sans text-sm text-mute">{t.account.sub}</p></div>
           <BusinessLogin demoHint={repo.mode === "memory"} />
         </div>
       );
@@ -123,7 +126,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         </div>
         {orders[0] && <div className="card flex flex-wrap items-center justify-between gap-3 p-5"><div><p className="font-bold text-ocean-950">{fmt(t.account.reorderLike, { date: formatDate(orders[0].delivery_date, "short", locale) })}</p><p className="text-xs text-mute">{orders[0].items.map((i) => `${i.product_name} ${i.qty_ordered} ${i.unit}`).join(" · ")}</p></div><ReorderButton order={orders[0]} /></div>}
         <BoxPanel initial={boxes} runs={boxRuns} products={products} slots={slots.filter((s) => s.is_active && s.segment !== "business")} addresses={addresses} areas={areas}
-          settings={{ min_order_retail: settings.min_order_retail, min_order_business: settings.min_order_business, free_delivery_retail: settings.free_delivery_retail, free_delivery_business: settings.free_delivery_business, cutoff_time: settings.cutoff_time }}
+          settings={{ closed_weekdays: settings.closed_weekdays, min_order_retail: settings.min_order_retail, min_order_business: settings.min_order_business, free_delivery_retail: settings.free_delivery_retail, free_delivery_business: settings.free_delivery_business, cutoff_time: settings.cutoff_time }}
           firstDate={availableDates(settings, nowJakarta())[0]} presets={presets} preselect={sp.langganan ?? null} phone={customer.phone} />
         {vapid() && <PushOptIn publicKey={vapid()!.publicKey} scope={null} />}
         <div className="grid gap-4 md:grid-cols-2">
@@ -135,13 +138,13 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <OrderList orders={orders} t={t} locale={locale} />
         </section>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <a href={waLink(settings.whatsapp_number, `${en ? "Hello" : "Halo"} ${settings.store_name}, ${en ? "this is" : "saya"} ${customer.name || `+${customer.phone}`}.`)} target="_blank" rel="noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" /> {t.account.contactUs}</a>
+          {settings.whatsapp_number && <a href={waLink(settings.whatsapp_number, `${en ? "Hello" : "Halo"} ${settings.store_name}, ${en ? "this is" : "saya"} ${customer.name || `+${customer.phone}`}.`)} target="_blank" rel="noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" /> {t.account.contactUs}</a>}
           <DeleteAccount />
         </div>
       </div>
     );
   }
-  const [orders, slots, standing, products, receivables] = await Promise.all([repo.getOrdersForAccount(account.id, 10), repo.getSlots(), repo.listStandingOrders({ accountId: account.id }), repo.getProducts().then(everyday), repo.listReceivables({ accountId: account.id })]);
+  const [orders, slots, standing, products, receivables, specs, sourcing] = await Promise.all([repo.getOrdersForAccount(account.id, 10), repo.getSlots(), repo.listStandingOrders({ accountId: account.id }), repo.getProducts().then(everyday), repo.listReceivables({ accountId: account.id }), repo.listAccountSpecs(account.id), repo.listSourcingRequests({ accountId: account.id })]);
   const ledger = buildLedger(account, receivables.orders, receivables.payments, receivables.allocations);
   const blocked = account.payment_terms === "prepaid" ? null : termsBlock(ledger, account, settings, 0);
   const runs = (await Promise.all(standing.map((s) => repo.listStandingRuns({ standingOrderId: s.id, limit: 3 })))).flat();
@@ -167,8 +170,18 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       {orders[0] && <div className="card flex flex-wrap items-center justify-between gap-3 p-5"><div><p className="font-bold text-ocean-950">{fmt(t.account.reorderLike, { date: formatDate(orders[0].delivery_date, "short", locale) })}</p><p className="text-xs text-mute">{orders[0].items.map((i) => `${i.product_name} ${i.qty_ordered} ${i.unit}`).join(" · ")}</p></div><ReorderButton order={orders[0]} /></div>}
       <TermsCard account={account} ledger={ledger} blocked={blocked} products={products} locale={locale} />
       {vapid() && <PushOptIn publicKey={vapid()!.publicKey} scope={null} />}
-      {account.status === "approved" && <Link href="/akun/hadiah" className="card flex items-center justify-between gap-3 p-5" data-gift-link><span><b className="text-ocean-950">{en ? "Send a gift to many recipients" : "Kirim hadiah ke banyak penerima"}</b><span className="block text-xs text-mute">{en ? "Corporate gifts for Lebaran, Chinese New Year or year end: one list, a card for each recipient, one bill." : "Hadiah perusahaan untuk Lebaran, Imlek atau akhir tahun: satu daftar, kartu untuk setiap penerima, satu tagihan."}</span></span><span className="text-gold-ink">→</span></Link>}
-      {account.status === "approved" && <StandingOrdersPanel initial={standing} runs={runs} products={products} slots={businessSlots} payments={allowedPayments(account)} account={account} firstDate={firstDate} presets={presets} />}
+      {account.status === "approved" && <Link href="/akun/hadiah" className="card flex items-center justify-between gap-3 p-5" data-gift-link><span><b className="text-ocean-950">{en ? "Send a gift to many recipients" : "Kirim hadiah ke banyak penerima"}</b><span className="block text-xs text-mute">{en ? "Corporate gifts for Lebaran, Chinese New Year or year end: one list, a card for each recipient, one bill." : "Hadiah perusahaan untuk Lebaran, Imlek, atau akhir tahun: satu daftar, kartu ucapan untuk setiap penerima, dan satu tagihan."}</span></span><span className="text-gold-ink">→</span></Link>}
+      {specs.length > 0 && (
+        <section className="card p-5" data-my-specs>
+          <p className="eyebrow">{en ? "Your kitchen's spec cards" : "Kartu spesifikasi dapur Anda"}</p>
+          <ul className="mt-2 divide-y divide-line text-sm">
+            {specs.map((sp) => { const p = products.find((x) => x.variants.some((v) => v.id === sp.variant_id)); const v = p?.variants.find((x) => x.id === sp.variant_id); return p && v ? <li key={sp.id} className="py-2"><b className="text-ocean-950">{en && p.name_en ? p.name_en : p.name}</b> <span className="text-mute">{en && v.label_en ? v.label_en : v.label}</span><span className="block text-xs">{specLine(sp, p)}</span></li> : null; })}
+          </ul>
+          <p className="mt-2 text-xs text-mute">{en ? "We cut and pack every order of these sizes this way. To change a card, message us." : "Setiap pesanan untuk ukuran ini kami siapkan dan kemas sesuai kartu ini. Untuk mengubah kartu, hubungi kami."}</p>
+        </section>
+      )}
+      {account.status === "approved" && <SourcingDesk requests={sourcing.slice(0, 5)} locale={locale} minDate={addDays(nowJakarta().date, 1)} />}
+      {account.status === "approved" && <StandingOrdersPanel closedDays={settings.closed_weekdays} initial={standing} runs={runs} products={products} slots={businessSlots} payments={allowedPayments(account)} account={account} firstDate={firstDate} presets={presets} />}
       <section>
         <h2 className="mb-3 font-bold text-ocean-950">{t.account.history}</h2>
         {orders.length === 0 ? <p className="text-sm text-mute">{t.account.noOrders} <Link href="/belanja" className="font-bold text-gold-ink">{t.common.shopNow}</Link>.</p> : (
@@ -186,7 +199,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </ul>
         )}
       </section>
-      <a href={waLink(settings.whatsapp_number, `${locale === "en" ? "Hello" : "Halo"} ${settings.store_name}, ${locale === "en" ? "this is" : "saya dari"} ${account.business_name}.`)} target="_blank" rel="noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" /> {t.account.contactUs}</a>
+      {settings.whatsapp_number && <a href={waLink(settings.whatsapp_number, `${locale === "en" ? "Hello" : "Halo"} ${settings.store_name}, ${locale === "en" ? "this is" : "saya dari"} ${account.business_name}.`)} target="_blank" rel="noreferrer" className="btn-secondary"><MessageCircle className="h-4 w-4" /> {t.account.contactUs}</a>}
     </div>
   );
 }

@@ -34,7 +34,7 @@ export default async function AccountReceivablesPage({ params }: { params: Promi
         <div>
           <p className="eyebrow"><Link href="/admin/piutang">Piutang</Link></p>
           <h1 className="text-2xl text-ocean-900">{account.business_name}</h1>
-          <p className="text-sm text-mute">{account.contact_name} · +{account.phone} · {account.payment_terms === "days3" ? "tempo 3 hari" : account.payment_terms === "weekly" ? "tempo 7 hari" : "bayar di muka"}</p>
+          <p className="text-sm text-mute">{account.contact_name} · +{account.phone} · {account.payment_terms === "days3" ? "tempo 3 hari" : account.payment_terms === "weekly" ? "tempo mingguan" : "bayar di muka"}</p>
         </div>
         <div className="flex flex-wrap items-start gap-2">
           <Link href={`/admin/piutang/${account.id}/rekening?from=${monthStart}&to=${today}`} className="btn-secondary"><Printer className="h-4 w-4" /> Rekening koran</Link>

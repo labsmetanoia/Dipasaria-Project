@@ -78,10 +78,10 @@ export function CreditForm({ account }: { account: BusinessAccount }) {
     <form className="card space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); run(() => updateCreditAction(account.id, { credit_limit: limit, payment_terms: terms }), "Tersimpan."); }}>
       <h2 className="text-[1.15rem]">Tempo dan batas kredit</h2>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-xs font-semibold">Tempo pembayaran<select className="input mt-1" value={terms} onChange={(e) => setTerms(e.target.value as BusinessAccount["payment_terms"])}><option value="prepaid">Bayar di muka (tanpa tempo)</option><option value="days3">Tempo 3 hari</option><option value="weekly">Tempo 7 hari</option></select></label>
+        <label className="block text-xs font-semibold">Tempo pembayaran<select className="input mt-1" value={terms} onChange={(e) => setTerms(e.target.value as BusinessAccount["payment_terms"])}><option value="prepaid">Bayar di muka (tanpa tempo)</option><option value="days3">Tempo 3 hari</option><option value="weekly">Tempo mingguan</option></select></label>
         <label className="block text-xs font-semibold">Batas kredit (Rp)<input className="input mt-1" inputMode="numeric" value={grouped(limit)} onChange={(e) => setLimit(digits(e.target.value))} placeholder="Kosong = tanpa batas" /></label>
       </div>
-      <p className="text-[11px] text-mute">Pesanan tempo baru ditolak bila sisa tagihan (termasuk pesanan yang belum dikirim) ditambah pesanan itu melebihi batas, atau bila ada tagihan yang lewat jatuh tempo melebihi toleransi di Pengaturan. Restoran tetap bisa membayar dengan transfer atau QRIS.</p>
+      <p className="text-[11px] text-mute">Pesanan tempo baru ditolak bila sisa tagihan, termasuk pesanan yang belum dikirim, ditambah pesanan itu melebihi batas. Pesanan tempo juga ditolak bila ada tagihan yang lewat jatuh tempo lebih lama dari toleransi di Pengaturan. Restoran tetap bisa membayar dengan transfer atau QRIS.</p>
       {err && <p className="text-xs text-gold-ink" role="alert">{err}</p>}
       {msg && <p className="text-xs text-success-600" role="status">{msg}</p>}
       <button disabled={pending} className="btn-secondary">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan"}</button>
@@ -104,7 +104,7 @@ export function ContractPrices({ accountId, contracts, variants, today }: { acco
   return (
     <section className="card space-y-3 p-4">
       <h2 className="text-[1.15rem]">Harga kontrak</h2>
-      <p className="text-xs text-mute">Harga yang disepakati per produk menggantikan harga grosir dan diskon akun pada tanggal kirim yang berlaku. Restoran melihat harga ini di toko dan di checkout.</p>
+      <p className="text-xs text-mute">Harga kontrak per produk menggantikan harga grosir dan diskon akun untuk tanggal kirim dalam masa berlakunya. Restoran melihat harga ini di katalog dan di halaman Pengiriman dan pembayaran.</p>
       {contracts.length > 0 ? (
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
@@ -134,7 +134,7 @@ export function ContractPrices({ accountId, contracts, variants, today }: { acco
         <label className="block text-xs font-semibold">Harga kontrak per satuan (Rp)<input className="input mt-1" inputMode="numeric" value={grouped(price)} onChange={(e) => setPrice(digits(e.target.value))} required />
           {chosen && p > 0 && <span className="mt-1 block font-normal text-mute">{p < chosen.standard ? `${Math.round((1 - p / chosen.standard) * 100)}% di bawah grosir` : p > chosen.standard ? "di atas harga grosir" : "sama dengan grosir"}{chosen.cost > 0 ? ` · margin ${Math.round(((p - chosen.cost) / p) * 100)}%` : ""}</span>}
         </label>
-        <label className="block text-xs font-semibold">Catatan (opsional)<input className="input mt-1" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="mis. Kontrak Q1 2027" /></label>
+        <label className="block text-xs font-semibold">Catatan (opsional)<input className="input mt-1" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="mis. Kontrak Januari–Maret 2027" /></label>
         <label className="block text-xs font-semibold">Mulai<input className="input mt-1" type="date" value={starts} onChange={(e) => setStarts(e.target.value)} required /></label>
         <label className="block text-xs font-semibold">Berakhir (opsional)<input className="input mt-1" type="date" value={ends} min={starts} onChange={(e) => setEnds(e.target.value)} /></label>
         {err && <p className="text-xs text-gold-ink sm:col-span-2" role="alert">{err}</p>}
@@ -152,7 +152,7 @@ export function SendStatementButton({ accountId }: { accountId: string }) {
   return (
     <div className="space-y-2">
       <button type="button" disabled={pending} className="btn-primary" onClick={() => start(async () => { const r = await sendStatementAction(accountId); setOut(r.ok ? r.data : { error: r.error }); if (r.ok) router.refresh(); })}>
-        {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Kirim ringkasan tagihan via WhatsApp
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Kirim ringkasan tagihan lewat WhatsApp
       </button>
       {out?.error && <p className="text-xs text-gold-ink" role="alert">{out.error}</p>}
       {out?.status === "sent" && <p className="text-xs text-success-600" role="status">Terkirim lewat WhatsApp.</p>}

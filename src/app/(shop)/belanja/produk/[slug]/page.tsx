@@ -8,7 +8,7 @@ import { pick } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/dict";
 import { ProductArt } from "@/components/ProductArt";
 import { ProductGallery } from "@/components/shop/ProductGallery";
-import { IMAGES } from "@/lib/content/images";
+import { isBundledPhoto } from "@/lib/content/images";
 import { ProductSheet } from "@/components/shop/ProductSheet";
 import { ProductCard, defaultVariant } from "@/components/shop/ProductCard";
 import { QuickAdd } from "@/components/shop/QuickAdd";
@@ -26,8 +26,10 @@ import { recipesForProduct } from "@/lib/content/recipes";
 import { recipeTotal, resolveRecipe } from "@/lib/content/recipe-items";
 import { RecipeCard } from "@/components/site/RecipeCard";
 import { campaignState, everyday, isListed, preorderBadge, preorderFacts } from "@/lib/campaigns";
-import { nowJakarta } from "@/lib/format";
+import { nowJakarta, slotWindows } from "@/lib/format";
 import type { Campaign, Settings } from "@/lib/types";
+import { contentsCurrent } from "@/lib/curated";
+import { otpChannel } from "@/lib/customer";
 
 /** The listed campaign of a pre-order product; null when the product is everyday, undefined when its campaign is not public. */
 function campaignOf(campaignId: string | null | undefined, campaigns: Campaign[], settings: Settings): Campaign | null | undefined {
@@ -45,8 +47,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 const FAQ = {
-  id: [["Bagaimana cara menyimpannya?", "Ikan segar disimpan pada suhu 0–4 °C dan sebaiknya dimasak dalam 24 jam atau segera dibekukan. Produk beku disimpan pada suhu −18 °C; cairkan semalaman di rak bawah kulkas, bukan pada suhu ruang."], ["Mengapa total pesanan masih berupa perkiraan?", "Produk bertanda “ditimbang” dijual per kg dan ditimbang setelah disiapkan. Tagihan akhir dikirim melalui WhatsApp sebelum pengiriman, dan Anda membayar sesuai berat akhirnya."], ["Bisakah saya memilih hari pengiriman?", "Bisa. Pesan sebelum pukul 20.00 WIB untuk pengiriman besok, atau pilih hingga 6 hari ke depan. Pengiriman siang pukul 10.00–13.00, sore pukul 15.00–18.00, serta pukul 05.00–08.00 khusus untuk dapur akun bisnis."], ["Bagaimana jika produk kurang segar?", "Kirimkan foto melalui WhatsApp dalam 2 jam setelah pesanan diterima. Kami ganti pada pengiriman berikutnya atau kami kembalikan uang Anda."]],
-  en: [["How should I store it?", "Fresh fish: 0–4 °C, cook within 24 hours or freeze right away. Frozen products: −18 °C, thaw overnight in the fridge, never at room temperature."], ["Why is my order total “estimated”?", "Weighed items are sold per kg and weighed after preparation. The final invoice is sent on WhatsApp before dispatch; you pay the final weight."], ["Can I choose my delivery day?", "Yes. Order before 20:00 WIB for tomorrow, or pick up to 6 days ahead. Morning 10:00–13:00, afternoon 15:00–18:00, and the 05:00–08:00 kitchen slot for business accounts."], ["What if it isn't fresh?", "Send a photo on WhatsApp within 2 hours of delivery. We replace on the next delivery or refund."]],
+  id: [["Bagaimana cara menyimpannya?", "Simpan ikan segar pada suhu 0–4 °C. Masak dalam 24 jam, atau segera bekukan. Simpan produk beku pada suhu −18 °C. Cairkan semalaman di rak bawah kulkas, jangan pada suhu ruang."], ["Mengapa total pesanan masih perkiraan?", "Produk bertanda “Ditimbang” dijual per kg dan ditimbang setelah disiapkan. Tagihan akhir kami kirim lewat WhatsApp sebelum pesanan berangkat. Anda membayar sesuai berat akhir."], ["Bisakah saya memilih hari pengiriman?", "Bisa. Pesan sebelum pukul 20.00 WIB untuk pengiriman besok, atau pilih hingga 6 hari ke depan. Jam pengiriman rumah tangga: pukul {retail}. Dapur usaha dengan akun bisnis: pukul {business}."], ["Bagaimana jika produk kurang segar?", "Kirim foto lewat WhatsApp dalam 2 jam setelah pesanan diterima. Kami ganti pada pengiriman berikutnya, atau kami kembalikan dana Anda."]],
+  en: [["How should I store it?", "Fresh fish: 0–4 °C, cook within 24 hours or freeze right away. Frozen products: −18 °C, thaw overnight in the fridge, never at room temperature."], ["Why is my order total “estimated”?", "Weighed items are sold per kg and weighed after preparation. The final invoice is sent on WhatsApp before dispatch; you pay the final weight."], ["Can I choose my delivery day?", "Yes. Order before 20:00 WIB for tomorrow, or pick up to 6 days ahead. Households: {retail}. Kitchens with a business account: {business}."], ["What if it isn't fresh?", "Send a photo on WhatsApp within 2 hours of delivery. We replace on the next delivery or refund."]],
 };
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -54,6 +56,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const repo = await getRepo();
   const [product, account, categories, products, { locale, t }, ratings, campaigns, settings, lotPhotos] = await Promise.all([repo.getProductBySlug(slug), getCurrentAccount(), repo.getCategories(), repo.getProducts().then(everyday), getT(), repo.productRatings(), repo.getCampaigns(), repo.getSettings(), repo.lotPhotos(nowJakarta().date)]);
   if (!product) notFound();
+  // a restaurant's spec cards for this product's sizes: their preparation is pre-selected
+  const specPrep = account ? Object.fromEntries((await repo.listAccountSpecs(account.id)).filter((sp) => product.variants.some((v) => v.id === sp.variant_id)).map((sp) => [sp.variant_id, sp.prep_option_id])) : {};
+  // delivery windows in the FAQ come from the slots switched on in the back-office
+  const slots = await repo.getSlots();
+  const faq = FAQ[locale].map(([q, a]) => [q, a.replace("{retail}", slotWindows(slots, "retail", locale) || "-").replace("{business}", slotWindows(slots, "business", locale) || "-")]);
   // this morning's lot of this product, photographed at the auction (the latest one when there are several)
   const lot = lotPhotos.filter((l) => l.product_id === product.id).at(-1) ?? null;
   // a pre-order product is public while its campaign is switched on and not over
@@ -69,8 +76,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const catName = cat ? pick(locale, cat.name, cat.name_en) : "";
   const en = locale === "en";
   const name = en && product.name_en ? product.name_en : product.name;
-  const context = product.storage_class === "frozen" ? IMAGES.box : product.category_id === "c_ayam" ? IMAGES.category.ayam : product.storage_class === "ambient" ? IMAGES.category["bumbu-dapur"] : IMAGES.standards;
-  const gallery = [product.image_url, cat ? IMAGES.category[cat.slug] ?? cat.image_url : null, context, product.storage_class === "chilled" && product.category_id !== "c_ayam" ? IMAGES.display : IMAGES.kitchen].filter((x, i, a): x is string => Boolean(x) && a.indexOf(x) === i);
+  // Only the product's own photo: generic category or kitchen shots would show other fish than the one named. Today's lot
+  // photo (when the owner took one) is shown next to the title. Photos that ship with the site are labelled as
+  // illustrations until the owner uploads their own (an uploaded photo has a storage address, not /images/...).
+  const gallery = product.image_url ? [product.image_url] : [];
+  const illustrative = isBundledPhoto(product.image_url) ? (en ? "Illustrative photo · your order is photographed when weighed" : "Foto ilustrasi · pesanan Anda difoto saat ditimbang") : undefined;
   const specs: Array<[string, string]> = [
     [en ? "Species" : "Jenis", product.scientific_name ? `${en ? product.name : product.name_en ?? ""} (${product.scientific_name})` : (en ? product.name : product.name_en ?? product.name)],
     [en ? "Origin" : "Asal", pick(locale, product.origin, product.origin_en)],
@@ -90,12 +100,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <section className="bg-white">
         <div className="grid lg:grid-cols-2">
           <div className="lg:sticky lg:top-[104px] lg:self-start">
-            <ProductGallery images={gallery} icon={product.icon} storage={product.storage_class} alt={name} badge={product.is_catch_weight ? `± ${t.shop.weighed}` : undefined} />
+            <ProductGallery images={gallery} icon={product.icon} storage={product.storage_class} alt={name} badge={product.is_catch_weight ? `± ${t.shop.weighed}` : undefined} caption={illustrative} />
           </div>
           <div className="px-5 py-8 sm:px-10 lg:px-14 lg:py-14">
             <nav aria-label="Breadcrumb" className="font-sans text-[10.5px] font-bold uppercase tracking-[0.18em] text-mute"><Link href="/belanja" className="hover:text-gold-ink">{t.common.shop}</Link> / {cat && <Link href={`/belanja/kategori/${cat.slug}`} className="hover:text-gold-ink">{catName}</Link>}</nav>
             <h1 className="mt-3 text-[2.6rem] sm:text-[3.4rem]">{name}</h1>
-            {rated && <p className="mt-2 flex items-center gap-2 font-sans text-[13px]"><Stars value={rated.average} /><b>{rated.average.toFixed(1).replace(".", en ? "." : ",")}</b><span className="text-mute">{en ? `from ${rated.count} customers who received it` : `dari ${rated.count} pelanggan yang menerimanya`}</span></p>}
+            {rated && <p className="mt-2 flex items-center gap-2 font-sans text-[13px]"><Stars value={rated.average} /><b>{rated.average.toFixed(1).replace(".", en ? "." : ",")}</b><span className="text-mute">{en ? `from ${rated.count} customers who received it` : `dari ${rated.count} pelanggan yang sudah menerimanya`}</span></p>}
             <p className="mt-1 font-sans text-[13px] text-mute">{en ? product.name : product.name_en}{product.scientific_name && <i> · {product.scientific_name}</i>}</p>
             <WeeklyContents product={product} en={en} />
             {lot && (
@@ -116,7 +126,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <Link href={`/belanja/musim/${campaign.slug}`} className="mt-2 inline-block font-sans text-[12px] font-bold text-gold-ink underline">{en ? `All ${campaign.name_en || campaign.name} pre-orders` : `Semua pre-order ${campaign.name}`} →</Link>
               </div>
             )}
-            <div className="mt-6"><ProductSheet product={product} account={account} locked={badge && !badge.open ? badge.text : null} /></div>
+            <div className="mt-6"><ProductSheet product={product} account={account} locked={badge && !badge.open ? badge.text : !contentsCurrent(product) ? (en ? "Contents not written yet" : "Isi minggu ini belum tersedia") : null} weeklyBox={otpChannel() !== null} specPrep={specPrep} /></div>
             {pairs.length > 0 && (
               <div className="mt-8">
                 <p className="eyebrow">{en ? "Often bought together" : "Sering dibeli bersama"}</p>
@@ -153,7 +163,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <div className="mx-auto max-w-3xl">
           <div className="text-center"><p className="eyebrow">{en ? "Good to know" : "Perlu diketahui"}</p><h2 className="mt-2 text-[2.2rem] sm:text-[3rem]">{en ? "Frequently asked questions" : "Pertanyaan umum"}</h2></div>
           <div className="mt-8 divide-y divide-line border-y border-line">
-            {FAQ[locale].map(([q, a], i) => (
+            {faq.map(([q, a], i) => (
               <details key={q} open={i === 0} className="group py-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between font-display text-[18px] font-bold uppercase marker:content-none group-open:text-gold-ink">{q}<span className="font-sans text-xl font-light">+</span></summary>
                 <p className="mt-3 font-sans text-[14px] leading-relaxed text-mute">{a}</p>
@@ -164,11 +174,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </Band>
       {cookWith.length > 0 && (
         <Band tone="parchment">
-          <SectionHead eyebrow={en ? "Recipe bundles" : "Paket resep"} title={en ? "Cook with this" : "Masak dengan ini"} action={{ href: "/resep", label: en ? "All recipes" : "Semua resep" }} />
+          <SectionHead eyebrow={en ? "Recipe bundles" : "Paket resep"} title={en ? "Cook with this" : "Masak dengan bahan ini"} action={{ href: "/resep", label: en ? "All recipes" : "Semua resep" }} />
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{cookWith.map((r) => <RecipeCard key={r.slug} recipe={r} locale={locale} total={recipeTotal(resolveRecipe(r, products), segment, account)} />)}</div>
         </Band>
       )}
-      <MarqueeBand text={en ? "The chef's fishmonger" : "Langganan dapur para koki Jakarta"} />
+      <MarqueeBand text={en ? "The chef's fishmonger" : "Pedagang ikan untuk dapur profesional"} />
     </>
   );
 }

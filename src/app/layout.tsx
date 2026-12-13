@@ -38,7 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
         <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
       </head>
-      <body>
+      <body style={{ ["--badge-space" as string]: process.env.BADGE_SPACE || "0px" }}>
         {problems.length > 0 ? <SetupNeeded problems={problems} /> : <LocaleProvider locale={locale} t={t}><TurnstileProvider siteKey={turnstileEnabled() ? process.env.TURNSTILE_SITE_KEY! : ""}>{children}</TurnstileProvider></LocaleProvider>}
         <RegisterSW />
         <ErrorReporter />

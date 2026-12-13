@@ -54,7 +54,7 @@ export async function buildBrief(repo: Repo, date: string, now: Date = new Date(
     const facts = [
       summary.to_weigh ? `perlu ditimbang ${summary.to_weigh}` : "",
       prepaidDue ? `QRIS/transfer belum dibayar ${juta(prepaidDue)}` : "",
-      cod ? `COD ditagih ${juta(cod)}` : "",
+      cod ? `COD perlu ditagih ${juta(cod)}` : "",
       gifts ? `${gifts} hadiah (tanpa nota harga)` : "",
     ].filter(Boolean);
     if (facts.length) out.push(facts.join(" · "));
@@ -88,9 +88,11 @@ export async function buildBrief(repo: Repo, date: string, now: Date = new Date(
       if (so.customer_id) { const c = customers.find((x) => x.id === so.customer_id); return `kotak ${c?.name || (c ? `+${c.phone}` : "rumah tangga")}`; }
       return accounts.find((a) => a.id === so.account_id)?.business_name ?? "restoran";
     };
-    attention.push(`${failed.length} pesanan rutin/kotak gagal dibuat: ${failed.slice(0, 3).map((r) => `${label(r.standing_order_id)} (${formatDate(r.delivery_date, "short")}): ${(r.error ?? "").slice(0, 90)}`).join("; ")}`);
+    attention.push(`${failed.length} pesanan rutin/kotak mingguan gagal dibuat: ${failed.slice(0, 3).map((r) => `${label(r.standing_order_id)} (${formatDate(r.delivery_date, "short")}): ${(r.error ?? "").slice(0, 90)}`).join("; ")}`);
   }
   if (claims.length) attention.push(`${claims.length} laporan garansi menunggu keputusan`);
+  const sourcing = await repo.listSourcingRequests({ status: "open" }).catch(() => []);
+  if (sourcing.length) attention.push(`${sourcing.length} permintaan restoran belum dijawab (Permintaan restoran)`);
   // money received for cancelled orders, not yet given back (closed by recording the refund on the order)
   const refundDue = (await repo.listOrders({ status: "cancelled", limit: 500 })).filter((o) => o.payment_status === "refund_due");
   if (refundDue.length) attention.push(`${refundDue.length} pesanan menunggu pengembalian dana: ${refundDue.slice(0, 3).map((o) => o.code).join(", ")}`);
@@ -102,7 +104,7 @@ export async function buildBrief(repo: Repo, date: string, now: Date = new Date(
   if (lowContracts.length) attention.push(`${lowContracts.length} harga kontrak di bawah target margin: ${lowContracts.slice(0, 2).map((a) => `${a.account_name} ${a.product_name} ${a.margin.toFixed(1).replace(".", ",")}%`).join("; ")}`);
   const docsDue = expiringDocs(await repo.listSupplierDocuments(), jnow.date, 30);
   if (docsDue.length) attention.push(`${docsDue.length} dokumen pemasok ${docsDue.some((d) => d.expired) ? "kedaluwarsa atau " : ""}segera berakhir: ${docsDue.slice(0, 2).map((d) => `${d.supplier} (${formatDate(d.valid_until!, "short")})`).join(", ")}`);
-  if (wa.length) attention.push(`${wa.length} pesan WhatsApp menunggu dikirim manual`);
+  if (wa.length) attention.push(`${wa.length} pesan WhatsApp perlu dikirim manual`);
   if (errors.length) attention.push(`${errors.length} jenis error belum ditangani (lihat Sistem)`);
   out.push("", attention.length ? "Perlu perhatian:" : "Tidak ada yang perlu ditindaklanjuti.");
   for (const a of attention) out.push(`• ${a}`);

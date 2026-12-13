@@ -47,7 +47,7 @@ export function ProductCard({ p, segment, discountPct = 0, locale = "id", quickA
     : v.business_only
       ? { text: t.shop.businessOnly, tone: "dark" }
       : p.is_featured
-        ? { text: en ? "Kitchen pick" : "Pilihan dapur", tone: "gold" }
+        ? { text: en ? "Kitchen pick" : "Favorit dapur", tone: "gold" }
         : null;
   const tone = { dark: "bg-ocean-950 text-coral-500", gold: "bg-coral-500 text-ocean-950", light: "bg-white text-ink" };
   return (

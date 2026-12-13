@@ -13,17 +13,17 @@ function envProblems(): SetupProblem[] {
   const supabase = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
   const demo = process.env.DEMO_MODE === "1";
   if (!supabase && !demo) {
-    out.push({ id: "mode", title: "Database belum dipilih", fix: "Hubungkan Supabase (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY), atau untuk pratinjau tanpa database set DEMO_MODE = 1." });
+    out.push({ id: "mode", title: "Database belum dipilih", fix: "Hubungkan Supabase (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY). Untuk pratinjau tanpa database, isi DEMO_MODE = 1." });
   }
   if (supabase && !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    out.push({ id: "anon", title: "Kunci anon Supabase belum diisi", fix: "Set NEXT_PUBLIC_SUPABASE_ANON_KEY (Supabase → Project Settings → API Keys → publishable key sb_publishable_…, atau kunci lama anon public)." });
+    out.push({ id: "anon", title: "Kunci anon Supabase belum diisi", fix: "Isi NEXT_PUBLIC_SUPABASE_ANON_KEY (Supabase → Project Settings → API Keys → publishable key sb_publishable_…, atau kunci lama anon public)." });
   }
   const s = process.env.SESSION_SECRET ?? "";
   if (KNOWN_DEFAULTS.has(s) || s.length < 16) {
-    out.push({ id: "secret", title: "SESSION_SECRET belum diset atau masih nilai contoh", fix: "Set SESSION_SECRET ke teks acak minimal 32 karakter (misalnya hasil `openssl rand -hex 32`, atau ketik acak 40 huruf dan angka)." });
+    out.push({ id: "secret", title: "SESSION_SECRET belum diisi atau masih berisi nilai contoh", fix: "Isi SESSION_SECRET dengan teks acak minimal 32 karakter, misalnya hasil `openssl rand -hex 32` atau 40 huruf dan angka yang diketik acak." });
   }
   if (demo && !supabase && !process.env.DEMO_ADMIN_PASSWORD) {
-    out.push({ id: "demo-pass", title: "Kata sandi admin mode demo belum diset", fix: "Set DEMO_ADMIN_PASSWORD (kata sandi untuk masuk ke /admin di mode demo)." });
+    out.push({ id: "demo-pass", title: "Kata sandi admin mode demo belum diisi", fix: "Isi DEMO_ADMIN_PASSWORD (kata sandi untuk masuk ke /admin di mode demo)." });
   }
   return out;
 }
@@ -60,10 +60,10 @@ async function databaseProblems(): Promise<SetupProblem[]> {
     for (const [m, q] of checks) if ((await q()).error) missing.add(m);
     if (missing.size) {
       const files = [...missing].sort().map((m) => `supabase/migrations/${m}_*.sql`).join(", ");
-      problems.push({ id: "schema", title: "Database Supabase belum diperbarui", fix: `Di Supabase → SQL Editor jalankan ${files} (berurutan), lalu jalankan ulang supabase/schema.sql.` });
+      problems.push({ id: "schema", title: "Database Supabase belum diperbarui", fix: `Di Supabase → SQL Editor, jalankan ${files} secara berurutan. Lalu jalankan ulang supabase/schema.sql.` });
     }
   } catch {
-    problems.push({ id: "db", title: "Supabase tidak dapat dihubungi", fix: "Periksa NEXT_PUBLIC_SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY, dan pastikan proyek Supabase tidak sedang dijeda (paused)." });
+    problems.push({ id: "db", title: "Supabase tidak dapat dihubungi", fix: "Periksa NEXT_PUBLIC_SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY. Pastikan juga proyek Supabase tidak sedang dijeda (paused)." });
   }
   dbCache = { at: Date.now(), problems };
   return problems;

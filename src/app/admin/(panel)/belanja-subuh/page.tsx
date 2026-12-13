@@ -17,9 +17,9 @@ import { STORAGE_LABEL, UNIT_LABEL } from "@/lib/config";
 import type { StorageClass } from "@/lib/types";
 
 const GROUPS: Array<{ key: StorageClass; title: string; hint: string }> = [
-  { key: "chilled", title: "Lelang Muara Baru dan ikan segar", hint: "Beli sesuai daftar ditambah cadangan; periksa mata, insang, aroma, dan suhu inti ≤4 °C; foto per lot." },
-  { key: "frozen", title: "Ambil dari freezer", hint: "FEFO: ambil kedaluwarsa terdekat; kantong terinsulasi terpisah." },
-  { key: "ambient", title: "Rak suhu ruang", hint: "Telur dan bumbu dikemas dalam wadah terpisah." },
+  { key: "chilled", title: "Lelang Muara Baru dan ikan segar", hint: "Beli sesuai daftar plus cadangan. Periksa mata, insang, aroma, dan suhu inti (≤4 °C). Foto setiap lot." },
+  { key: "frozen", title: "Ambil dari freezer", hint: "FEFO: ambil yang paling dekat kedaluwarsa. Kemas dalam kantong berinsulasi terpisah." },
+  { key: "ambient", title: "Rak suhu ruang", hint: "Kemas telur dan bumbu dalam wadah terpisah." },
 ];
 
 export default async function BuyingListPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
@@ -43,22 +43,22 @@ export default async function BuyingListPage({ searchParams }: { searchParams: P
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><p className="eyebrow">Belanja subuh</p><h1 className="text-2xl text-ocean-900">Daftar belanja · {formatDate(date, "weekday")}</h1><p className="text-xs text-mute">Cadangan ikan segar {settings.catch_weight_buffer_pct}% untuk memilih ekor yang pas dan susut pembersihan.</p></div>
+        <div><p className="eyebrow">Belanja subuh</p><h1 className="text-2xl text-ocean-900">Daftar belanja · {formatDate(date, "weekday")}</h1><p className="text-xs text-mute">Cadangan ikan segar {settings.catch_weight_buffer_pct}% untuk memilih ekor yang pas dan menutup susut penyiapan.</p></div>
         <div className="flex gap-2"><DateSelector date={date} /><PrintButton /></div>
       </div>
       {lines.some((l) => l.prep_notes.length > 0) && (() => {
         const url = `${SITE_URL}${prepHref(date)}`;
         return (
           <p className="no-print flex flex-wrap items-center gap-2 bg-sand-50 px-4 py-2.5 text-sm" data-prep-link>
-            <span>Lembar persiapan untuk mitra pembersih ({lines.filter((l) => l.prep_notes.length > 0).length} produk, tanpa data pelanggan):</span>
+            <span>Lembar penyiapan untuk mitra penyiapan ({lines.filter((l) => l.prep_notes.length > 0).length} produk, tanpa data pelanggan):</span>
             <a href={prepHref(date)} target="_blank" rel="noreferrer" className="font-semibold text-ocean-900 underline">Buka</a>
-            <a href={`https://wa.me/?text=${encodeURIComponent(`Lembar persiapan Dipasaria untuk ${formatDate(date, "weekday")}: ${url}`)}`} target="_blank" rel="noreferrer" className="font-semibold text-ocean-900 underline">Kirim lewat WhatsApp</a>
+            <a href={`https://wa.me/?text=${encodeURIComponent(`Lembar penyiapan Dipasaria untuk ${formatDate(date, "weekday")}: ${url}`)}`} target="_blank" rel="noreferrer" className="font-semibold text-ocean-900 underline">Kirim lewat WhatsApp</a>
           </p>
         );
       })()}
       {curated.length > 0 && (
         <section className="card space-y-4 p-4 text-sm">
-          <div><h2 className="text-ocean-900">Kotak pilihan pedagang</h2><p className="text-xs text-mute">Tulis isi minggu ini setelah melihat lelang. Pelanggan melihatnya di halaman produk dan di kotak mingguan mereka; pengemas melihatnya di lembar rute.</p></div>
+          <div><h2 className="text-ocean-900">Kotak Pilihan Pedagang</h2><p className="text-xs text-mute">Tulis isi minggu ini setelah melihat lelang. Pelanggan melihatnya di halaman produk dan di kotak mingguan mereka. Pengemas melihatnya di lembar rute.</p></div>
           {curated.map((p) => {
             const ordered = lines.filter((l) => l.product_id === p.id).map((l) => `${l.qty} × ${l.variant_label.split(",")[0]}`).join(", ") || "belum ada pesanan untuk tanggal ini";
             return <WeeklyContentsEditor key={p.id} productId={p.id} name={p.name} ordered={ordered} text={p.weekly_contents ?? ""} textEn={p.weekly_contents_en ?? ""} updated={p.weekly_contents_at ? formatDate(nowJakarta(new Date(p.weekly_contents_at)).date, "weekday") : null} />;

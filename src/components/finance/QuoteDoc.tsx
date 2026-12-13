@@ -18,7 +18,7 @@ export function QuoteDoc({ quote: q, products, settings }: { quote: Quotation; p
         <div className="sm:text-right">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-gold-ink">Penawaran harga</p>
           <h1 className="mt-1 text-[1.6rem] leading-none">{q.code}</h1>
-          <p className="mt-1 text-xs text-mute">Dibuat {long(q.created_at.slice(0, 10))} · berlaku untuk diterima sampai <b className="text-ink">{long(q.valid_until)}</b></p>
+          <p className="mt-1 text-xs text-mute">Dibuat {long(q.created_at.slice(0, 10))} · dapat diterima sampai <b className="text-ink">{long(q.valid_until)}</b></p>
         </div>
       </header>
       <div className="mt-4 grid gap-4 text-xs sm:grid-cols-2">
@@ -31,9 +31,9 @@ export function QuoteDoc({ quote: q, products, settings }: { quote: Quotation; p
           {q.npwp && <p className="mt-1">NPWP {formatNpwp(q.npwp)}{q.tax_name ? ` · ${q.tax_name}` : ""}</p>}
         </div>
         <div className="sm:text-right">
-          <p className="text-mute">Masa harga</p>
+          <p className="text-mute">Masa berlaku harga</p>
           <p className="font-semibold">{q.price_to ? `${long(q.price_from)} – ${long(q.price_to)}` : `Mulai ${long(q.price_from)}, sampai ada perubahan tertulis`}</p>
-          <p className="mt-1 text-mute">Harga berlaku sejak penawaran diterima bila tanggal itu lebih lambat.</p>
+          <p className="mt-1 text-mute">Jika penawaran diterima setelah tanggal mulai, harga berlaku sejak tanggal penerimaan.</p>
         </div>
       </div>
       <div className="overflow-x-auto"><table className="mt-5 w-full text-xs">
@@ -52,8 +52,8 @@ export function QuoteDoc({ quote: q, products, settings }: { quote: Quotation; p
       {q.note && <p className="mt-4 whitespace-pre-line bg-sand-50 px-3 py-2 text-xs">{q.note}</p>}
       <ul className="mt-4 list-disc space-y-1 pl-4 text-xs text-mute">
         <li>Harga dalam rupiah per satuan yang tertulis. Produk per kg ditagih sesuai berat setelah disiapkan, dengan nama jenis ikan di faktur.</li>
-        <li>Pesan sebelum pukul {settings.cutoff_time.replace(":", ".")} WIB untuk pengiriman dapur keesokan harinya pukul 05.00–08.00. Minimal pesanan {rupiah(settings.min_order_business)}; gratis ongkos kirim mulai {rupiah(settings.free_delivery_business)}.</li>
-        <li>Pembayaran di muka, atau tempo setelah akun berjalan lancar. Faktur dan rekening koran dikirim melalui WhatsApp{settings.npwp ? "; NPWP tercantum di setiap faktur" : ""}.</li>
+        <li>Pesan sebelum pukul {settings.cutoff_time.replace(":", ".")} WIB untuk pengiriman ke dapur keesokan harinya pukul 05.00–08.00. Minimal pesanan {rupiah(settings.min_order_business)}. Gratis ongkos kirim mulai {rupiah(settings.free_delivery_business)}.</li>
+        <li>Bayar di muka, atau bayar tempo setelah akun berjalan lancar. Faktur dan rekening koran kami kirim melalui WhatsApp{settings.npwp ? ". NPWP tercantum di setiap faktur" : ""}.</li>
       </ul>
       {q.status === "accepted" && q.accepted_at && (
         <p className="mt-5 border-2 border-success-600 px-3 py-2 text-xs font-semibold text-success-600" data-quote-accepted>Diterima oleh {q.accepted_name} pada {long(q.accepted_at.slice(0, 10))}.</p>

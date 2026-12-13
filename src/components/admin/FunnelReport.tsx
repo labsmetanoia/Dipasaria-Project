@@ -6,7 +6,7 @@ const STEPS: Array<[FunnelEvent, string, string]> = [
   ["visit", "Kunjungan", "membuka toko"],
   ["product_view", "Melihat produk", "membuka halaman produk"],
   ["add_to_cart", "Menambah ke keranjang", "menambah minimal satu produk"],
-  ["checkout_start", "Mulai checkout", "membuka halaman pengiriman dan pembayaran"],
+  ["checkout_start", "Membuka pembayaran", "membuka halaman pengiriman dan pembayaran"],
   ["order_placed", "Pesanan dibuat", "sampai ke halaman pesanan diterima"],
 ];
 const pct = (a: number, b: number) => (b > 0 ? `${((a / b) * 100).toFixed(a / b < 0.1 ? 1 : 0).replace(".", ",")}%` : "—");
@@ -29,7 +29,7 @@ export function FunnelReport({ rows, products }: { rows: FunnelRow[]; products: 
   return (
     <section className="card p-5 text-sm" aria-labelledby="corong">
       <h2 id="corong" className="text-ocean-900">Corong kunjungan</h2>
-      <p className="mt-1 text-xs text-mute">Dari setiap kunjungan ke toko, berapa yang sampai ke tiap langkah. Dihitung sekali per kunjungan, tanpa cookie dan tanpa data pribadi; kunjungan Anda sendiri saat masuk sebagai pengelola dan mesin perayap tidak dihitung.</p>
+      <p className="mt-1 text-xs text-mute">Berapa kunjungan ke toko yang sampai ke tiap langkah. Tiap kunjungan dihitung sekali, tanpa cookie dan tanpa data pribadi. Kunjungan Anda saat masuk sebagai pengelola dan kunjungan mesin perayap tidak dihitung.</p>
       {counts[0] === 0 && counts[4] === 0 ? <p className="mt-3 text-mute">Belum ada kunjungan tercatat pada periode ini.</p> : (
         <>
           <ol className="mt-4 space-y-2">
@@ -48,7 +48,7 @@ export function FunnelReport({ rows, products }: { rows: FunnelRow[]; products: 
                 <thead><tr className="border-b border-line text-left text-mute"><th className="py-1.5 pr-2 font-semibold">Produk paling sering dilihat</th><th className="py-1.5 pr-2 text-right font-semibold">Dilihat</th><th className="py-1.5 pr-2 text-right font-semibold">Masuk keranjang</th><th className="py-1.5 text-right font-semibold">Rasio</th></tr></thead>
                 <tbody>
                   {list.map((x) => { const low = x.views >= 20 && x.adds / x.views < 0.1; return (
-                    <tr key={x.id} className="border-b border-line"><td className="py-1.5 pr-2">{x.name}{low && <span className="block text-[11px] text-gold-ink">Sering dilihat, jarang dibeli: periksa harga, foto, atau ketersediaannya.</span>}</td><td className="py-1.5 pr-2 text-right tabular-nums">{x.views}</td><td className="py-1.5 pr-2 text-right tabular-nums">{x.adds}</td><td className={`py-1.5 text-right tabular-nums ${low ? "font-semibold text-gold-ink" : ""}`}>{pct(x.adds, x.views)}</td></tr>); })}
+                    <tr key={x.id} className="border-b border-line"><td className="py-1.5 pr-2">{x.name}{low && <span className="block text-[11px] text-gold-ink">Sering dilihat, jarang masuk keranjang. Periksa harga, foto, atau stoknya.</span>}</td><td className="py-1.5 pr-2 text-right tabular-nums">{x.views}</td><td className="py-1.5 pr-2 text-right tabular-nums">{x.adds}</td><td className={`py-1.5 text-right tabular-nums ${low ? "font-semibold text-gold-ink" : ""}`}>{pct(x.adds, x.views)}</td></tr>); })}
                 </tbody>
               </table>
             </div>

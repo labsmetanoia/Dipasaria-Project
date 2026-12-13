@@ -21,7 +21,7 @@ export async function giftOptions(repo: Repo): Promise<GiftOption[]> {
     })));
 }
 
-export const DELIVERY_STATE: Record<string, string> = { new: "Diterima", confirmed: "Dikonfirmasi", packing: "Dikemas", delivering: "Dalam perjalanan", completed: "Sampai", cancelled: "Dibatalkan" };
+export const DELIVERY_STATE: Record<string, string> = { new: "Baru", confirmed: "Dikonfirmasi", packing: "Dikemas", delivering: "Dalam pengiriman", completed: "Sampai", cancelled: "Dibatalkan" };
 
 /** The delivery report as CSV rows (also shown as a table). */
 export function reportRows(orders: Order[]): string[][] {

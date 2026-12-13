@@ -4,7 +4,8 @@ import { Check, Scale, Snowflake, MapPin, ShieldCheck, Fish, BadgeCheck, Shoppin
 import Link from "next/link";
 import type { BusinessAccount, Product } from "@/lib/types";
 import { contractPrice, lineTotal, segmentOf, unitPrice } from "@/lib/pricing";
-import { rupiah } from "@/lib/format";
+import { formatDate, nowJakarta, rupiah } from "@/lib/format";
+import { bandUntil } from "@/lib/dailyPrice";
 import { pick } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/dict";
 import { useT } from "@/lib/i18n/client";
@@ -12,24 +13,27 @@ import { useCart } from "@/store/cart";
 import { StockAlert } from "./StockAlert";
 import { QtyStepper } from "./QtyStepper";
 
-export function ProductSheet({ product, account, locked = null }: { product: Product; account: BusinessAccount | null; locked?: string | null }) {
+/** `weeklyBox`: households can sign in (WhatsApp codes work), so "get this box every week" leads somewhere. */
+/** `specPrep`: the restaurant's spec card per size (variant id → preparation), pre-selected when ordering that size. */
+export function ProductSheet({ product, account, locked = null, weeklyBox = false, specPrep = {} }: { product: Product; account: BusinessAccount | null; locked?: string | null; weeklyBox?: boolean; specPrep?: Record<string, string | null> }) {
  const { t, locale } = useT();
  const segment = segmentOf(account);
  const variants = product.variants.filter((v) => v.is_active && (segment === "business" || !v.business_only));
  const [variantId, setVariantId] = useState(variants[0]?.id);
- const [prepId, setPrepId] = useState<string | null>(null);
+ const [prepId, setPrepId] = useState<string | null>(variants[0] ? specPrep[variants[0].id] ?? null : null);
  const variant = variants.find((v) => v.id === variantId) ?? variants[0];
  const [qty, setQty] = useState(variant?.min_qty ?? 1);
  const [added, setAdded] = useState(false);
  const [more, setMore] = useState(false);
  const { add, notify } = useCart();
- // Mobile: a sticky add-to-cart bar appears once the main button has scrolled out of view.
+ // Mobile: a sticky add-to-cart bar appears whenever the main button is out of view (above or below).
  const ctaRef = useRef<HTMLButtonElement>(null);
  const [showBar, setShowBar] = useState(false);
  useEffect(() => {
    const el = ctaRef.current;
    if (!el || typeof IntersectionObserver === "undefined") return;
-   const io = new IntersectionObserver(([e]) => setShowBar(!e.isIntersecting && e.boundingClientRect.top < 0));
+   // shown whenever the main button is off screen: on a phone it starts below the photo and the description
+   const io = new IntersectionObserver(([e]) => setShowBar(!e.isIntersecting));
    io.observe(el);
    return () => io.disconnect();
  }, []);
@@ -66,19 +70,20 @@ export function ProductSheet({ product, account, locked = null }: { product: Pro
         <p className="pb-1 font-sans text-[13px] font-semibold text-mute">/{unit}{product.is_catch_weight ? ` · ± ${t.shop.weighed.toLowerCase()}` : ""}</p>
         {retail !== null && <p className="pb-1 font-sans text-[14px] text-mute line-through">{rupiah(retail)}</p>}
         {segment === "business" && variant && contractPrice(variant, account) && <p className="mb-1 bg-coral-50 px-2 py-0.5 font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-gold-ink">{locale === "en" ? "Your contract price" : "Harga kontrak Anda"}</p>}
+        {segment === "business" && variant && !contractPrice(variant, account) && bandUntil(variant, nowJakarta().date) && <p className="mb-1 bg-sand-100 px-2 py-0.5 font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-ocean-950" data-band-note>{locale === "en" ? `Fixed price until ${formatDate(variant.business_price_until!, "short", "en")}` : `Harga tetap sampai ${formatDate(variant.business_price_until!, "short")}`}</p>}
       </div>
 
       {variants.length > 1 && (
         <div>
           <p className="label">{t.shop.sizeGrade}</p>
-          <div className="flex flex-wrap gap-2">{variants.map((v) => <button key={v.id} type="button" onClick={() => { setVariantId(v.id); setQty(v.min_qty); }} className={`chip ${v.id === variant.id ? "chip-on" : ""}`}>{pick(locale, v.label, v.label_en)}<span className={`ml-1 normal-case tracking-normal ${v.id === variant.id ? "text-white/70" : "text-mute"}`}>{rupiah(unitPrice(v, segment, account))}</span></button>)}</div>
+          <div className="flex flex-wrap gap-2">{variants.map((v) => <button key={v.id} type="button" onClick={() => { setVariantId(v.id); setQty(v.min_qty); if (v.id in specPrep) setPrepId(specPrep[v.id] ?? null); }} className={`chip ${v.id === variant.id ? "chip-on" : ""}`}>{pick(locale, v.label, v.label_en)}<span className={`ml-1 normal-case tracking-normal ${v.id === variant.id ? "text-white/70" : "text-mute"}`}>{rupiah(unitPrice(v, segment, account))}</span></button>)}</div>
         </div>
       )}
       {variants.length === 1 && <p className="font-sans text-[12px] font-bold uppercase tracking-[0.14em] text-mute">{pick(locale, variant.label, variant.label_en)}</p>}
 
       {product.prep_options.length > 0 && (
         <div>
-          <p className="label">{t.shop.prep}</p>
+          <p className="label">{t.shop.prep}{variant.id in specPrep && <span className="ml-2 normal-case tracking-normal text-tide-700" data-spec-default>{locale === "en" ? "· from your spec card" : "· sesuai kartu spesifikasi Anda"}</span>}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className={`flex cursor-pointer items-center justify-between border px-3.5 py-3 font-sans text-[13px] ${prepId === null ? "border-ocean-950 bg-white" : "border-line bg-white/60"}`}><span className="flex items-center gap-2"><input type="radio" name="prep" checked={prepId === null} onChange={() => setPrepId(null)} className="accent-ocean-950" /> {t.shop.prepNone}</span><span className="text-mute">+Rp0</span></label>
             {product.prep_options.map((p) => (
@@ -98,7 +103,7 @@ export function ProductSheet({ product, account, locked = null }: { product: Pro
       <button ref={ctaRef} type="button" disabled={off || outOfStock} onClick={doAdd} className="btn-accent w-full py-4 text-[13.5px]">
         {added ? <><Check className="h-4 w-4" /> {t.shop.added}</> : locked !== null ? locked : off ? t.shop.soldOut : outOfStock ? t.shop.outOfStock : <><ShoppingBag className="h-4 w-4" /> {t.shop.addToCart}</>}
       </button>
-      {product.category_id === "c_paket" && segment === "retail" && !product.campaign_id && (
+      {weeklyBox && locked === null && product.category_id === "c_paket" && segment === "retail" && !product.campaign_id && (
         <Link href={`/akun?langganan=${variant.id}#langganan`} className="-mt-2 flex items-center justify-center gap-2 border border-ocean-950 px-4 py-3 font-sans text-[12px] font-bold uppercase tracking-[0.14em] hover:bg-ocean-950 hover:text-coral-500">
           <Repeat className="h-4 w-4" /> {locale === "en" ? "Get this box every week" : "Langganan kotak ini tiap minggu"}
         </Link>
@@ -115,13 +120,15 @@ export function ProductSheet({ product, account, locked = null }: { product: Pro
         <p className="flex gap-2"><Snowflake className="h-4 w-4 flex-none text-gold-ink" />{pick(locale, product.storage_note, product.storage_note_en)}</p>
       </div>
       {product.is_catch_weight && <p className="flex gap-2 bg-sand-100 px-4 py-3 font-sans text-[12.5px] leading-relaxed text-ink/80"><Scale className="mt-0.5 h-4 w-4 flex-none text-gold-ink" />{t.shop.catchNote}</p>}
-      <div aria-hidden={!showBar} className={`no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(0,0,0,.08)] backdrop-blur transition-transform duration-300 md:hidden ${showBar ? "translate-y-0" : "translate-y-full"}`}>
+      <div aria-hidden={!showBar} style={{ paddingBottom: "calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--badge-space, 0px))" }} className={`no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-4 pt-3 shadow-[0_-8px_24px_rgba(0,0,0,.08)] backdrop-blur transition-transform duration-300 md:hidden ${showBar ? "translate-y-0" : "translate-y-full"}`}>
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate font-display text-[16px] font-bold uppercase leading-none">{locale === "en" && product.name_en ? product.name_en : product.name}</p>
             <p className="mt-1 font-sans text-[12px] text-mute">{pick(locale, variant.label, variant.label_en)} · <b className="text-ink">{rupiah(price)}</b>/{unit}</p>
           </div>
-          <button type="button" tabIndex={showBar ? 0 : -1} disabled={off || outOfStock} onClick={doAdd} className="btn-accent flex-none px-4 py-3 text-[12px]">
+          {/* its own spoken name, so a screen reader tells it apart from the quantity "Tambah" (+1) button above */}
+          <button type="button" tabIndex={showBar ? 0 : -1} disabled={off || outOfStock} onClick={doAdd} className="btn-accent flex-none px-4 py-3 text-[12px]"
+            aria-label={locale === "en" ? `Add ${product.name_en || product.name} to cart` : `Tambah ${product.name} ke keranjang`}>
             {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />} {added ? t.shop.added : t.shop.add}
           </button>
         </div>

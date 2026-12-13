@@ -9,7 +9,7 @@ import { RecipeCard } from "@/components/site/RecipeCard";
 import { IMAGES } from "@/lib/content/images";
 import { pageMeta } from "@/lib/seo";
 
-export const metadata = pageMeta({ title: "Resep seafood dan ayam, bahannya sekali klik", description: "Resep ikan bakar, udang saus Padang, sup ikan, dan lainnya, teruji di dapur. Atur jumlah porsi, lalu masukkan semua bahannya ke keranjang dalam satu ketukan.", path: "/resep" });
+export const metadata = pageMeta({ title: "Resep seafood dan ayam, bahannya sekali ketuk", description: "Resep ikan bakar, udang saus Padang, sup ikan, dan lainnya, sudah diuji di dapur. Atur jumlah porsi, lalu masukkan semua bahan ke keranjang sekali ketuk.", path: "/resep" });
 
 export default async function ResepPage() {
   const repo = await getRepo();
@@ -20,7 +20,7 @@ export default async function ResepPage() {
     <>
       <PageHero
         eyebrow={en ? "Recipe bundles" : "Paket resep"}
-        title={en ? "Pick a recipe. Every ingredient in one tap." : "Pilih resepnya. Semua bahan dalam satu sentuhan."}
+        title={en ? "Pick a recipe. Every ingredient in one tap." : "Pilih resep. Semua bahan sekali ketuk."}
         sub={en ? "Tested home and restaurant recipes, with the right cut, size and preparation already chosen. Adjust the servings and add everything to your cart." : "Resep rumahan dan restoran yang sudah kami uji, lengkap dengan potongan, ukuran, dan cara penyiapan yang tepat. Atur jumlah porsi, lalu masukkan semua bahan ke keranjang."}
         icon="fillet"
         image={IMAGES.kitchen}

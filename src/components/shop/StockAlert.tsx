@@ -14,7 +14,7 @@ export function StockAlert({ productId }: { productId: string }) {
   const [done, setDone] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  if (done) return <p className="flex items-center gap-2 bg-success-50 px-3 py-2 font-sans text-sm text-success-600" role="status"><Check className="h-4 w-4" />{en ? "We'll message you on WhatsApp when it's back." : "Kami kabari lewat WhatsApp begitu tersedia lagi."}</p>;
+  if (done) return <p className="flex items-center gap-2 bg-success-50 px-3 py-2 font-sans text-sm text-success-600" role="status"><Check className="h-4 w-4" />{en ? "We'll message you on WhatsApp when it's back." : "Kami akan mengabari Anda lewat WhatsApp begitu produk ini tersedia lagi."}</p>;
   return (
     <form className="border border-line bg-sand-50 p-3" onSubmit={(e) => { e.preventDefault(); setErr(null); start(async () => { const r = await stockAlertAction(productId, phone); if (r.ok) setDone(true); else setErr(r.error); }); }}>
       <p className="flex items-center gap-2 font-sans text-sm font-semibold"><BellRing className="h-4 w-4 text-gold-ink" />{en ? "Tell me when it's back" : "Kabari saya saat tersedia lagi"}</p>

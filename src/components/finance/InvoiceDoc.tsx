@@ -65,9 +65,9 @@ export function InvoiceDoc({ order: o, account, settings, settled, trace = null 
           {trace.docs.length > 0 && <ul className="mt-1 space-y-0.5">{trace.docs.map((d) => <li key={d.id}><a href={d.href} target="_blank" rel="noreferrer" className="text-gold-ink underline">{d.label}</a></li>)}</ul>}
         </div>
       )}
-      {estimate && <p className="mt-3 bg-sand-100 px-3 py-2 text-xs">Produk bertanda ± ditimbang subuh sebelum dikirim. Total akhir mengikuti hasil timbang.</p>}
+      {estimate && <p className="mt-3 bg-sand-100 px-3 py-2 text-xs">Produk bertanda ± ditimbang saat subuh sebelum dikirim. Total akhir mengikuti hasil timbangan.</p>}
       <footer className="mt-6 border-t border-line pt-3 text-xs text-mute">
-        {!paid && <p>Pembayaran ke <b className="text-ink">{settings.bank_name} {settings.bank_account}</b> a.n. {settings.bank_holder}, dengan berita transfer <b className="text-ink">{o.code}</b>.</p>}
+        {!paid && <p>Transfer ke <b className="text-ink">{settings.bank_name} {settings.bank_account}</b> a.n. {settings.bank_holder}. Tulis <b className="text-ink">{o.code}</b> di berita transfer.</p>}
         <p className="mt-1">Terima kasih atas kepercayaan Anda.</p>
       </footer>
     </article>

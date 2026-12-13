@@ -11,10 +11,10 @@ import { useT } from "@/lib/i18n/client";
 import { pick } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/dict";
 import { useCart } from "@/store/cart";
-import { nowJakarta, parseTime, addDays, formatDate, jam } from "@/lib/format";
+import { nowJakarta, parseTime, addDays, firstOpenDay, formatDate, jam } from "@/lib/format";
 import type { Category } from "@/lib/types";
 
-export function Header({ categories, cutoff, accountName, cartLink = false }: { categories: Category[]; cutoff: string; accountName: string | null; /** no cart drawer on this page: the cart icon goes to the cart page instead */ cartLink?: boolean }) {
+export function Header({ categories, cutoff, closedDays = [], accountName, cartLink = false }: { categories: Category[]; cutoff: string; /** weekdays without deliveries (1 = Mon … 7 = Sun) */ closedDays?: number[]; accountName: string | null; /** no cart drawer on this page: the cart icon goes to the cart page instead */ cartLink?: boolean }) {
  const { t, locale } = useT();
  const pathname = usePathname();
  const [open, setOpen] = useState(false);
@@ -108,12 +108,12 @@ export function Header({ categories, cutoff, accountName, cartLink = false }: { 
           </div>
         )}
       </div>
-      <CutoffStrip cutoff={cutoff} accountName={accountName} />
+      <CutoffStrip cutoff={cutoff} closedDays={closedDays} accountName={accountName} />
     </header>
   );
 }
 
-function CutoffStrip({ cutoff, accountName }: { cutoff: string; accountName: string | null }) {
+function CutoffStrip({ cutoff, closedDays, accountName }: { cutoff: string; closedDays: number[]; accountName: string | null }) {
  const { t, locale } = useT();
  const [now, setNow] = useState(() => nowJakarta());
  // The countdown is rendered on the server and again in the browser a moment later; when the minute ticks over in
@@ -123,7 +123,7 @@ function CutoffStrip({ cutoff, accountName }: { cutoff: string; accountName: str
  const remaining = parseTime(cutoff) - now.minutesOfDay;
  const before = remaining > 0;
  const h = Math.floor(remaining / 60), m = remaining % 60;
- const nextDate = formatDate(before ? addDays(now.date, 1) : addDays(now.date, 2), "weekday", locale);
+ const nextDate = formatDate(firstOpenDay(before ? addDays(now.date, 1) : addDays(now.date, 2), closedDays), "weekday", locale);
  const time = `${h > 0 ? `${h} ${t.shop.hours} ` : ""}${m} ${t.shop.minutes}`;
  return (
     <div className="bg-coral-500 text-ocean-950">

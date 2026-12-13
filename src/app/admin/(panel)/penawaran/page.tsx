@@ -19,7 +19,7 @@ export default async function QuotesPage() {
         <div>
           <p className="eyebrow">Penjualan</p>
           <h1 className="text-2xl text-ocean-900">Penawaran harga</h1>
-          <p className="max-w-3xl text-sm text-mute">Untuk hotel, katering, dan grup restoran yang membeli dengan penawaran. Kirim tautannya lewat WhatsApp; begitu diterima, harganya menjadi harga kontrak akun mereka (calon pelanggan mendapat akun yang menunggu persetujuan Anda).</p>
+          <p className="max-w-3xl text-sm text-mute">Untuk hotel, katering, dan grup restoran yang membeli lewat penawaran. Kirim tautannya lewat WhatsApp. Setelah penawaran diterima, harganya menjadi harga kontrak akun mereka. Calon pelanggan mendapat akun yang menunggu persetujuan Anda.</p>
         </div>
         <Link href="/admin/penawaran/baru" className="btn-primary">Penawaran baru</Link>
       </div>

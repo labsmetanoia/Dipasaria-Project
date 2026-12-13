@@ -20,7 +20,7 @@ export async function createClaimAction(code: string, phone: string, input: { it
   if (photos.some((p) => typeof p !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p) || p.length > 800_000)) return { ok: false, error: "Foto tidak dapat dibaca. Coba foto lain." };
   const repo = await getRepo();
   const order = await repo.lookupOrder(code, phone);
-  if (!order) return { ok: false, error: "Pesanan tidak ditemukan." };
+  if (!order) return { ok: false, error: "Pesanan tidak ditemukan. Periksa kode pesanan dan nomor WhatsApp Anda." };
   const items = input.item_ids.slice(0, 40).map(String).map((id) => ({ item_id: id, product_name: order.items.find((i) => i.id === id)?.product_name }));
   const r = await repo.createClaim(code, phone, { items, reason: input.reason, note: String(input.note ?? "").slice(0, 500), photos }, CLAIM_WINDOW_HOURS);
   if (!r.ok) return r;
@@ -56,7 +56,7 @@ export async function stockAlertAction(productId: string, phone?: string): Promi
   if (!(await allow("stockAlert", await clientIp()))) return { ok: false, error: TOO_MANY };
   const customer = await getCurrentCustomer();
   const p = customer?.phone ?? (typeof phone === "string" ? phone : "");
-  if (!isValidPhone(p)) return { ok: false, error: "Nomor WhatsApp tidak valid." };
+  if (!isValidPhone(p)) return { ok: false, error: "Nomor WhatsApp tidak valid. Periksa lagi nomor Anda." };
   const repo = await getRepo();
   const product = (await repo.getProducts()).find((x) => x.id === productId);
   if (!product) return { ok: false, error: "Produk tidak ditemukan." };

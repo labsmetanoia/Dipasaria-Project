@@ -21,7 +21,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await p.screenshot({ path: `${OUT}/02-shop-home-mobile.png` });
   await p.goto(BASE + "/belanja/produk/udang-vaname", { waitUntil: "networkidle" });
   await p.getByRole("button", { name: /60–70 ekor/ }).click();
-  await p.locator("label", { hasText: "Dikupas" }).first().click();
+  await p.locator("label", { hasText: "Kupas" }).first().click();
   await p.getByRole("button", { name: "Tambah ke keranjang" }).click();
   await p.screenshot({ path: `${OUT}/03-product-sheet-mobile.png`, fullPage: true });
   // add chicken fillet x2, nuggets, salmon
@@ -151,6 +151,11 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await a.screenshot({ path: `${OUT}/15-admin-orders-desktop.png` });
   await a.getByText("Ibu Rina Uji").first().click();
   await a.waitForSelector("text=Simpan berat");
+  // photograph the first weighed line on the scale (a real JPEG, shrunk in the browser like a phone photo)
+  const scalePhoto = await require("sharp")({ create: { width: 640, height: 480, channels: 3, background: { r: 210, g: 120, b: 70 } } }).jpeg().toBuffer();
+  await a.locator('input[type="file"][aria-label^="Foto timbangan "]').first().setInputFiles({ name: "timbangan.jpg", mimeType: "image/jpeg", buffer: scalePhoto });
+  await a.waitForSelector('img[alt^="Foto timbangan "]', { timeout: 15000 });
+  check((await a.locator('img[alt^="Foto timbangan "]').count()) === 1, "packer photographs a line on the scale from the order page");
   // weigh the shrimp line
   const ws = a.locator('input[aria-label^="Berat "]');
   const wn = await ws.count();
@@ -202,6 +207,9 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await t.goto(BASE + `/pesanan/${code}?hp=6281377770001`, { waitUntil: "networkidle" });
   check((await t.getByText("1.08 kg").count()) >= 1 || (await t.getByText("1,08 kg").count()) >= 1, "customer sees weighed kg");
   check((await t.getByText("Lunas").count()) >= 1, "customer sees paid status");
+  const custPhoto = t.locator("[data-weigh-photo] img").first();
+  const custSrc = (await custPhoto.count()) ? await custPhoto.getAttribute("src") : null;
+  check(Boolean(custSrc) && (await t.request.get(new URL(custSrc, BASE).href)).ok(), "customer sees the photo of their own item on the scale, next to the weight");
   await t.screenshot({ path: `${OUT}/23-tracking-after-weigh-desktop.png`, fullPage: true });
 
   // admin processes standing orders with eggs sold out tonight: the rest still goes out, the missing item is noted
@@ -237,7 +245,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   // 4) Branded 404
   const nf = await d.newPage();
   const nr = await nf.goto(BASE + "/halaman-yang-tidak-ada", { waitUntil: "networkidle" });
-  check(nr.status() === 404 && (await nf.getByText("Halaman ini sudah berenang pergi.").count()) >= 1, "branded Indonesian 404 page");
+  check(nr.status() === 404 && (await nf.getByText("Halaman ini tidak ditemukan.").count()) >= 1, "branded Indonesian 404 page");
   await nf.screenshot({ path: `${OUT}/40-not-found-desktop.png` });
   // 5) Triple-tap on "Buat pesanan" creates one order; saved customer details are pre-filled
   const dm = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -400,7 +408,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await h.waitForSelector("text=Jl. Senopati No. 21, Kebayoran Baru");
   check(await h.getByText("Utama", { exact: true }).waitFor({ timeout: 8000 }).then(() => true).catch(() => false), "first saved address becomes the default");
   await h.getByLabel("Nama", { exact: true }).fill("Ibu Rina Uji");
-  await h.getByLabel(/Kirimi saya info tangkapan harian/).check();
+  await h.getByLabel(/Kirimi saya kabar ikan segar harian/).check();
   await h.getByRole("button", { name: "Simpan", exact: true }).click();
   await h.waitForSelector("text=Tersimpan");
   await h.screenshot({ path: `${OUT}/52-household-account-mobile.png`, fullPage: true });
@@ -535,7 +543,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await v.goto(BASE + "/belanja/produk/telur-ayam", { waitUntil: "networkidle" });
   await v.getByLabel("Nomor WhatsApp").fill("0813 9999 0006");
   await v.getByRole("button", { name: "Kabari" }).click();
-  await v.waitForSelector("text=Kami kabari lewat WhatsApp");
+  await v.waitForSelector("text=Kami akan mengabari Anda lewat WhatsApp");
   check(true, "a sold-out product offers 'Kabari saya' and records the request");
   await a.goto(BASE + "/admin/produk", { waitUntil: "networkidle" });
   const egg = a.locator("tr", { hasText: "Telur Ayam Negeri" }).first();
@@ -626,7 +634,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await a.waitForSelector("text=Buka WhatsApp untuk mengirim", { timeout: 15000 });
   const stHref = decodeURIComponent(await a.getByRole("link", { name: "Buka WhatsApp untuk mengirim" }).getAttribute("href"));
   const stUrl = (stHref.match(/https?:\/\/[^\s]+\/tagihan\/[A-Za-z0-9_.-]+/) || [])[0];
-  check(Boolean(stUrl) && /sisa tagihan Rp/.test(stHref), "statement summary prepared for WhatsApp with a signed link");
+  check(Boolean(stUrl) && /[Ss]isa tagihan Rp/.test(stHref), "statement summary prepared for WhatsApp with a signed link");
   const sc = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   const sp = await sc.newPage();
   await sp.goto(stUrl.replace(/^https?:\/\/[^/]+/, BASE), { waitUntil: "networkidle" });
@@ -981,7 +989,8 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await qtp.goto(quoteLink.replace(/^https?:\/\/[^/]+/, BASE), { waitUntil: "networkidle" });
   check((await qtp.getByText("Penawaran harga").count()) >= 1 && (await qtp.getByText("Rp84.000").count()) >= 1 && (await qtp.getByText(/NPWP 01\.234\.567\.8-901\.000/).count()) === 1, "the customer opens the quotation with its prices and tax number");
   await qtp.screenshot({ path: `${OUT}/80-quote-mobile.png`, fullPage: true });
-  await qtp.goto(quoteLink.replace(/^https?:\/\/[^/]+/, BASE).slice(0, -1) + "x", { waitUntil: "networkidle" });
+  // change the last character of the signature to a different one (never the same character: that would not tamper)
+  { const ql = quoteLink.replace(/^https?:\/\/[^/]+/, BASE); await qtp.goto(ql.slice(0, -1) + (ql.endsWith("x") ? "y" : "x"), { waitUntil: "networkidle" }); }
   check((await qtp.getByText("Penawaran tidak ditemukan").count()) === 1, "a tampered quotation link is refused");
   await qtp.goto(quoteLink.replace(/^https?:\/\/[^/]+/, BASE), { waitUntil: "networkidle" });
   const qAcc = qtp.locator("[data-quote-accept]");
@@ -1523,6 +1532,109 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     await rc.close();
   }
 
+  // (runs before the rate-limit check below, which locks this device out of business logins for a while)
+  { // ---- Tier 1 services: weekly price band, spec cards, sourcing desk, shared drop points ----
+  const tac = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ta = await tac.newPage();
+  ta.on("pageerror", (e) => fails.push("pageerror(tier1 admin) at " + ta.url() + ": " + e.message));
+  await ta.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
+  await ta.getByLabel("Email").fill("owner@example.com");
+  await ta.getByLabel("Kata sandi").fill("dipasaria");
+  await ta.getByRole("button", { name: "Masuk" }).click();
+  await ta.waitForURL(/\/admin$/, { timeout: 15000 });
+  check((await ta.getByRole("link", { name: "Permintaan restoran" }).count()) === 1, "the back-office menu has the restaurants' sourcing requests");
+
+  // weekly price band: fix the kerapu restaurant price until Sunday; a change before then needs a reason
+  await ta.goto(BASE + "/admin/harga", { waitUntil: "networkidle" });
+  await ta.getByRole("button", { name: "Semua", exact: true }).click();
+  const kr = ta.locator('[data-price-row="v_kerapu"]');
+  await kr.locator('input[type="checkbox"]').check();
+  await ta.getByRole("button", { name: /Simpan 1 perubahan/ }).click();
+  await ta.waitForSelector("text=ukuran disimpan");
+  await ta.reload({ waitUntil: "networkidle" });
+  await ta.getByRole("button", { name: "Semua", exact: true }).click();
+  check(((await kr.getAttribute("data-band")) || "").length === 10, "a restaurant price can be fixed until Sunday");
+  const krPrice = kr.getByLabel(/^Harga grosir Kerapu/);
+  await krPrice.fill(String(Number((await krPrice.inputValue()).replace(/\D/g, "")) + 1000));
+  const saveBtn = ta.getByRole("button", { name: /Simpan 1 perubahan/ });
+  check(await saveBtn.isDisabled(), "changing a fixed restaurant price is blocked until a reason is written");
+  await ta.getByLabel("Alasan mengubah harga mingguan").fill("Cuaca ekstrem, lelang sepi");
+  await saveBtn.click();
+  await ta.waitForSelector("text=ukuran disimpan");
+  await ta.goto(BASE + "/admin/aktivitas", { waitUntil: "networkidle" });
+  check((await ta.getByText("Harga mingguan diubah sebelum Minggu").count()) >= 1, "breaking a weekly price is logged with its reason");
+
+  // spec card for Bahari: kakap merah 1–2 kg, portioned fillet of 150 g, vacuum-packed
+  await ta.goto(BASE + "/admin/pelanggan/spek/ba_bahari", { waitUntil: "networkidle" });
+  const sf = ta.locator("[data-spec-form]");
+  await sf.getByLabel("Produk").selectOption("p_kakap");
+  await sf.getByLabel("Ukuran").selectOption("v_kakap_l");
+  await sf.getByLabel("Cara penyiapan").selectOption("pp_kakap_porsi");
+  await sf.getByLabel(/Berat per porsi/).fill("150");
+  await sf.getByLabel("Kemasan").fill("Vakum per 1 kg");
+  await sf.getByRole("button", { name: "Simpan kartu" }).click();
+  await ta.waitForSelector('[data-spec="v_kakap_l"]');
+  check(/Fillet porsi · porsi 150 g · Vakum per 1 kg/.test(await ta.locator('[data-spec="v_kakap_l"]').innerText()), "the back-office keeps a spec card per restaurant and size");
+
+  // shared drop point: an apartment lobby with a lower fee
+  await ta.goto(BASE + "/admin/pengaturan", { waitUntil: "networkidle" });
+  await ta.getByRole("button", { name: "Tambah titik antar bersama" }).click();
+  const dropRow = ta.locator("[data-area]").last();
+  await dropRow.getByLabel(/Alamat gedung/).fill("Apartemen Uji Gading, lobi Tower A");
+  await dropRow.locator("input").first().fill("Titik antar: Apartemen Uji Gading");
+  await dropRow.locator("input").first().blur();
+  await ta.waitForTimeout(400);
+  await dropRow.getByRole("checkbox").check();
+  await ta.waitForTimeout(600);
+  check((await ta.locator('[role="alert"]').filter({ hasText: "alamat gedung" }).count()) === 0, "a drop point with its building address can be switched on");
+
+  // the restaurant: weekly price note, its spec card pre-selected, the card on its account, a sourcing request
+  const tbc = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const tb = await tbc.newPage();
+  tb.on("pageerror", (e) => fails.push("pageerror(tier1 business) at " + tb.url() + ": " + e.message));
+  await tb.goto(BASE + "/akun", { waitUntil: "networkidle" });
+  await tb.locator("form", { has: tb.getByLabel("Kode akses") }).getByLabel("Nomor WhatsApp").fill("081200000001");
+  await tb.getByLabel("Kode akses").fill("bhr123");
+  await tb.getByRole("button", { name: "Masuk" }).click();
+  await tb.waitForURL(/\/belanja/, { timeout: 15000 });
+  await tb.goto(BASE + "/belanja/produk/kerapu", { waitUntil: "networkidle" });
+  check((await tb.locator("[data-band-note]").count()) === 1, "a restaurant sees that the price is fixed until Sunday");
+  await tb.goto(BASE + "/belanja/produk/kakap-merah", { waitUntil: "networkidle" });
+  await tb.getByRole("button", { name: /1–2 kg/ }).first().click();
+  check((await tb.locator("[data-spec-default]").count()) === 1 && (await tb.getByRole("radio", { name: /Fillet porsi/ }).isChecked()), "the restaurant's spec card pre-selects its cut");
+  await tb.goto(BASE + "/akun", { waitUntil: "networkidle" });
+  check(/porsi 150 g/.test(await tb.locator("[data-my-specs]").innerText()), "the restaurant sees its spec cards on its account");
+  const desk = tb.locator("[data-sourcing-desk]");
+  await desk.getByLabel("Jenis dan ukuran").fill("Kerapu macan 1,5–2 kg/ekor");
+  await desk.getByLabel("Jumlah").fill("3 ekor");
+  await desk.getByRole("button", { name: "Kirim permintaan" }).click();
+  await tb.waitForSelector("text=Terkirim");
+  // the list re-renders after the page refreshes, a moment after the confirmation
+  check(Boolean(await tb.waitForSelector('[data-sourcing-request="open"]', { timeout: 10000 }).catch(() => null)), "a restaurant can ask for a species outside the range");
+
+  // the owner answers; the restaurant reads the answer on its account
+  await ta.goto(BASE + "/admin/permintaan", { waitUntil: "networkidle" });
+  const req = ta.locator("[data-sourcing-admin]", { hasText: "Kerapu macan" }).first();
+  await req.getByRole("textbox").fill("Bisa, Rp210.000/kg, kirim Jumat subuh");
+  await req.getByRole("button", { name: "Bisa dicarikan" }).click();
+  await ta.waitForSelector("text=Sudah dijawab");
+  await tb.reload({ waitUntil: "networkidle" });
+  check(/Rp210\.000\/kg/.test(await tb.locator("[data-sourcing-reply]").first().innerText()), "the restaurant reads the owner's answer on its account");
+
+  // a household chooses the drop point at checkout: only the unit is asked for
+  const thc = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const th = await thc.newPage();
+  th.on("pageerror", (e) => fails.push("pageerror(tier1 household) at " + th.url() + ": " + e.message));
+  await th.goto(BASE + "/belanja/produk/salmon-fillet", { waitUntil: "networkidle" });
+  await th.getByRole("button", { name: "Tambah ke keranjang" }).click();
+  await th.goto(BASE + "/checkout", { waitUntil: "networkidle" });
+  const areaSel = th.locator("select", { has: th.locator("optgroup") }).first();
+  const dropValue = await areaSel.locator("option", { hasText: "Apartemen Uji Gading" }).getAttribute("value");
+  await areaSel.selectOption(dropValue);
+  check(/Apartemen Uji Gading, lobi Tower A/.test(await th.locator("[data-drop-point]").innerText()) && (await th.getByLabel(/Unit, tower/).count()) === 1 && (await th.getByPlaceholder("https://maps.app.goo.gl/…").count()) === 0, "a household picks a shared drop point and only types its unit");
+  await thc.close(); await tbc.close(); await tac.close();
+  }
+
   // 9) Rate limit: a script guessing logins from one device is stopped (on top of the per-phone lockout)
   const rl = await browser.newContext();
   const r = await rl.newPage();
@@ -1538,6 +1650,33 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   }
   check(limited, "business login is rate-limited per device");
   await rl.close();
+
+  {
+  // ---------- launch readiness: terms, seller identity, search links, honest photos, admin login ----------
+  const lxc = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const lx = await lxc.newPage();
+  lx.on("pageerror", (e) => fails.push("pageerror(launch) at " + lx.url() + ": " + e.message));
+  await lx.goto(BASE + "/syarat-ketentuan", { waitUntil: "networkidle" });
+  check((await lx.getByRole("heading", { name: /Harga dan berat/ }).count()) === 1 && (await lx.getByText(/Tagihan akhir dihitung dari berat setelah disiapkan/).count()) === 1, "terms of sale explain the weighed price and the final invoice");
+  await lx.goto(BASE + "/garansi-pengembalian", { waitUntil: "networkidle" });
+  check((await lx.getByText(/dalam 2 jam setelah pesanan diterima/).count()) >= 1 && (await lx.getByRole("link", { name: "syarat dan ketentuan" }).count()) >= 1, "guarantee page states the 2-hour window and links the terms");
+  const foot = lx.locator("[data-seller-identity]");
+  check((await foot.getByRole("link", { name: "Syarat & ketentuan" }).count()) === 1 && (await foot.getByRole("link", { name: "Garansi & pengembalian" }).count()) === 1 && /Jakarta Utara/.test(await foot.innerText()), "footer names the seller and links the terms, guarantee and privacy pages");
+  await lx.goto(BASE + "/belanja/cari?q=salmon%20fillet", { waitUntil: "networkidle" });
+  check((await lx.locator('input[placeholder]').first().inputValue()) === "salmon fillet" && (await lx.locator('a[href="/belanja/produk/salmon-fillet"]').count()) >= 1, "a shared search link (?q=) opens with its results; word order does not matter");
+  await lx.locator('input[placeholder]').first().fill("udang");
+  await lx.waitForTimeout(300);
+  check(new URL(lx.url()).searchParams.get("q") === "udang", "the address follows the search, so it can be shared");
+  await lx.goto(BASE + "/belanja/produk/kakap-merah", { waitUntil: "networkidle" });
+  check((await lx.locator("[data-photo-caption]").count()) === 1 && (await lx.getByRole("button", { name: /Kakap Merah 2/ }).count()) === 0, "product page shows only the product's own photo, labelled as an illustration");
+  check((await lx.getByText("Langganan dapur para koki Jakarta").count()) === 0, "no claim of regular kitchens on the product page");
+  await lx.goto(BASE + "/belanja", { waitUntil: "networkidle" });
+  check((await lx.getByText(/Kini kami memasok|dapur langganan kami/).count()) === 0 && (await lx.getByText("Paling sering dipesan").count()) === 0, "shop home makes no claim of existing customers or reorders");
+  await lx.goto(BASE + "/admin/login", { waitUntil: "networkidle" });
+  check((await lx.getByText("DEMO_ADMIN_PASSWORD").count()) === 0, "admin login does not name configuration variables");
+  await lxc.close();
+  }
+
 
   await browser.close();
   if (fails.length) console.log("\nFailed:\n- " + fails.join("\n- ")); // includes page errors, which are not printed as they happen

@@ -84,9 +84,9 @@ export function RecipeBundle({ items, baseServings, title, segment, account }: {
         <span className="font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-mute">{hasWeighed ? (en ? "Estimated total" : "Perkiraan total") : "Total"}</span>
         <span className="font-display text-[2rem] font-bold leading-none">{rupiah(total)}</span>
       </div>
-      {hasWeighed && <p className="mt-1 font-sans text-[11.5px] text-mute">{en ? "Weighed items are billed on the final weight." : "Produk yang ditimbang ditagih sesuai berat akhir."}</p>}
+      {hasWeighed && <p className="mt-1 font-sans text-[11.5px] text-mute">{en ? "Weighed items are billed on the final weight." : "Produk timbang ditagih sesuai hasil timbangan."}</p>}
       <button type="button" onClick={addAll} disabled={!chosen.length} className="btn-accent mt-5 w-full py-4 text-[13px]">
-        {done ? <><Check className="h-4 w-4" /> {en ? "Added to cart" : "Masuk keranjang"}</> : <><ShoppingBag className="h-4 w-4" /> {en ? `Add ${chosen.length} items to cart` : `Tambah ${chosen.length} bahan ke keranjang`}</>}
+        {done ? <><Check className="h-4 w-4" /> {en ? "Added to cart" : "Sudah masuk keranjang"}</> : <><ShoppingBag className="h-4 w-4" /> {en ? `Add ${chosen.length} items to cart` : `Tambah ${chosen.length} bahan ke keranjang`}</>}
       </button>
       <p className="mt-2 text-center font-sans text-[11.5px] text-mute">{en ? "Untick anything you already have at home." : "Hilangkan centang untuk bahan yang sudah Anda punya."}</p>
     </div>

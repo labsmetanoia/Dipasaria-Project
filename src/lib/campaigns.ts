@@ -111,7 +111,7 @@ export function preorderFacts(c: Campaign, cutoff: string, en: boolean): Array<[
   const days = dayRange(c.deliver_from, c.deliver_to, en ? "en" : "id");
   return en
     ? [["Order by", `${d(c.order_by)}, ${jam(cutoff)}`], ["Delivered", days], ["Payment", "In advance · limited quantities"]]
-    : [["Pesan paling lambat", `${d(c.order_by)}, ${jam(cutoff)} WIB`], ["Dikirim", days], ["Pembayaran", "Di muka · jumlah terbatas"]];
+    : [["Pesan paling lambat", `${d(c.order_by)}, ${jam(cutoff)} WIB`], ["Dikirim", days], ["Pembayaran", "Dibayar di muka · jumlah terbatas"]];
 }
 
 export interface PlanRow { variant_id: string; product_name: string; variant_label: string; unit: string; byDate: Record<string, { paid: number; unpaid: number }>; paid: number; unpaid: number }

@@ -39,7 +39,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       <div>
         <p className="eyebrow">Akses</p>
         <h1 className="text-2xl text-ocean-900">Aktivitas</h1>
-        <p className="max-w-3xl text-sm text-mute">Siapa mengubah apa: harga, pembayaran, penimbangan, pembatalan, refund, piutang, pengaturan dan tim. Catatan ini tidak dapat diubah dari panel.</p>
+        <p className="max-w-3xl text-sm text-mute">Siapa mengubah apa: harga, pembayaran, penimbangan, pembatalan, pengembalian dana, piutang, pengaturan, dan tim. Catatan ini tidak dapat diubah dari panel.</p>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {[1, 7, 30, 90].map((n) => <Link key={n} href={href(who ?? "", n)} className={`chip ${n === days ? "chip-on" : ""}`}>{n === 1 ? "Hari ini" : `${n} hari`}</Link>)}

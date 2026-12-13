@@ -9,27 +9,27 @@ import { BusinessApplyForm } from "@/components/shop/BusinessApplyForm";
 import { rupiah } from "@/lib/format";
 import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = pageMeta({ title: "Supplier seafood & ayam untuk restoran Jakarta", description: "Pemasok ikan, udang, ayam halal, dan telur untuk restoran, katering, dan kafe: harga grosir, ukuran seragam, pesanan rutin otomatis, tempo pembayaran, dan pengiriman dapur pukul 05.00–08.00.", path: "/restoran" });
+export const metadata: Metadata = pageMeta({ title: "Supplier seafood & ayam untuk restoran Jakarta", description: "Ikan, udang, ayam halal, dan telur untuk restoran, katering, dan kafe. Harga grosir, ukuran seragam, pesanan rutin, bayar tempo, tiba pukul 05.00–08.00.", path: "/restoran" });
 
 const copy = {
   id: {
-    eyebrow: "Untuk restoran dan dapur komersial",
+    eyebrow: "Untuk restoran dan dapur usaha",
     title: "Pesan dalam 60 detik. Tiba di dapur sebelum pukul 08.00.",
-    sub: "Pesan malam ini hingga pukul 20.00, terima besok subuh. Satu pemasok untuk bahan utama menu Anda: seafood dengan ukuran yang jelas, ayam halal, telur, dan bumbu, dalam satu pengiriman dan satu tagihan.",
-    points: (free: string) => ["Harga grosir di katalog yang sama, tampil setelah Anda masuk", "Pesan lagi: keranjang terisi otomatis dari pesanan terakhir, cukup sesuaikan jumlahnya", `Gratis ongkos kirim mulai ${free}, dengan pengiriman dapur pukul 05.00–08.00`, "Bayar di muka untuk 10 pesanan pertama, lalu tempo 3 hari, kemudian mingguan", "Tagihan akhir mencantumkan jenis, ukuran, dan lot untuk pembukuan dan pajak", "Sertifikat halal pemasok ayam tersedia untuk setiap lot"],
+    sub: "Pesan sebelum pukul 20.00, terima besok subuh. Satu pemasok untuk bahan utama menu Anda: seafood dengan ukuran jelas, ayam halal, telur, dan bumbu. Semuanya dalam satu pengiriman dan satu tagihan.",
+    points: (free: string) => ["Harga grosir tampil di katalog yang sama setelah Anda masuk", "Pesan lagi: keranjang terisi otomatis dari pesanan terakhir, cukup sesuaikan jumlahnya", `Gratis ongkos kirim mulai ${free}. Pesanan tiba di dapur pukul 05.00–08.00`, "Bayar di muka untuk 10 pesanan pertama, lalu tempo 3 hari, kemudian tempo mingguan", "Tagihan akhir mencantumkan jenis, ukuran, dan lot untuk pembukuan dan pajak", "Sertifikat halal pemasok ayam tersedia untuk setiap lot"],
     formTitle: "Daftar akun bisnis",
-    formSub: "Kami tinjau dalam 1 hari kerja, lalu kami kirim kode akses melalui WhatsApp.",
+    formSub: "Kami periksa dalam 1 hari kerja, lalu kode akses kami kirim lewat WhatsApp.",
     flowEyebrow: "Alur kerja",
-    flowTitle: "Dirancang mengikuti jam dapur, bukan jam kantor.",
-    flow: [["19.30", "Pemilik membuka Dipasaria dari layar utama ponsel, menekan tombol Pesan lagi, menambah kakap dari 5 menjadi 6 kg, lalu menyelesaikan pembayaran. Konfirmasi WhatsApp langsung masuk."], ["03.00", "Kami membeli di lelang sesuai daftar, memotret setiap lot dan menyiangi sesuai spesifikasi akun Anda."], ["04.30", "Pesanan ditimbang. Tagihan akhir dikirim melalui WhatsApp lengkap dengan jenis dan ukurannya."], ["05.00–08.00", "Kurir mengantar pesanan dan mengukur suhu saat serah terima. Pembayaran mengikuti ketentuan tempo akun Anda."]],
-    mathEyebrow: "Hitungan yang sebenarnya",
-    mathTitle: "Harga per kg kami 5–10% di atas pasar. Namun, biaya per porsinya biasanya lebih rendah.",
-    mathBody: "Barang tidak layak 5–8% di pasar, susut akibat ukuran yang tidak konsisten, serta 2–3 jam per hari di Muara Baru memang tidak terlihat pada harga per kg, tetapi terasa pada margin menu Anda. Minta sampel dan hitung sendiri berdasarkan menu Anda.",
-    math: [["5–8%", "barang tidak layak di pasar tradisional bagi pembeli yang tidak memeriksa setiap ekor"], ["2–3 jam", "per hari yang dihabiskan kepala dapur atau pemilik untuk ke pasar subuh"], ["±45%", "rendemen fillet kakap; ukuran yang tertulis membuatnya konsisten"], ["0", "ikan segar yang menginap di gudang kami, karena semuanya dibeli sesuai pesanan"]],
+    flowTitle: "Mengikuti jam dapur, bukan jam kantor.",
+    flow: [["19.30", "Pemilik membuka Dipasaria dari layar utama ponsel dan mengetuk Pesan lagi. Ia menaikkan kakap dari 5 ke 6 kg, lalu membuat pesanan. Konfirmasi WhatsApp langsung masuk."], ["03.00", "Kami membeli di lelang subuh sesuai daftar dan memotret setiap lot. Ikan disiangi sesuai kartu spesifikasi Anda."], ["04.30", "Pesanan ditimbang. Tagihan akhir, lengkap dengan jenis dan ukuran, kami kirim lewat WhatsApp."], ["05.00–08.00", "Kurir mengantar pesanan dan mengukur suhunya saat serah terima. Pembayaran mengikuti tempo akun Anda."]],
+    mathEyebrow: "Hitungan sebenarnya",
+    mathTitle: "Per kg, harga kami 5–10% di atas pasar. Per porsi, biasanya lebih murah.",
+    mathBody: "Barang tidak layak 5–8% di pasar, susut karena ukuran tidak seragam, dan 2–3 jam sehari ke Muara Baru tidak terlihat pada harga per kg. Namun, semuanya terasa pada margin menu Anda. Minta sampel dan hitung sendiri dengan menu Anda.",
+    math: [["5–8%", "barang tidak layak di pasar tradisional, bila pembeli tidak memeriksa setiap ekor"], ["2–3 jam", "sehari waktu kepala dapur atau pemilik untuk ke pasar subuh"], ["±45%", "rendemen fillet kakap; ukuran yang tertulis membuat angka ini stabil"], ["0", "ikan segar yang menginap di gudang kami, karena semuanya dibeli sesuai pesanan"]],
     segEyebrow: "Siapa yang kami layani",
     segTitle: "Restoran independen di sepanjang satu rute.",
-    segBody: "Rute yang padat menjaga biaya per titik antar tetap rendah dan pengiriman tepat waktu. Kami tumbuh rute demi rute.",
-    segments: [["Restoran seafood dan masakan Tionghoa", "Kakap, kerapu, cumi, dan udang dengan ukuran yang jelas; ayam potong; telur per peti."], ["Rumah makan Padang, Sunda dan Manado", "Kembung, tongkol, dan bandeng harian; ayam potong 8 dan 12; bumbu dapur."], ["Ayam geprek dan ayam goreng tepung", "Ayam potong segar dengan ukuran konsisten dan dokumen halal; telur; minyak goreng 18 L."], ["Kafe dan dapur daring", "Dori, potongan salmon, fillet dada ayam, dan olahan beku untuk menu tambahan."], ["Katering", "Volume mingguan dengan spesifikasi tertulis dan jadwal tetap."], ["Warung dan pengecer produk beku", "Produk beku dalam kemasan, ikan ukuran B pada pagi yang sama, nugget, dan sosis."]],
+    segBody: "Rute yang padat membuat biaya per alamat tetap rendah dan pengiriman tepat waktu. Kami tumbuh rute demi rute.",
+    segments: [["Restoran seafood dan masakan Tionghoa", "Kakap, kerapu, cumi, dan udang dengan ukuran yang jelas; ayam potong; telur per peti."], ["Rumah makan Padang, Sunda, dan Manado", "Kembung, tongkol, dan bandeng harian; ayam potong 8 dan 12; bumbu dapur."], ["Ayam geprek dan ayam goreng tepung", "Ayam potong segar dengan ukuran konsisten dan dokumen halal; telur; minyak goreng 18 L."], ["Kafe dan dapur pesan-antar", "Dori, potongan salmon, fillet dada ayam, dan olahan beku untuk menu tambahan."], ["Katering", "Volume mingguan dengan spesifikasi tertulis dan jadwal tetap."], ["Warung dan pengecer produk beku", "Produk beku dalam kemasan, ikan ukuran B pada pagi yang sama, nugget, dan sosis."]],
   },
   en: {
     eyebrow: "For restaurants & commercial kitchens",
@@ -71,7 +71,7 @@ export default async function RestoranPage() {
       <Band tone="parchment">
         <SectionHead eyebrow={c.mathEyebrow} title={c.mathTitle} sub={c.mathBody} />
         <div className="mt-10 grid grid-cols-2 gap-6 lg:grid-cols-4">{c.math.map(([v, d]) => <div key={v} className="border-l-2 border-ocean-950 pl-5"><p className="font-display text-[2.8rem] font-bold leading-none">{v}</p><p className="mt-2 font-sans text-[13px] text-mute">{d}</p></div>)}</div>
-        <Link href="/restoran/kalkulator" className="btn-secondary mt-8" data-calc-link>{locale === "en" ? "Work out your cost per portion" : "Hitung biaya per porsi Anda"} →</Link>
+        <Link href="/restoran/kalkulator" className="btn-secondary mt-8" data-calc-link>{locale === "en" ? "Work out your cost per portion" : "Hitung biaya per porsi"} →</Link>
       </Band>
       <Band>
         <SectionHead eyebrow={c.segEyebrow} title={c.segTitle} sub={c.segBody} />

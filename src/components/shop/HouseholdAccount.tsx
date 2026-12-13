@@ -19,7 +19,7 @@ export function ProfileCard({ name, marketing }: { name: string; marketing: bool
     <div className="card space-y-3 p-5">
       <h2 className="font-bold text-ocean-950">{en ? "Profile" : "Profil"}</h2>
       <Field label={en ? "Name" : "Nama"}><input className="input" value={n} maxLength={80} onChange={(e) => { setN(e.target.value); setSaved(false); }} /></Field>
-      <label className="flex items-start gap-2 text-sm text-ink/80"><input type="checkbox" className="mt-0.5 accent-ocean-950" checked={m} onChange={(e) => { setM(e.target.checked); setSaved(false); }} />{en ? "Send me the daily catch and offers on WhatsApp (at most a few times a week; you can stop any time)." : "Kirimi saya info tangkapan harian dan penawaran di WhatsApp (paling banyak beberapa kali seminggu; bisa berhenti kapan saja)."}</label>
+      <label className="flex items-start gap-2 text-sm text-ink/80"><input type="checkbox" className="mt-0.5 accent-ocean-950" checked={m} onChange={(e) => { setM(e.target.checked); setSaved(false); }} />{en ? "Send me the daily catch and offers on WhatsApp (at most a few times a week; you can stop any time)." : "Kirimi saya kabar ikan segar harian dan penawaran lewat WhatsApp. Paling banyak beberapa kali seminggu, dan Anda dapat berhenti kapan saja."}</label>
       <button disabled={pending} onClick={() => start(async () => { await updateProfileAction({ name: n, marketing_opt_in: m }); setSaved(true); })} className="btn-secondary text-sm">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : saved ? (en ? "Saved" : "Tersimpan") : en ? "Save" : "Simpan"}</button>
     </div>
   );
@@ -45,7 +45,7 @@ export function AddressBook({ addresses, areas }: { addresses: CustomerAddress[]
   return (
     <div className="card p-5">
       <div className="flex items-center justify-between gap-2"><h2 className="font-bold text-ocean-950">{en ? "Delivery addresses" : "Alamat pengiriman"}</h2>{!draft && addresses.length < 10 && <button onClick={() => setDraft({ ...empty, label: addresses.length ? "" : en ? "Home" : "Rumah" })} className="btn-secondary px-3 py-1.5 text-xs"><Plus className="h-3.5 w-3.5" /> {en ? "Add" : "Tambah"}</button>}</div>
-      {addresses.length === 0 && !draft && <p className="mt-2 text-sm text-mute">{en ? "No saved address yet. Addresses you use at checkout can be saved here." : "Belum ada alamat tersimpan. Alamat yang Anda pakai saat checkout bisa disimpan di sini."}</p>}
+      {addresses.length === 0 && !draft && <p className="mt-2 text-sm text-mute">{en ? "No saved address yet. Addresses you use at checkout can be saved here." : "Belum ada alamat tersimpan. Alamat yang Anda pakai saat memesan dapat disimpan di sini."}</p>}
       {err && !draft && <p className="mt-2 text-xs text-gold-ink" role="alert">{err}</p>}
       <ul className="mt-3 divide-y divide-line">
         {addresses.map((a) => (

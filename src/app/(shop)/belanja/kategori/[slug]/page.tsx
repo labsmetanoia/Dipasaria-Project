@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const names = list.slice(0, 4).map((p) => p.name).join(", ");
   return pageMeta({
     title: shopTitle(cat.name),
-    description: `${cat.description.replace(/[.!]?$/, ".")} ${list.length} pilihan${names ? `, antara lain ${names}` : ""}. Pesan sebelum pukul 20.00, diantar dingin besok pagi.`,
+    description: `${cat.description.replace(/[.!]?$/, ".")} ${list.length} pilihan${names ? `, antara lain ${names}` : ""}. Pesan sebelum pukul 20.00 WIB, diantar dingin besok pagi.`,
     path: `/belanja/kategori/${cat.slug}`, image: IMAGES.category[cat.slug] ?? cat.image_url,
   });
 }
@@ -49,7 +49,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
             <div className="mt-8 flex gap-8">
               <div className="border-l-2 border-ocean-950 pl-5"><p className="font-display text-[2.4rem] font-bold leading-none">{list.length}</p><p className="font-sans text-[10.5px] font-bold uppercase tracking-[0.18em] text-mute">{en ? "products" : "produk"}</p></div>
               <div className="border-l-2 border-ocean-950 pl-5"><p className="font-display text-[2.4rem] font-bold leading-none">{list.filter((p) => p.available_today).length}</p><p className="font-sans text-[10.5px] font-bold uppercase tracking-[0.18em] text-mute">{en ? "available today" : "tersedia hari ini"}</p></div>
-              <div className="border-l-2 border-ocean-950 pl-5"><p className="font-display text-[2.4rem] font-bold leading-none">{storages}</p><p className="font-sans text-[10.5px] font-bold uppercase tracking-[0.18em] text-mute">{en ? "storage zones" : "zona suhu"}</p></div>
+              <div className="border-l-2 border-ocean-950 pl-5"><p className="font-display text-[2.4rem] font-bold leading-none">{storages}</p><p className="font-sans text-[10.5px] font-bold uppercase tracking-[0.18em] text-mute">{en ? "storage zones" : "suhu simpan"}</p></div>
             </div>
           </div>
           <div className="relative min-h-[220px] md:col-span-5">

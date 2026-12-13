@@ -38,5 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     page("/tentang", 0.5, "monthly"),
     page("/kontak", 0.5, "monthly"),
     page("/privasi", 0.2, "monthly"),
+    page("/syarat-ketentuan", 0.2, "monthly"),
+    page("/garansi-pengembalian", 0.3, "monthly"),
   ];
 }

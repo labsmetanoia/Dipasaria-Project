@@ -62,7 +62,7 @@ export function QuoteEditor({ quote, accounts, products, defaults, prefillAccoun
 
       <div>
         <h2 className="text-lg text-ocean-900">Produk dan harga</h2>
-        <p className="text-xs text-mute">Harga awal: harga grosir{account ? " atau harga akun ini saat ini" : ""}. Margin dihitung dari modal rata-rata 7 hari terakhir di Belanja subuh (atau modal tersimpan bila belum ada pembelian).</p>
+        <p className="text-xs text-mute">Harga awal: harga grosir{account ? " atau harga yang sekarang berlaku untuk akun ini" : ""}. Margin dihitung dari modal rata-rata 7 hari terakhir di Belanja subuh. Bila belum ada pembelian, dipakai modal tersimpan.</p>
         {q.lines.length > 0 && (
           <div className="mt-2 overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm" data-quote-lines>
@@ -94,11 +94,11 @@ export function QuoteEditor({ quote, accounts, products, defaults, prefillAccoun
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Berlaku untuk diterima sampai"><input className="input" type="date" name="valid_until" value={q.valid_until} onChange={(e) => set("valid_until", e.target.value)} /></Field>
+        <Field label="Bisa diterima sampai"><input className="input" type="date" name="valid_until" value={q.valid_until} onChange={(e) => set("valid_until", e.target.value)} /></Field>
         <Field label="Harga berlaku mulai"><input className="input" type="date" name="price_from" value={q.price_from} onChange={(e) => set("price_from", e.target.value)} /></Field>
-        <Field label="Harga berlaku sampai (opsional)" hint="Kosongkan: sampai ada perubahan"><input className="input" type="date" name="price_to" value={q.price_to ?? ""} onChange={(e) => set("price_to", e.target.value || null)} /></Field>
+        <Field label="Harga berlaku sampai (opsional)" hint="Kosongkan bila berlaku sampai ada perubahan"><input className="input" type="date" name="price_to" value={q.price_to ?? ""} onChange={(e) => set("price_to", e.target.value || null)} /></Field>
       </div>
-      <Field label="Catatan untuk pelanggan (opsional)"><textarea className="input" rows={3} value={q.note} maxLength={1500} onChange={(e) => set("note", e.target.value)} placeholder="Contoh: harga untuk pengiriman 3 kali seminggu; termasuk penyiangan; tempo mingguan setelah 10 pesanan." /></Field>
+      <Field label="Catatan untuk pelanggan (opsional)"><textarea className="input" rows={3} value={q.note} maxLength={1500} onChange={(e) => set("note", e.target.value)} placeholder="Contoh: Harga untuk pengiriman 3 kali seminggu, termasuk disiangi. Tempo mingguan setelah 10 pesanan." /></Field>
       {err && <p className="text-sm text-gold-ink" role="alert">{err}</p>}
       <div className="flex items-center gap-3">
         <button onClick={save} disabled={pending} className="btn-primary">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : quote ? "Simpan perubahan" : "Simpan draf"}</button>

@@ -21,7 +21,7 @@ type R<T> = { ok: true; data: T } | { ok: false; error: string };
 export async function requestStaffCodeAction(phone: string): Promise<R<{ phone: string; demoCode?: string }>> {
   if (typeof phone !== "string" || !isValidPhone(phone)) return { ok: false, error: "Nomor WhatsApp tidak valid." };
   const channel = otpChannel();
-  if (!channel) return { ok: false, error: "Masuk tim dengan WhatsApp belum tersedia: perlu WhatsApp Cloud API. Pemilik tetap masuk dengan email." };
+  if (!channel) return { ok: false, error: "Tim belum dapat masuk dengan WhatsApp karena WhatsApp Cloud API belum diatur. Pemilik tetap masuk dengan email." };
   const ip = await clientIp();
   const p = normalizePhone(phone);
   if (!(await allow("otpIp", `staff:${ip}`)) || !(await allow("otpPhone", `staff:${p}`))) return { ok: false, error: TOO_MANY };
@@ -33,7 +33,7 @@ export async function requestStaffCodeAction(phone: string): Promise<R<{ phone: 
   const sent = await sendAuthCode(p, code);
   if (!sent.ok) {
     await reportError("action", `Kode masuk tim gagal dikirim: ${sent.error}`, { path: "/admin/login (tim)" });
-    return { ok: false, error: "Kode belum dapat dikirim ke WhatsApp. Coba lagi beberapa menit lagi." };
+    return { ok: false, error: "Kode belum dapat dikirim ke WhatsApp. Coba lagi dalam beberapa menit." };
   }
   return { ok: true, data: { phone: p } };
 }

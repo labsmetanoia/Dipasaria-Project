@@ -12,7 +12,7 @@ type R<T> = { ok: true; data: T } | { ok: false; error: string };
 export async function acceptQuoteAction(token: string, name: string): Promise<R<{ approved: boolean }>> {
   if (!(await allow("lookup", await clientIp()))) return { ok: false, error: TOO_MANY };
   const id = typeof token === "string" ? verifyQuoteToken(token) : null;
-  if (!id) return { ok: false, error: "Tautan penawaran tidak berlaku." };
+  if (!id) return { ok: false, error: "Tautan penawaran tidak berlaku. Hubungi kami untuk penawaran baru." };
   const repo = await getRepo();
   const r = await repo.acceptQuote(id, String(name ?? "").trim());
   if (!r.ok) return r;

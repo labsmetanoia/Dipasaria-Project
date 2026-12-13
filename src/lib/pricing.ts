@@ -16,7 +16,7 @@ import type {
   Settings,
   Variant,
 } from "./types";
-import { addDays, nowJakarta, parseTime, qtyUnit } from "./format";
+import { addDays, isoWeekday, nowJakarta, parseTime, qtyUnit } from "./format";
 
 export interface QuoteContext {
   settings: Settings;
@@ -102,7 +102,7 @@ export function validatePromo(
   nowIso: string,
   isFirstOrder: boolean | undefined,
 ): { promo: Promo | null; error: string | null } {
-  if (!promo) return { promo: null, error: "Kode promo tidak ditemukan." };
+  if (!promo) return { promo: null, error: "Kode promo tidak ditemukan. Periksa lagi kodenya." };
   if (!promo.is_active) return { promo: null, error: "Kode promo sudah tidak berlaku." };
   if (promo.segment !== "all" && promo.segment !== segment) return { promo: null, error: "Kode promo tidak berlaku untuk akun ini." };
   // Compare instants, not strings: admin dates carry "+07:00", server time is UTC ISO.
@@ -110,7 +110,7 @@ export function validatePromo(
   if (promo.starts_at && now < Date.parse(promo.starts_at)) return { promo: null, error: "Promo ini belum dimulai." };
   if (promo.ends_at && now > Date.parse(promo.ends_at)) return { promo: null, error: "Promo ini sudah berakhir." };
   if (promo.quota !== null && promo.used_count >= promo.quota) return { promo: null, error: "Kuota promo sudah habis." };
-  if (subtotal < promo.min_spend) return { promo: null, error: `Promo ini berlaku untuk belanja minimal Rp${promo.min_spend.toLocaleString("id-ID")}.` };
+  if (subtotal < promo.min_spend) return { promo: null, error: `Promo ini berlaku untuk pesanan minimal Rp${promo.min_spend.toLocaleString("id-ID")}.` };
   if (promo.first_order_only && isFirstOrder === false) return { promo: null, error: "Promo ini khusus untuk pesanan pertama." };
   return { promo, error: null };
 }
@@ -162,7 +162,7 @@ export function quote(
     }
     const q = roundQty(raw, variant);
     if (q < variant.min_qty) {
-      errors.push(`${product.name}: pembelian minimal ${qtyUnit(variant.min_qty, variant.unit)}.`);
+      errors.push(`${product.name}: jumlah minimal ${qtyUnit(variant.min_qty, variant.unit)}.`);
       continue;
     }
     const already = used.get(variant.id) ?? 0;
@@ -174,7 +174,7 @@ export function quote(
     let prep: PrepOption | null = null;
     if (l.prep_option_id) {
       prep = product.prep_options.find((p) => p.id === l.prep_option_id) ?? null;
-      if (!prep) errors.push(`${product.name}: cara penyiapan tidak tersedia.`);
+      if (!prep) errors.push(`${product.name}: cara penyiapan tidak tersedia. Pilih cara penyiapan lain.`);
     }
     const price = unitPrice(variant, segment, ctx.account, input.delivery_date ?? undefined) + (prep?.surcharge ?? 0);
     if (product.is_catch_weight) hasCatch = true;
@@ -220,7 +220,11 @@ export function availableDates(settings: Settings, now: { date: string; minutesO
   const cutoff = parseTime(settings.cutoff_time);
   const firstOffset = now.minutesOfDay < cutoff ? 1 : 2;
   const dates: string[] = [];
-  for (let i = firstOffset; i <= settings.max_days_ahead; i++) dates.push(addDays(now.date, i));
+  const closed = settings.closed_weekdays ?? [];
+  for (let i = firstOffset; i <= settings.max_days_ahead; i++) {
+    const d = addDays(now.date, i);
+    if (!closed.includes(isoWeekday(d))) dates.push(d); // weekdays without deliveries (Pengaturan) are never offered
+  }
   return dates;
 }
 

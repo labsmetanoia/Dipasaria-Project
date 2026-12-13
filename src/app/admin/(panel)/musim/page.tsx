@@ -24,7 +24,7 @@ export default async function CampaignsPage() {
       <div>
         <p className="eyebrow">Penjualan</p>
         <h1 className="text-2xl text-ocean-900">Pre-order musiman</h1>
-        <p className="max-w-3xl text-sm text-mute">Satu halaman per momen (Malam Tahun Baru, Imlek, Lebaran) dengan produknya sendiri. Pelanggan memesan dan membayar di muka berminggu-minggu sebelumnya, sehingga jumlah yang perlu dibeli di lelang sudah diketahui. Pemesanan ditutup pada pukul {jam(settings.cutoff_time)} WIB di tanggal batas pesan; pesanan yang belum dibayar dibatalkan otomatis sesuai batas waktu pembayaran.</p>
+        <p className="max-w-3xl text-sm text-mute">Satu halaman per momen (Malam Tahun Baru, Imlek, Lebaran), dengan produknya sendiri. Pelanggan memesan dan bayar di muka beberapa minggu sebelumnya, jadi jumlah yang perlu dibeli di lelang sudah diketahui. Pesanan ditutup pukul {jam(settings.cutoff_time)} WIB pada tanggal batas pesan. Pesanan yang belum dibayar batal otomatis sesuai batas waktu pembayaran.</p>
       </div>
 
       <details className="card p-5" open={campaigns.length === 0}>
@@ -61,7 +61,7 @@ export default async function CampaignsPage() {
 
             <div>
               <h3 className="font-semibold text-ocean-900">Rencana pembelian</h3>
-              <p className="text-xs text-mute">Jumlah yang sudah dibayar (atau tempo) per ukuran dan hari kirim; angka “belum dibayar” bisa batal otomatis. Pada hari kirim, jumlah ini juga muncul di Belanja subuh.</p>
+              <p className="text-xs text-mute">Jumlah yang sudah dibayar (atau bayar tempo) per ukuran dan hari kirim. Angka “belum dibayar” bisa batal otomatis. Pada hari kirim, jumlah ini juga muncul di Belanja subuh.</p>
               {sum.plan.length ? (
                 <div className="mt-2 overflow-x-auto">
                   <table className="w-full min-w-[520px] text-sm" data-plan>
@@ -89,7 +89,7 @@ export default async function CampaignsPage() {
               {own.length ? (
                 <ul className="mt-1 flex flex-wrap gap-2 text-sm">{own.map((p) => <li key={p.id}><Link href={`/admin/produk/${p.id}`} className="inline-block border border-line px-2.5 py-1 hover:border-ocean-900">{p.name}{p.is_active ? "" : " (nonaktif)"} · {p.variants.map((v) => `${v.label}: ${v.stock_qty === null ? "∞" : v.stock_qty}`).join(", ")}</Link></li>)}</ul>
               ) : <p className="text-sm text-mute">Belum ada produk.</p>}
-              <p className="mt-1 text-xs text-mute">Untuk menambah produk: buat atau buka produk di <Link href="/admin/produk" className="underline">Produk dan stok</Link>, lalu pilih pre-order ini. Produk pre-order harus berharga tetap; isi stok untuk membatasi jumlahnya.</p>
+              <p className="mt-1 text-xs text-mute">Untuk menambah produk: buat atau buka produk di <Link href="/admin/produk" className="underline">Produk dan stok</Link>, lalu pilih pre-order ini. Produk pre-order harus berharga tetap. Isi stok untuk membatasi jumlahnya.</p>
             </div>
 
             <details>

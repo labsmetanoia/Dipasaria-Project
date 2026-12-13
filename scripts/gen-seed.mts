@@ -7,7 +7,8 @@ const q = (v: unknown): string => {
   if (v === null || v === undefined) return "null";
   if (typeof v === "number") return String(v);
   if (typeof v === "boolean") return v ? "true" : "false";
-  if (Array.isArray(v)) return `array[${v.map(q).join(",")}]::text[]`;
+  // an empty list is written untyped ('{}' fits text[] and smallint[] alike); numbers as integers, the rest as text
+  if (Array.isArray(v)) return v.length === 0 ? "'{}'" : v.every((x) => typeof x === "number") ? `array[${v.join(",")}]::smallint[]` : `array[${v.map(q).join(",")}]::text[]`;
   if (typeof v === "object") return `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb`;
   return `'${String(v).replace(/'/g, "''")}'`;
 };

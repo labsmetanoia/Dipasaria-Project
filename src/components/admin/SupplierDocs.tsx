@@ -52,7 +52,7 @@ export function SupplierDocs({ docs, suppliers, today }: { docs: Array<SupplierD
               const expired = d.valid_until !== null && d.valid_until < today;
               return (
                 <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <span><b>{d.supplier}</b> · {KIND[d.kind]}{d.number ? ` ${d.number}` : ""} · <span className={expired ? "font-bold text-gold-ink" : "text-mute"}>{d.valid_until ? `${expired ? "kedaluwarsa" : "berlaku s.d."} ${formatDate(d.valid_until, "short")} ${d.valid_until.slice(0, 4)}` : "tanpa tanggal berakhir"}</span></span>
+                  <span><b>{d.supplier}</b> · {KIND[d.kind]}{d.number ? ` ${d.number}` : ""} · <span className={expired ? "font-bold text-gold-ink" : "text-mute"}>{d.valid_until ? `${expired ? "kedaluwarsa" : "berlaku sampai"} ${formatDate(d.valid_until, "short")} ${d.valid_until.slice(0, 4)}` : "tanpa tanggal berakhir"}</span></span>
                   <span className="flex items-center gap-2">
                     <a href={d.href} target="_blank" rel="noreferrer" className="text-sm font-semibold text-gold-ink underline">Buka</a>
                     <button type="button" aria-label={`Hapus dokumen ${d.supplier}`} onClick={() => start(async () => { if (!confirm("Hapus dokumen ini? Tautannya di faktur tidak berlaku lagi.")) return; await deleteSupplierDocumentAction(d.id); router.refresh(); })} className="p-1 text-mute hover:text-gold-ink"><Trash2 className="h-4 w-4" /></button>

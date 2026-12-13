@@ -57,7 +57,7 @@ export async function planGiftBatch(repo: Repo, account: BusinessAccount, input:
   const qty = Number(input.qty);
   if (variant && (!(qty > 0) || qty < variant.min_qty || qty > 50)) errors.push(`Jumlah per penerima minimal ${variant.min_qty}.`);
   const sender = String(input.sender_name ?? "").trim();
-  if (sender.length < 2 || sender.length > 60) errors.push("Nama pengirim di kartu: 2 sampai 60 karakter.");
+  if (sender.length < 2 || sender.length > 60) errors.push("Nama pengirim di kartu harus 2–60 karakter.");
   const perDay = Math.max(1, Math.min(300, Math.round(Number(input.per_day) || DEFAULT_PER_DAY)));
 
   // delivery days: a seasonal gift's own window, otherwise the usual ordering days; from the day asked for
@@ -88,10 +88,10 @@ export async function planGiftBatch(repo: Repo, account: BusinessAccount, input:
   });
   const good = recipients.filter((r) => !r.errors.length);
   const total = good.reduce((s, r) => s + r.total, 0);
-  if (variant && variant.stock_qty !== null && good.length * qty > variant.stock_qty) errors.push(`Stok ${product!.name} tinggal ${variant.stock_qty}: kurangi penerima atau hubungi kami.`);
+  if (variant && variant.stock_qty !== null && good.length * qty > variant.stock_qty) errors.push(`Stok ${product!.name} tinggal ${variant.stock_qty}. Kurangi jumlah penerima atau hubungi kami.`);
 
   const ledger = buildLedger(account, receivables.orders, receivables.payments, receivables.allocations);
-  const termsBlocked = account.payment_terms === "prepaid" ? "Akun ini belum punya fasilitas tempo: bayar dengan transfer, atau hubungi kami untuk tempo." : termsBlock(ledger, account, settings, total);
+  const termsBlocked = account.payment_terms === "prepaid" ? "Akun ini belum memiliki fasilitas tempo. Bayar dengan transfer, atau hubungi kami untuk fasilitas tempo." : termsBlock(ledger, account, settings, total);
   const payments: Array<"terms" | "transfer"> = termsBlocked ? ["transfer"] : ["terms", "transfer"];
   if (input.payment_method === "terms" && termsBlocked) errors.push(termsBlocked);
 

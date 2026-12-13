@@ -33,7 +33,7 @@ export default async function ReadOrderPage({ searchParams }: { searchParams: Pr
         <div>
           <p className="eyebrow">Pesanan</p>
           <h1 className="text-2xl text-ocean-900">Pesanan dari WhatsApp</h1>
-          <p className="max-w-3xl text-sm text-mute">Tempel pesan pesanan dari restoran. Pembaca menyusun draf dari katalog (produk, ukuran, jumlah, penyiapan, tanggal) dengan harga dan tempo restoran itu, dan menandai yang perlu dicek. Tidak ada yang dipesan sebelum Anda menekan Buat pesanan.</p>
+          <p className="max-w-3xl text-sm text-mute">Tempel pesan pesanan dari restoran. Pembaca menyusun draf dari katalog (produk, ukuran, jumlah, penyiapan, tanggal) dengan harga dan tempo restoran itu. Bagian yang perlu dicek diberi tanda. Pesanan baru dibuat setelah Anda menekan Buat pesanan.</p>
         </div>
         <Link href="/admin/pesanan" className="btn-ghost text-sm">Kembali ke pesanan</Link>
       </div>

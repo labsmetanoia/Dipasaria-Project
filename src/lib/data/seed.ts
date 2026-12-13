@@ -42,21 +42,25 @@ export const seedSettings: Settings = {
   about_image_url: null,
   npwp: null,
   legal_name: null,
+  nib: null,
+  legal_address: null,
+  closed_weekdays: [],
   target_margin_retail: 20,
   target_margin_business: 12,
+  price_band_buffer: 2,
   notify_channels: {},
   wa_cost_idr: 396,
 };
 
 export const seedCategories: Category[] = [
-  { id: "c_ikan", slug: "ikan-segar", name: "Ikan segar", name_en: "Fresh Fish", description: "Dipilih dari lelang Muara Baru sebelum subuh, dengan jenis dan ukuran yang jelas.", description_en: "Auctioned at Muara Baru before dawn, named by species, graded by size.", sort: 1, icon: "fish", image_url: "/images/site/cat-ikan-segar.jpg", is_seafood: true },
-  { id: "c_udang", slug: "udang-cumi", name: "Udang dan cumi", name_en: "Shrimp & Squid", description: "Udang vaname dan windu dengan ukuran yang jelas, cumi, sotong, kepiting bakau, dan kerang hijau, siap dibersihkan sesuai pesanan.", description_en: "Sized vannamei and tiger prawns, squid, cuttlefish, mud crab and green mussels, cleaned to order.", sort: 2, icon: "shrimp", image_url: "/images/site/cat-udang-cumi.jpg", is_seafood: true },
-  { id: "c_beku", slug: "seafood-beku", name: "Seafood beku", name_en: "Frozen Seafood", description: "Fillet dan potongan beku untuk persediaan di freezer, tanpa risiko basi.", description_en: "Fillets and portions for the freezer, no spoilage risk.", sort: 3, icon: "snow", image_url: "/images/site/cat-seafood-beku.jpg", is_seafood: true },
-  { id: "c_ayam", slug: "ayam", name: "Ayam halal", name_en: "Halal Chicken", description: "Ayam dari rumah potong bersertifikat halal, tersedia beku, serta segar khusus untuk akun bisnis.", description_en: "Cut chicken from halal-certified slaughterhouses, frozen or fresh for business accounts.", sort: 4, icon: "chicken", image_url: "/images/site/cat-ayam.jpg", is_seafood: false },
+  { id: "c_ikan", slug: "ikan-segar", name: "Ikan segar", name_en: "Fresh Fish", description: "Kami beli di lelang subuh di Muara Baru, dengan jenis dan ukuran yang tertulis jelas.", description_en: "Auctioned at Muara Baru before dawn, named by species, graded by size.", sort: 1, icon: "fish", image_url: "/images/site/cat-ikan-segar.jpg", is_seafood: true },
+  { id: "c_udang", slug: "udang-cumi", name: "Udang dan cumi", name_en: "Shrimp & Squid", description: "Udang vaname dan windu dengan isi per kg yang jelas, ditambah cumi, sotong, kepiting bakau, dan kerang hijau. Kami bersihkan sesuai pesanan.", description_en: "Sized vannamei and tiger prawns, squid, cuttlefish, mud crab and green mussels, cleaned to order.", sort: 2, icon: "shrimp", image_url: "/images/site/cat-udang-cumi.jpg", is_seafood: true },
+  { id: "c_beku", slug: "seafood-beku", name: "Seafood beku", name_en: "Frozen Seafood", description: "Fillet dan potongan beku untuk persediaan freezer, tanpa risiko basi.", description_en: "Fillets and portions for the freezer, no spoilage risk.", sort: 3, icon: "snow", image_url: "/images/site/cat-seafood-beku.jpg", is_seafood: true },
+  { id: "c_ayam", slug: "ayam", name: "Ayam halal", name_en: "Halal Chicken", description: "Ayam dari rumah potong bersertifikat halal, tersedia beku. Ayam segar khusus untuk akun bisnis.", description_en: "Cut chicken from halal-certified slaughterhouses, frozen or fresh for business accounts.", sort: 4, icon: "chicken", image_url: "/images/site/cat-ayam.jpg", is_seafood: false },
   { id: "c_olahan", slug: "frozen-food", name: "Olahan beku", name_en: "Frozen Food", description: "Nugget, sosis, dan bakso ikan dari merek yang terdaftar di BPOM dan berlogo halal.", description_en: "Nuggets, sausages and fish balls from BPOM-registered, halal-labelled brands.", sort: 5, icon: "box", image_url: "/images/site/cat-frozen-food.jpg", is_seafood: false },
-  { id: "c_telur", slug: "telur", name: "Telur", name_en: "Eggs", description: "Telur ayam negeri, ayam kampung, bebek, dan puyuh; per rak, atau per peti untuk kebutuhan restoran.", description_en: "Chicken, free-range, duck and quail eggs; by the tray, or by the crate for restaurants.", sort: 6, icon: "egg", image_url: "/images/site/cat-telur.jpg", is_seafood: false },
+  { id: "c_telur", slug: "telur", name: "Telur", name_en: "Eggs", description: "Telur ayam negeri, ayam kampung, bebek, dan puyuh. Tersedia per rak, atau per peti untuk restoran.", description_en: "Chicken, free-range, duck and quail eggs; by the tray, or by the crate for restaurants.", sort: 6, icon: "egg", image_url: "/images/site/cat-telur.jpg", is_seafood: false },
   { id: "c_paket", slug: "paket-hemat", name: "Paket hemat", name_en: "Value Boxes", description: "Paket isi freezer yang lebih hemat daripada membeli satuan.", description_en: "Freezer-ready boxes priced below buying the items separately.", sort: 8, icon: "box", image_url: "/images/products/kotak-freezer-keluarga.jpg", is_seafood: false },
-  { id: "c_bumbu", slug: "bumbu-dapur", name: "Bumbu dapur", name_en: "Pantry & Condiments", description: "Kebutuhan dapur yang rutin Anda beli setiap minggu, dikirim dalam pengiriman yang sama.", description_en: "The kitchen staples you buy every week, in the same delivery.", sort: 7, icon: "bottle", image_url: "/images/site/cat-bumbu-dapur.jpg", is_seafood: false },
+  { id: "c_bumbu", slug: "bumbu-dapur", name: "Bumbu dapur", name_en: "Pantry & Condiments", description: "Kebutuhan dapur yang rutin Anda beli setiap minggu, diantar bersama pesanan Anda yang lain.", description_en: "The kitchen staples you buy every week, in the same delivery.", sort: 7, icon: "bottle", image_url: "/images/site/cat-bumbu-dapur.jpg", is_seafood: false },
 ];
 
 type V = Omit<Variant, "id" | "product_id" | "is_active" | "sort" | "label_en"> & { id?: string; label_en?: string };
@@ -69,11 +73,21 @@ type ProductSeed = Omit<Product, "variants" | "prep_options" | "is_active" | "so
   prep_options?: P[];
 };
 
+/** One fish at the lower bound of a "1–2 kg/ekor" grade, rounded up to the step (same rule as gradeMinimum in
+ *  orderRules.ts; kept here so this file stays importable by scripts/gen-seed.mts; test-rules checks they agree). */
+function gradeMin(label: string, unit: string, step: number): number | null {
+  const m = unit === "kg" ? label.match(/(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)\s*(kg|g)\s*\/\s*(ekor|fish)\b/i) : null;
+  if (!m) return null;
+  const lower = Number(m[1].replace(",", ".")) / (m[3].toLowerCase() === "g" ? 1000 : 1);
+  return Math.round(Math.ceil(lower / step - 1e-9) * step * 1000) / 1000;
+}
+
 function v(label: string, unit: Variant["unit"], price_retail: number, price_business: number, cost: number, opts: Partial<V> = {}): V {
   return {
     label,
     unit,
-    min_qty: opts.min_qty ?? (unit === "kg" ? 0.5 : 1),
+    // whole fish by the kilo: at least one fish at the lower bound of its size grade (gradeMinimum), else half a kilo
+    min_qty: opts.min_qty ?? gradeMin(label, unit, opts.step_qty ?? (unit === "kg" ? 0.5 : 1)) ?? (unit === "kg" ? 0.5 : 1),
     step_qty: opts.step_qty ?? (unit === "kg" ? 0.5 : 1),
     price_retail,
     price_business,
@@ -84,8 +98,8 @@ function v(label: string, unit: Variant["unit"], price_retail: number, price_bus
   };
 }
 
-const CHILLED = "Simpan pada suhu 0–4 °C, lalu masak dalam 24 jam atau segera bekukan.";
-const FROZEN = "Simpan pada suhu −18 °C. Cairkan di bagian bawah kulkas, bukan pada suhu ruang.";
+const CHILLED = "Simpan pada suhu 0–4 °C. Masak dalam 24 jam, atau segera bekukan.";
+const FROZEN = "Simpan pada suhu −18 °C. Cairkan di rak bawah kulkas, jangan pada suhu ruang.";
 const AMBIENT = "Simpan di tempat yang sejuk dan kering.";
 
 const productSeeds: ProductSeed[] = [
@@ -94,7 +108,7 @@ const productSeeds: ProductSeed[] = [
     id: "p_kakap", slug: "kakap-merah", category_id: "c_ikan", name: "Kakap Merah", name_en: "Malabar Snapper",
     scientific_name: "Lutjanus malabaricus", aliases: ["bambangan", "red snapper", "kakap"],
     description: "Kakap merah asli, bukan Red Bass yang kerap dijual dengan nama yang sama. Dagingnya putih dan padat, cocok dikukus, dibakar, atau digoreng.",
-    origin: "Muara Baru, didaratkan menjelang subuh", origin_en: "Muara Baru, landed at dawn", description_en: "The true red snapper, not the Red Bass often sold under that name. Firm white flesh for steaming, grilling or frying.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
+    origin: "Lelang subuh di Muara Baru", origin_en: "Muara Baru, landed at dawn", description_en: "The true red snapper, not the Red Bass often sold under that name. Firm white flesh for steaming, grilling or frying.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: true, icon: "fish",
     variants: [
       v("1–2 kg/ekor", "kg", 115000, 92000, 78000, { id: "v_kakap_l" }),
@@ -102,84 +116,85 @@ const productSeeds: ProductSeed[] = [
     ],
     prep_options: [
       { id: "pp_kakap_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi (sisik dan isi perut dibuang)", surcharge: 3000, note: null },
-      { id: "pp_kakap_fillet", label_en: "Fillet", note_en: "Yield ±45%; price per kg of whole fish", label: "Fillet", surcharge: 20000, note: "Hasil daging ±45%; harga dihitung per kg ikan utuh" },
-      { id: "pp_kakap_steak", label_en: "Cut into steaks", note_en: null, label: "Dipotong steak", surcharge: 8000, note: null },
+      { id: "pp_kakap_fillet", label_en: "Fillet", note_en: "Yield ±45%; price per kg of whole fish", label: "Fillet", surcharge: 20000, note: "Hasil daging ±45%. Harga dihitung per kg ikan utuh." },
+      { id: "pp_kakap_steak", label_en: "Cut into steaks", note_en: null, label: "Potong steak", surcharge: 8000, note: null },
+      { id: "pp_kakap_porsi", label_en: "Portioned fillet", note_en: "Yield ±40%; price per kg of whole fish. Portion weight from your spec card or the order note", label: "Fillet porsi", surcharge: 25000, note: "Hasil daging ±40%. Harga dihitung per kg ikan utuh. Berat per porsi mengikuti kartu spesifikasi Anda atau catatan pesanan." },
     ],
   },
   {
     id: "p_kerapu", slug: "kerapu", category_id: "c_ikan", name: "Kerapu", name_en: "Orange-spotted Grouper",
     scientific_name: "Epinephelus coioides", aliases: ["grouper", "kerapu lumpur", "kerapu macan"],
-    description: "Kerapu budidaya dengan pasokan yang stabil. Pilihan utama restoran untuk hidangan ikan kukus.",
+    description: "Kerapu budidaya dengan pasokan stabil. Banyak dipakai restoran untuk ikan kukus utuh.",
     origin: "Tambak Lampung dan Kepulauan Seribu, melalui Muara Baru", origin_en: "Lampung and Seribu Islands farms via Muara Baru", description_en: "Farmed grouper with a steady supply. The restaurant choice for steamed whole fish.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: true, icon: "fish",
     variants: [v("600–900 g/ekor", "kg", 165000, 135000, 118000, { id: "v_kerapu" })],
-    prep_options: [{ id: "pp_kerapu_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi", surcharge: 3000, note: null }],
+    prep_options: [{ id: "pp_kerapu_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi (sisik dan isi perut dibuang)", surcharge: 3000, note: null }, { id: "pp_kerapu_porsi", label_en: "Portioned fillet", note_en: "Yield ±40%; price per kg of whole fish. Portion weight from your spec card or the order note", label: "Fillet porsi", surcharge: 25000, note: "Hasil daging ±40%. Harga dihitung per kg ikan utuh. Berat per porsi mengikuti kartu spesifikasi Anda atau catatan pesanan." }],
   },
   {
     id: "p_kembung", slug: "kembung", category_id: "c_ikan", name: "Kembung", name_en: "Indian Mackerel",
     scientific_name: "Rastrelliger kanagurta", aliases: ["mackerel", "kembung banjar"],
-    description: "Ikan harian yang kaya omega-3. Andalan dapur rumah makan Padang dan warung.",
-    origin: "Muara Baru, didaratkan menjelang subuh", origin_en: "Muara Baru, landed at dawn", description_en: "The everyday fish, high in omega-3. Daily volume for Padang kitchens and warungs.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
+    description: "Ikan lauk harian yang kaya omega-3. Andalan dapur rumah makan Padang dan warung.",
+    origin: "Lelang subuh di Muara Baru", origin_en: "Muara Baru, landed at dawn", description_en: "The everyday fish, high in omega-3. Daily volume for Padang kitchens and warungs.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: false, icon: "fish",
     variants: [v("6–8 ekor/kg", "kg", 48000, 36000, 30000, { id: "v_kembung" })],
-    prep_options: [{ id: "pp_kembung_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi", surcharge: 3000, note: null }],
+    prep_options: [{ id: "pp_kembung_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi (sisik dan isi perut dibuang)", surcharge: 3000, note: null }],
   },
   {
     id: "p_tongkol", slug: "tongkol", category_id: "c_ikan", name: "Tongkol", name_en: "Mackerel Tuna",
     scientific_name: "Euthynnus affinis", aliases: ["tuna", "tongkol abu"],
     description: "Tongkol segar untuk balado, pindang, dan tongkol suwir.",
-    origin: "Muara Baru, didaratkan menjelang subuh", origin_en: "Muara Baru, landed at dawn", description_en: "Fresh mackerel tuna for balado, pindang and shredded dishes.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
+    origin: "Lelang subuh di Muara Baru", origin_en: "Muara Baru, landed at dawn", description_en: "Fresh mackerel tuna for balado, pindang and shredded dishes.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: false, icon: "fish",
     variants: [v("300–500 g/ekor", "kg", 42000, 33000, 28000, { id: "v_tongkol" })],
-    prep_options: [{ id: "pp_tongkol_steak", label_en: "Cut into steaks", note_en: null, label: "Dipotong steak", surcharge: 5000, note: null }],
+    prep_options: [{ id: "pp_tongkol_steak", label_en: "Cut into steaks", note_en: null, label: "Potong steak", surcharge: 5000, note: null }],
   },
   {
     id: "p_bandeng", slug: "bandeng", category_id: "c_ikan", name: "Bandeng", name_en: "Milkfish",
     scientific_name: "Chanos chanos", aliases: ["milkfish", "bandeng presto"],
-    description: "Bandeng dari tambak Lampung, dengan pilihan cabut duri untuk santapan keluarga.",
+    description: "Bandeng tambak Lampung. Tersedia pilihan Cabut duri, praktis untuk makan keluarga.",
     origin: "Tambak Lampung, melalui Muara Baru", origin_en: "Lampung ponds via Muara Baru", description_en: "Lampung pond milkfish, with a deboning option for families.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: false, icon: "fish",
     variants: [v("400–600 g/ekor", "kg", 45000, 35000, 29000, { id: "v_bandeng" })],
     prep_options: [
-      { id: "pp_bandeng_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi", surcharge: 3000, note: null },
-      { id: "pp_bandeng_duri", label_en: "Deboned", note_en: "Done at dawn, 1–2 hours", label: "Cabut duri", surcharge: 15000, note: "Dikerjakan subuh, memerlukan 1–2 jam" },
+      { id: "pp_bandeng_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi (sisik dan isi perut dibuang)", surcharge: 3000, note: null },
+      { id: "pp_bandeng_duri", label_en: "Deboned", note_en: "Done at dawn, 1–2 hours", label: "Cabut duri", surcharge: 15000, note: "Dikerjakan subuh, butuh 1–2 jam." },
     ],
   },
   {
     id: "p_baronang", slug: "baronang", category_id: "c_ikan", name: "Baronang", name_en: "Rabbitfish",
     scientific_name: "Siganus spp.", aliases: ["rabbitfish", "beronang"],
-    description: "Ikan bakar favorit restoran seafood. Dagingnya manis dan tidak amis.",
-    origin: "Muara Baru, didaratkan menjelang subuh", origin_en: "Muara Baru, landed at dawn", description_en: "The seafood restaurant grilling favourite: sweet flesh, never fishy.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
+    description: "Favorit restoran seafood untuk ikan bakar. Dagingnya manis dan tidak amis.",
+    origin: "Lelang subuh di Muara Baru", origin_en: "Muara Baru, landed at dawn", description_en: "The seafood restaurant grilling favourite: sweet flesh, never fishy.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: false, is_featured: false, icon: "fish",
     variants: [v("300–500 g/ekor", "kg", 60000, 48000, 40000, { id: "v_baronang" })],
-    prep_options: [{ id: "pp_baronang_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi", surcharge: 3000, note: null }],
+    prep_options: [{ id: "pp_baronang_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi (sisik dan isi perut dibuang)", surcharge: 3000, note: null }],
   },
   {
     id: "p_bawal", slug: "bawal-putih", category_id: "c_ikan", name: "Bawal Putih", name_en: "Silver Pomfret",
     scientific_name: "Pampus argenteus", aliases: ["pomfret", "bawal"],
     description: "Bawal putih pilihan untuk hidangan kukus khas Tionghoa-Indonesia.",
-    origin: "Muara Baru, didaratkan menjelang subuh", origin_en: "Muara Baru, landed at dawn", description_en: "Premium silver pomfret for Chinese-Indonesian steamed dishes.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
+    origin: "Lelang subuh di Muara Baru", origin_en: "Muara Baru, landed at dawn", description_en: "Premium silver pomfret for Chinese-Indonesian steamed dishes.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: false, icon: "fish",
     variants: [v("400–600 g/ekor", "kg", 150000, 125000, 105000, { id: "v_bawal" })],
-    prep_options: [{ id: "pp_bawal_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi", surcharge: 3000, note: null }],
+    prep_options: [{ id: "pp_bawal_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi (sisik dan isi perut dibuang)", surcharge: 3000, note: null }],
   },
   {
     id: "p_nila", slug: "nila-merah", category_id: "c_ikan", name: "Nila Merah", name_en: "Red Tilapia",
     scientific_name: "Oreochromis sp.", aliases: ["tilapia", "nila"],
-    description: "Nila budidaya Jawa Barat dengan ukuran seragam. Setelah difillet, aman dan mudah disantap anak-anak.",
+    description: "Nila budidaya Jawa Barat dengan ukuran seragam. Dalam bentuk fillet, aman dan mudah disantap anak-anak.",
     origin: "Kolam budidaya Sukabumi dan Indramayu", origin_en: "Sukabumi and Indramayu ponds", description_en: "West Java farmed tilapia, consistent sizing, child-friendly when filleted.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: false, icon: "fish",
     variants: [v("500–700 g/ekor", "kg", 42000, 35000, 29000, { id: "v_nila" })],
     prep_options: [
-      { id: "pp_nila_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi", surcharge: 3000, note: null },
-      { id: "pp_nila_fillet", label_en: "Skinless fillet", note_en: "Yield ±40%", label: "Fillet tanpa kulit", surcharge: 15000, note: "Hasil daging ±40%" },
+      { id: "pp_nila_siangi", label_en: "Gutted & scaled", note_en: null, label: "Disiangi (sisik dan isi perut dibuang)", surcharge: 3000, note: null },
+      { id: "pp_nila_fillet", label_en: "Skinless fillet", note_en: "Yield ±40%", label: "Fillet tanpa kulit", surcharge: 15000, note: "Hasil daging ±40%." },
     ],
   },
   // ---- Udang & cumi ----
   {
     id: "p_udang", slug: "udang-vaname", category_id: "c_udang", name: "Udang Vaname Segar", name_en: "Whiteleg Shrimp",
     scientific_name: "Litopenaeus vannamei", aliases: ["shrimp", "prawn", "udang putih", "vannamei"],
-    description: "Udang vaname dari tambak. Angka ukuran menunjukkan jumlah ekor per kilogram. Tanpa perendaman penambah berat.",
+    description: "Udang vaname tambak, dijual per kg. Angka ukurannya adalah isi per kg, yaitu jumlah ekor dalam 1 kg. Tidak direndam bahan penambah berat.",
     origin: "Tambak Lampung dan Indramayu", origin_en: "Lampung and Indramayu ponds", description_en: "Pond-raised vannamei, sold per kg (size = pieces per kg). No weight-adding soak.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: true, icon: "shrimp",
     variants: [
@@ -187,15 +202,15 @@ const productSeeds: ProductSeed[] = [
       v("60–70 ekor/kg", "kg", 105000, 88000, 76000, { id: "v_udang_60", label_en: "Size 60–70" }),
     ],
     prep_options: [
-      { id: "pp_udang_kupas", label_en: "Peeled", note_en: "Weighed before peeling", label: "Dikupas", surcharge: 12000, note: "Ditimbang sebelum dikupas" },
-      { id: "pp_udang_pd", label_en: "Peeled & deveined (PD)", note_en: null, label: "Dikupas dan dibelah punggung", surcharge: 15000, note: null },
+      { id: "pp_udang_kupas", label_en: "Peeled", note_en: "Weighed before peeling", label: "Kupas", surcharge: 12000, note: "Ditimbang sebelum dikupas." },
+      { id: "pp_udang_pd", label_en: "Peeled & deveined (PD)", note_en: null, label: "Kupas, belah punggung", surcharge: 15000, note: null },
     ],
   },
   {
     id: "p_cumi", slug: "cumi-segar", category_id: "c_udang", name: "Cumi Segar", name_en: "Squid",
     scientific_name: "Loligo spp.", aliases: ["squid", "sotong", "cumi-cumi"],
-    description: "Cumi segar dari lelang subuh, dapat dibersihkan dan dipotong cincin sesuai pesanan.",
-    origin: "Muara Baru, didaratkan menjelang subuh", origin_en: "Muara Baru, landed at dawn", description_en: "Fresh squid from the dawn auction; can be cleaned and cut into rings.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
+    description: "Cumi segar dari lelang subuh. Bisa kami bersihkan dan potong cincin sesuai pesanan.",
+    origin: "Lelang subuh di Muara Baru", origin_en: "Muara Baru, landed at dawn", description_en: "Fresh squid from the dawn auction; can be cleaned and cut into rings.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: true, icon: "squid",
     variants: [v("8–12 ekor/kg", "kg", 95000, 78000, 66000, { id: "v_cumi" })],
     prep_options: [
@@ -207,7 +222,7 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_udang_beku", slug: "udang-kupas-beku", category_id: "c_beku", name: "Udang Vaname Kupas Belah Punggung Beku", name_en: "Peeled & Deveined Shrimp",
     scientific_name: "Litopenaeus vannamei", aliases: ["udang beku", "frozen shrimp", "pd shrimp"],
-    description: "Udang kupas belah punggung, dibekukan per ekor (IQF), siap ditumis. Andalan persediaan freezer di rumah.",
+    description: "Udang kupas belah punggung, dibekukan per ekor (IQF) dan siap ditumis. Andalan persediaan freezer di rumah.",
     origin: "Gudang pendingin di Lampung", origin_en: "Lampung cold storage", description_en: "Peeled, deveined, IQF shrimp ready to stir-fry. The household freezer staple.", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
     available_today: true, is_featured: true, icon: "shrimp",
     variants: [v("500 g", "pack", 72000, 62000, 54000, { id: "v_udang_beku", stock_qty: 40 })],
@@ -223,7 +238,7 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_tuna", slug: "tuna-saku", category_id: "c_beku", name: "Tuna Saku Beku", name_en: "Yellowfin Tuna Saku",
     scientific_name: "Thunnus albacares", aliases: ["tuna", "saku", "tuna loin"],
-    description: "Tuna saku berkualitas sashimi, layak disajikan mentah setelah dicairkan dengan benar.",
+    description: "Tuna sirip kuning potongan saku, mutu sashimi. Bisa disajikan mentah bila dicairkan dengan benar.",
     origin: "Bitung, melalui distributor di Jakarta", origin_en: "Bitung, via Jakarta distributor", description_en: "Tuna saku, sashimi-ready when thawed correctly.", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "fillet",
     variants: [v("250 g", "pack", 58000, 48000, 40000, { id: "v_tuna", stock_qty: 25 })],
@@ -239,8 +254,8 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_tenggiri", slug: "tenggiri-steak", category_id: "c_beku", name: "Tenggiri Steak Beku", name_en: "Spanish Mackerel Steak",
     scientific_name: "Scomberomorus commerson", aliases: ["tenggiri", "mackerel steak"],
-    description: "Steak tenggiri untuk dibakar atau digoreng, juga cocok sebagai bahan pempek dan otak-otak.",
-    origin: "Muara Baru, dibekukan dalam 4 jam setelah dipilih", origin_en: "Muara Baru, frozen within 4 hours", description_en: "Spanish mackerel steaks for grilling and frying, or for pempek and otak-otak.", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
+    description: "Steak tenggiri untuk dibakar atau digoreng. Cocok juga untuk bahan pempek dan otak-otak.",
+    origin: "Lelang subuh di Muara Baru, dibekukan dalam 4 jam setelah dipilih", origin_en: "Muara Baru, frozen within 4 hours", description_en: "Spanish mackerel steaks for grilling and frying, or for pempek and otak-otak.", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "fillet",
     variants: [v("500 g", "pack", 75000, 62000, 53000, { id: "v_tenggiri", stock_qty: 18 })],
   },
@@ -248,7 +263,7 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_sayap", slug: "sayap-ayam-beku", category_id: "c_ayam", name: "Sayap Ayam Beku", name_en: "Chicken Wings",
     scientific_name: null, aliases: ["wings", "chicken wing"],
-    description: "Sayap ayam dari rumah potong bersertifikat halal dan ber-NKV, dibekukan dalam kondisi segar.",
+    description: "Sayap ayam dari rumah potong bersertifikat halal dan ber-NKV, dibekukan selagi segar.",
     origin: "Rumah potong bersertifikat halal di Jawa Barat", origin_en: "Halal-certified slaughterhouse, West Java", description_en: "Chicken wings from a halal-certified, NKV-registered slaughterhouse, frozen fresh.", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "chicken",
     variants: [v("1 kg", "pack", 46000, 40000, 36000, { id: "v_sayap", stock_qty: 40 })],
@@ -272,7 +287,7 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_ayam_segar", slug: "ayam-potong-segar", category_id: "c_ayam", name: "Ayam Potong Segar", name_en: "Fresh Chicken, cut",
     scientific_name: null, aliases: ["ayam segar", "ayam potong 8", "broiler"],
-    description: "Ayam broiler segar dari rumah potong bersertifikat halal, dipotong 8 atau 12. Khusus akun bisnis; harga mengikuti acuan pasar mingguan.",
+    description: "Ayam broiler segar dari rumah potong bersertifikat halal, dipotong 8 atau 12. Khusus akun bisnis, dengan harga yang mengikuti acuan pasar mingguan.",
     origin: "Rumah potong bersertifikat halal di Bogor", origin_en: "Halal-certified slaughterhouse, Bogor", description_en: "Fresh broiler cut into 8 or 12 from a halal-certified slaughterhouse. Business accounts only; priced to the weekly market index.", storage_class: "chilled", storage_note: "Simpan pada suhu 0–4 °C. Dikemas terpisah dari ikan.", is_catch_weight: true,
     available_today: true, is_featured: false, icon: "chicken",
     variants: [
@@ -300,7 +315,7 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_bakso", slug: "bakso-ikan", category_id: "c_olahan", name: "Bakso Ikan", name_en: "Fish Balls",
     scientific_name: null, aliases: ["fish ball", "baso ikan"],
-    description: "Bakso ikan yang kenyal untuk sup, tom yam, dan suki.",
+    description: "Bakso ikan kenyal untuk sup, tom yam, dan suki.",
     origin: "Distributor resmi", origin_en: "Authorised distributor", description_en: "Springy fish balls for soups, tom yum and steamboat.", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "box",
     variants: [v("500 g", "pack", 35000, 30000, 25000, { id: "v_bakso", stock_qty: 30 })],
@@ -308,7 +323,7 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_otak", slug: "otak-otak", category_id: "c_olahan", name: "Otak-otak Tenggiri", name_en: "Grilled Fish Cake",
     scientific_name: null, aliases: ["otak otak", "otak-otak bakar"],
-    description: "Otak-otak tenggiri beku, cukup dibakar atau dikukus selama 10 menit.",
+    description: "Otak-otak tenggiri beku. Cukup dibakar atau dikukus selama 10 menit.",
     origin: "Produsen UMKM bersertifikat P-IRT", origin_en: "P-IRT-certified small producer", description_en: "Frozen Spanish-mackerel otak-otak; grill or steam for 10 minutes.", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "box",
     variants: [v("10 buah", "pack", 28000, 24000, 20000, { id: "v_otak", stock_qty: 24, label_en: "10 pcs" })],
@@ -318,7 +333,7 @@ const productSeeds: ProductSeed[] = [
     id: "p_telur", slug: "telur-ayam", category_id: "c_telur", name: "Telur Ayam Negeri", name_en: "Chicken Eggs",
     scientific_name: null, aliases: ["telur", "egg", "telor"],
     description: "Telur segar dari peternakan di Blitar dan Bogor, tiba di gudang kami dua kali seminggu.",
-    origin: "Peternakan di Blitar dan Bogor", origin_en: "Blitar and Bogor farms", description_en: "Fresh eggs from Blitar and Bogor farms, delivered to our store twice a week.", storage_class: "ambient", storage_note: "Simpan di tempat sejuk, gunakan dalam 2 minggu.", is_catch_weight: false,
+    origin: "Peternakan di Blitar dan Bogor", origin_en: "Blitar and Bogor farms", description_en: "Fresh eggs from Blitar and Bogor farms, delivered to our store twice a week.", storage_class: "ambient", storage_note: "Simpan di tempat sejuk. Gunakan dalam 2 minggu.", is_catch_weight: false,
     available_today: true, is_featured: false, icon: "egg",
     variants: [
       v("Rak isi 30 butir", "tray", 58000, 52000, 48000, { id: "v_telur_tray", stock_qty: 30, label_en: "Tray of 30" }),
@@ -329,7 +344,7 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_minyak", slug: "minyak-goreng", category_id: "c_bumbu", name: "Minyak Goreng", name_en: "Cooking Oil",
     scientific_name: null, aliases: ["minyak", "oil"],
-    description: "Minyak goreng sawit dalam kemasan, merek nasional.",
+    description: "Minyak goreng sawit kemasan dari merek nasional.",
     origin: "Distributor resmi", origin_en: "FMCG distributor", description_en: "Packaged palm cooking oil, national brand.", storage_class: "ambient", storage_note: AMBIENT, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "bottle",
     variants: [
@@ -359,15 +374,15 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_bawang", slug: "bawang-putih-kupas", category_id: "c_bumbu", name: "Bawang Putih Kupas", name_en: "Peeled Garlic",
     scientific_name: null, aliases: ["garlic", "bawang"],
-    description: "Bawang putih kupas yang menghemat sekitar 30 menit pekerjaan dapur setiap hari.",
-    origin: "Pasar Induk Kramat Jati", origin_en: "Kramat Jati wholesale market", description_en: "Peeled garlic: saves 30 minutes of kitchen work every day.", storage_class: "chilled", storage_note: "Simpan pada suhu 0–4 °C; gunakan dalam 5 hari.", is_catch_weight: false,
+    description: "Bawang putih yang sudah dikupas. Menghemat sekitar 30 menit kerja dapur setiap hari.",
+    origin: "Pasar Induk Kramat Jati", origin_en: "Kramat Jati wholesale market", description_en: "Peeled garlic: saves 30 minutes of kitchen work every day.", storage_class: "chilled", storage_note: "Simpan pada suhu 0–4 °C. Gunakan dalam 5 hari.", is_catch_weight: false,
     available_today: true, is_featured: false, icon: "bottle",
     variants: [v("500 g", "pack", 32000, 26000, 22000, { id: "v_bawang", stock_qty: 20 })],
   },
   {
     id: "p_tepung", slug: "tepung-bumbu", category_id: "c_bumbu", name: "Tepung Bumbu Serbaguna", name_en: "Seasoned Flour",
     scientific_name: null, aliases: ["tepung", "flour", "tepung crispy"],
-    description: "Tepung bumbu untuk ayam dan seafood goreng tepung yang renyah.",
+    description: "Tepung bumbu untuk ayam dan seafood goreng yang renyah.",
     origin: "Distributor resmi", origin_en: "FMCG distributor", description_en: "Seasoned flour for crispy fried chicken and seafood.", storage_class: "ambient", storage_note: AMBIENT, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "bottle",
     variants: [v("1 kg", "pack", 24000, 21000, 18000, { id: "v_tepung", stock_qty: 20 })],
@@ -376,7 +391,7 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_box_keluarga", slug: "kotak-freezer-keluarga", category_id: "c_paket", name: "Kotak Freezer Keluarga", name_en: "Family Freezer Box",
     scientific_name: null, aliases: ["paket", "bundle", "freezer box", "kotak hemat"],
-    description: "Udang kupas belah punggung 500 g, fillet dori 1 kg, nugget ayam 500 g, dan sayap ayam 1 kg. Persediaan protein keluarga untuk seminggu, Rp9.000 lebih hemat daripada membeli satuan.",
+    description: "Udang kupas belah punggung 500 g, fillet dori 1 kg, nugget ayam 500 g, dan sayap ayam 1 kg. Cukup untuk lauk keluarga selama seminggu, dan Rp9.000 lebih hemat daripada membeli satuan.",
     description_en: "Peeled & deveined shrimp 500 g, dori fillet 1 kg, chicken nuggets 500 g and chicken wings 1 kg. A week of family protein, Rp9,000 below buying separately.",
     origin: "Dikemas di ruang pengemasan kami", origin_en: "Packed at our packing table", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
     available_today: true, is_featured: true, icon: "box",
@@ -385,7 +400,7 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_box_seafood", slug: "kotak-seafood-weekend", category_id: "c_paket", name: "Kotak Seafood Akhir Pekan", name_en: "Weekend Seafood Box",
     scientific_name: null, aliases: ["paket", "bundle", "salmon box", "kotak seafood"],
-    description: "Fillet salmon 2 × 200 g, tuna saku 250 g, dan udang kupas belah punggung 500 g. Cukup untuk dua makan malam istimewa dan satu tumisan cepat, Rp21.000 lebih hemat daripada membeli satuan.",
+    description: "Fillet salmon 2 × 200 g, tuna saku 250 g, dan udang kupas belah punggung 500 g. Cukup untuk dua makan malam istimewa dan satu tumisan cepat. Rp21.000 lebih hemat daripada membeli satuan.",
     description_en: "Salmon fillet 2 × 200 g, tuna saku 250 g and peeled & deveined shrimp 500 g. Two special dinners and one quick stir-fry, Rp21,000 below buying separately.",
     origin: "Dikemas di ruang pengemasan kami", origin_en: "Packed at our packing table", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
     available_today: true, is_featured: true, icon: "box",
@@ -394,9 +409,9 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_box_pilihan", slug: "kotak-pilihan-pedagang", category_id: "c_paket", name: "Kotak Pilihan Pedagang", name_en: "Trader's Pick Box",
     scientific_name: null, aliases: ["paket", "kotak pilihan", "pilihan minggu ini", "trader's pick", "langganan"],
-    description: "Isinya kami pilih sendiri di lelang Muara Baru setiap minggu: dua sampai empat jenis ikan dan seafood yang paling bagus minggu itu, disiangi dan siap masak. Isi minggu ini tertulis di halaman ini; paling cocok dijadikan kotak mingguan.",
+    description: "Setiap minggu kami memilih sendiri isinya di lelang subuh di Muara Baru: dua sampai empat jenis ikan dan seafood yang sedang bagus minggu itu, sudah disiangi dan siap masak. Isi minggu ini tertulis di halaman ini. Paling cocok dipesan sebagai kotak mingguan.",
     description_en: "We choose the contents ourselves at the Muara Baru auction every week: two to four kinds of fish and seafood at their best that week, cleaned and ready to cook. This week's contents are listed on this page; best taken as a weekly box.",
-    origin: "Lelang Muara Baru, dipilih setiap minggu", origin_en: "Muara Baru auction, chosen every week", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: false,
+    origin: "Lelang subuh di Muara Baru, dipilih setiap minggu", origin_en: "Muara Baru auction, chosen every week", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "box", curated: true,
     variants: [
       v("Kecil, ±1,5 kg untuk 2–3 orang", "box", 199000, 199000, 160000, { id: "v_box_pilihan_s", stock_qty: 15, label_en: "Small, ±1.5 kg for 2–3 people" }),
@@ -407,9 +422,9 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_ty_bakar", slug: "paket-bakar-malam-tahun-baru", category_id: "c_paket", name: "Paket Bakar Malam Tahun Baru", name_en: "New Year's Eve Grill Box",
     scientific_name: null, aliases: ["tahun baru", "malam tahun baru", "bakar-bakar", "paket bakar", "new year"],
-    description: "Untuk bakar-bakar malam tahun baru: ikan utuh (kakap merah atau baronang) yang sudah disiangi dan dibelah, udang windu besar, dan cumi, lengkap dengan sambal dan bumbu oles. Kami membelinya di lelang subuh sesuai jumlah pesanan, menjelang tanggal kirim.",
+    description: "Untuk bakar-bakar malam tahun baru: ikan utuh (kakap merah atau baronang) yang sudah disiangi dan dibelah, udang windu besar, cumi, sambal, dan bumbu oles. Kami membeli isinya di lelang subuh sesuai jumlah pesanan, menjelang tanggal kirim.",
     description_en: "For a New Year's Eve grill: whole fish (red snapper or rabbitfish) cleaned and butterflied, large tiger prawns and squid, with sambal and a basting paste. We buy it at the dawn auction to the number of orders, just before delivery.",
-    origin: "Lelang Muara Baru, dibeli sesuai pesanan", origin_en: "Muara Baru auction, bought to order", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: false,
+    origin: "Lelang subuh di Muara Baru, dibeli sesuai pesanan", origin_en: "Muara Baru auction, bought to order", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "box", campaign_id: "cm_tahun_baru",
     variants: [
       v("Untuk 4–6 orang, ±2,5 kg", "box", 549000, 549000, 430000, { id: "v_ty_bakar_s", stock_qty: 40, label_en: "For 4–6 people, ±2.5 kg" }),
@@ -419,18 +434,38 @@ const productSeeds: ProductSeed[] = [
   {
     id: "p_ty_udang", slug: "udang-windu-jumbo-tahun-baru", category_id: "c_paket", name: "Udang Windu Jumbo untuk Bakar", name_en: "Jumbo Tiger Prawns for the Grill",
     scientific_name: "Penaeus monodon", aliases: ["udang jumbo", "udang bakar", "tahun baru", "tiger prawn"],
-    description: "Udang windu ukuran jumbo, 10–15 ekor per kg, dengan kepala dan kulit, siap dibakar atau dibuat udang saus mentega. Harga tetap per kemasan 1 kg.",
+    description: "Udang windu jumbo isi 10–15 ekor/kg, utuh dengan kepala dan kulit. Siap dibakar atau dimasak saus mentega. Harga tetap per kemasan 1 kg.",
     description_en: "Jumbo tiger prawns, 10–15 per kg, head and shell on, ready for the grill or butter-garlic prawns. Fixed price per 1 kg pack.",
     origin: "Tambak Jawa Timur, melalui agen tetap", origin_en: "East Java farms via regular agents", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "shrimp", campaign_id: "cm_tahun_baru",
     variants: [v("1 kg, 10–15 ekor", "pack", 285000, 285000, 225000, { id: "v_ty_udang", stock_qty: 30, label_en: "1 kg, 10–15 prawns" })],
+  },
+  // Chinese New Year (campaign cm_imlek, switched off until the owner confirms the dates): whole fish for the reunion
+  // dinner, sold at a fixed price per fish so it can be paid in advance.
+  {
+    id: "p_imlek_bandeng", slug: "bandeng-imlek", category_id: "c_paket", name: "Bandeng Imlek, Ekor Besar", name_en: "Chinese New Year Milkfish, Large",
+    scientific_name: "Chanos chanos", aliases: ["bandeng imlek", "imlek", "sincia", "chinese new year", "bandeng besar"],
+    description: "Bandeng besar 1–1,5 kg/ekor untuk makan malam Imlek, sudah disiangi. Kami memilihnya satu per satu dan mengantarnya dingin sehari sebelum Imlek. Harga tetap per ekor, bayar di muka.",
+    description_en: "A large milkfish for the Chinese New Year reunion dinner, 1–1.5 kg each, gutted and cleaned. Chosen one by one and delivered cold the day before the New Year. Fixed price per fish, paid in advance.",
+    origin: "Tambak Lampung dan Jawa Barat, dipilih sesuai pesanan", origin_en: "Lampung and West Java ponds, chosen to order", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: false,
+    available_today: true, is_featured: false, icon: "fish", campaign_id: "cm_imlek",
+    variants: [v("1 ekor, 1–1,5 kg, disiangi", "pcs", 95000, 95000, 68000, { id: "v_imlek_bandeng", stock_qty: 80, label_en: "1 fish, 1–1.5 kg, gutted" })],
+  },
+  {
+    id: "p_imlek_kerapu", slug: "kerapu-utuh-imlek", category_id: "c_paket", name: "Kerapu Utuh untuk Dikukus", name_en: "Whole Grouper for Steaming",
+    scientific_name: "Epinephelus coioides", aliases: ["kerapu imlek", "imlek", "ikan kukus", "steamed fish", "grouper"],
+    description: "Kerapu utuh 700–900 g, sudah disiangi dan siap dikukus untuk Imlek. Harga tetap per ekor, bayar di muka. Diantar dingin sehari sebelum Imlek.",
+    description_en: "Whole grouper, 700–900 g, gutted and ready to steam for Chinese New Year. Fixed price per fish, paid in advance, delivered cold the day before.",
+    origin: "Tambak Lampung dan Kepulauan Seribu, melalui Muara Baru", origin_en: "Lampung and Seribu Islands farms via Muara Baru", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: false,
+    available_today: true, is_featured: false, icon: "fish", campaign_id: "cm_imlek",
+    variants: [v("1 ekor, 700–900 g, disiangi", "pcs", 149000, 149000, 108000, { id: "v_imlek_kerapu", stock_qty: 40, label_en: "1 fish, 700–900 g, gutted" })],
   },
   // Corporate gifts for Lebaran (campaign cm_lebaran, switched off until the owner confirms the dates). Companies order
   // it for many recipients at once from their account (Kirim hadiah ke banyak penerima).
   {
     id: "p_hadiah_lebaran", slug: "kotak-hadiah-lebaran", category_id: "c_paket", name: "Kotak Hadiah Lebaran", name_en: "Eid Gift Box",
     scientific_name: null, aliases: ["hadiah lebaran", "parsel lebaran", "parcel", "hampers", "kado lebaran", "gift box", "lebaran"],
-    description: "Hampers beku untuk rekan kerja, klien dan keluarga: fillet salmon, udang windu besar dan sambal bawang, dikemas dalam kotak berinsulasi dengan kartu ucapan. Diantar beku langsung ke setiap penerima di Jakarta dan Tangerang.",
+    description: "Hampers beku untuk rekan kerja, klien, dan keluarga: fillet salmon, udang windu besar, dan sambal bawang dalam kotak berinsulasi, lengkap dengan kartu ucapan. Kami antar beku langsung ke setiap penerima di Jakarta dan Tangerang.",
     description_en: "A frozen hamper for colleagues, clients and family: salmon fillet, large tiger prawns and shallot sambal in an insulated box with a greeting card. Delivered frozen to each recipient in Jakarta and Tangerang.",
     origin: "Dikemas di Dipasaria sesuai pesanan", origin_en: "Packed to order at Dipasaria", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "box", campaign_id: "cm_lebaran",
@@ -452,7 +487,7 @@ const moreSeeds: ProductSeed[] = [
     origin: "Tambak Lampung dan Situbondo, melalui agen tetap", origin_en: "Lampung and Situbondo farms via regular agents", description_en: "Farmed barramundi with thick white flesh and a mild flavour, for pan-fried fillets, grilled steaks or fish soup.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: true, icon: "fish",
     variants: [v("1–2 kg/ekor", "kg", 105000, 88000, 75000, { id: "v_kputih_l" }), v("600–900 g/ekor", "kg", 92000, 78000, 66000, { id: "v_kputih_s" })],
-    prep_options: [SIANGI("pp_kputih_siangi"), { id: "pp_kputih_fillet", label_en: "Fillet", note_en: "Yield ±45%; price per kg of whole fish", label: "Fillet", surcharge: 20000, note: "Hasil daging ±45%; harga dihitung per kg ikan utuh" }, { id: "pp_kputih_steak", label_en: "Cut into steaks", note_en: null, label: "Dipotong steak", surcharge: 8000, note: null }],
+    prep_options: [SIANGI("pp_kputih_siangi"), { id: "pp_kputih_fillet", label_en: "Fillet", note_en: "Yield ±45%; price per kg of whole fish", label: "Fillet", surcharge: 20000, note: "Hasil daging ±45%. Harga dihitung per kg ikan utuh." }, { id: "pp_kputih_steak", label_en: "Cut into steaks", note_en: null, label: "Potong steak", surcharge: 8000, note: null }, { id: "pp_kputih_porsi", label_en: "Portioned fillet", note_en: "Yield ±40%; price per kg of whole fish. Portion weight from your spec card or the order note", label: "Fillet porsi", surcharge: 25000, note: "Hasil daging ±40%. Harga dihitung per kg ikan utuh. Berat per porsi mengikuti kartu spesifikasi Anda atau catatan pesanan." }],
   },
   {
     id: "p_tenggiri_utuh", slug: "tenggiri-utuh", category_id: "c_ikan", name: "Tenggiri Utuh", name_en: "Spanish Mackerel",
@@ -461,22 +496,22 @@ const moreSeeds: ProductSeed[] = [
     origin: "Laut Jawa dan Natuna, didaratkan di Muara Baru", origin_en: "Java Sea and Natuna, landed at Muara Baru", description_en: "Whole Spanish mackerel with firm, savoury flesh for fried steaks, pempek or home-made otak-otak.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: false, icon: "fish",
     variants: [v("3–5 kg/ekor", "kg", 125000, 105000, 90000, { id: "v_tutuh" })],
-    prep_options: [SIANGI("pp_tutuh_siangi"), { id: "pp_tutuh_steak", label_en: "Cut into steaks", note_en: null, label: "Dipotong steak", surcharge: 5000, note: null }, { id: "pp_tutuh_fillet", label_en: "Fillet (for pempek)", note_en: "Yield ±55%", label: "Fillet (untuk pempek)", surcharge: 20000, note: "Hasil daging ±55%" }],
+    prep_options: [SIANGI("pp_tutuh_siangi"), { id: "pp_tutuh_steak", label_en: "Cut into steaks", note_en: null, label: "Potong steak", surcharge: 5000, note: null }, { id: "pp_tutuh_fillet", label_en: "Fillet (for pempek)", note_en: "Yield ±55%", label: "Fillet (untuk pempek)", surcharge: 20000, note: "Hasil daging ±55%." }],
   },
   {
     id: "p_kuwe", slug: "ikan-kuwe", category_id: "c_ikan", name: "Kuwe", name_en: "Giant Trevally",
     scientific_name: "Caranx ignobilis", aliases: ["kuwe", "trevally", "GT", "ikan kue"],
     description: "Kuwe berdaging tebal dan padat, favorit untuk ikan bakar dan sup asam pedas.",
-    origin: "Muara Baru, didaratkan menjelang subuh", origin_en: "Muara Baru, landed at dawn", description_en: "Thick, firm trevally, a favourite for grilling and hot-and-sour soup.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
+    origin: "Lelang subuh di Muara Baru", origin_en: "Muara Baru, landed at dawn", description_en: "Thick, firm trevally, a favourite for grilling and hot-and-sour soup.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: false, icon: "fish",
     variants: [v("1–2 kg/ekor", "kg", 85000, 72000, 60000, { id: "v_kuwe" })],
-    prep_options: [SIANGI("pp_kuwe_siangi"), { id: "pp_kuwe_steak", label_en: "Cut into steaks", note_en: null, label: "Dipotong steak", surcharge: 6000, note: null }],
+    prep_options: [SIANGI("pp_kuwe_siangi"), { id: "pp_kuwe_steak", label_en: "Cut into steaks", note_en: null, label: "Potong steak", surcharge: 6000, note: null }],
   },
   {
     id: "p_selar", slug: "selar", category_id: "c_ikan", name: "Selar Kuning", name_en: "Yellowstripe Scad",
     scientific_name: "Selaroides leptolepis", aliases: ["selar", "scad", "ikan selar"],
     description: "Selar kuning ukuran kecil, gurih digoreng kering atau dimasak balado. Pilihan hemat untuk lauk harian.",
-    origin: "Muara Baru, didaratkan menjelang subuh", origin_en: "Muara Baru, landed at dawn", description_en: "Small yellowstripe scad, crisp when fried or cooked balado. An economical everyday choice.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
+    origin: "Lelang subuh di Muara Baru", origin_en: "Muara Baru, landed at dawn", description_en: "Small yellowstripe scad, crisp when fried or cooked balado. An economical everyday choice.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: false, icon: "fish",
     variants: [v("15–20 ekor/kg", "kg", 48000, 40000, 34000, { id: "v_selar" })],
     prep_options: [SIANGI("pp_selar_siangi")],
@@ -489,13 +524,13 @@ const moreSeeds: ProductSeed[] = [
     origin: "Tambak tradisional Sidoarjo dan Lampung", origin_en: "Traditional ponds, Sidoarjo and Lampung", description_en: "Pond-raised tiger prawns with thick, sweet flesh, large enough for grilling and saus Padang.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: true, icon: "shrimp",
     variants: [v("20–25 ekor/kg", "kg", 175000, 150000, 130000, { id: "v_windu_20", label_en: "Size 20–25" }), v("30–40 ekor/kg", "kg", 150000, 128000, 110000, { id: "v_windu_30", label_en: "Size 30–40" })],
-    prep_options: [{ id: "pp_windu_kupas", label_en: "Peeled, tail on", note_en: "Weighed before peeling", label: "Dikupas, ekor disisakan", surcharge: 15000, note: "Ditimbang sebelum dikupas" }, { id: "pp_windu_belah", label_en: "Butterflied for grilling", note_en: null, label: "Dibelah untuk dibakar", surcharge: 10000, note: null }],
+    prep_options: [{ id: "pp_windu_kupas", label_en: "Peeled, tail on", note_en: "Weighed before peeling", label: "Kupas, ekor disisakan", surcharge: 15000, note: "Ditimbang sebelum dikupas." }, { id: "pp_windu_belah", label_en: "Butterflied for grilling", note_en: null, label: "Belah untuk dibakar", surcharge: 10000, note: null }],
   },
   {
     id: "p_kepiting", slug: "kepiting-bakau", category_id: "c_udang", name: "Kepiting Bakau", name_en: "Mud Crab",
     scientific_name: "Scylla serrata", aliases: ["kepiting", "mud crab", "crab"],
-    description: "Kepiting bakau dikirim hidup, dengan capit diikat. Daging manis untuk kepiting saus Padang, lada hitam, atau asam manis.",
-    origin: "Pengepul tetap di Muara Angke dan Kalimantan Utara", origin_en: "Regular traders, Muara Angke and North Kalimantan", description_en: "Live mud crab with tied claws; sweet meat for saus Padang, black pepper or sweet-and-sour crab.", storage_class: "chilled", storage_note: "Dikirim hidup. Simpan di tempat sejuk dan lembap, lalu masak pada hari yang sama.", storage_note_en: "Delivered live. Keep cool and damp, and cook the same day.", is_catch_weight: true,
+    description: "Kepiting bakau dikirim hidup dengan capit terikat. Dagingnya manis, cocok untuk kepiting saus Padang, lada hitam, atau asam manis.",
+    origin: "Pengepul tetap di Muara Angke dan Kalimantan Utara", origin_en: "Regular traders, Muara Angke and North Kalimantan", description_en: "Live mud crab with tied claws; sweet meat for saus Padang, black pepper or sweet-and-sour crab.", storage_class: "chilled", storage_note: "Dikirim hidup. Simpan di tempat yang sejuk dan lembap, lalu masak pada hari yang sama.", storage_note_en: "Delivered live. Keep cool and damp, and cook the same day.", is_catch_weight: true,
     available_today: true, is_featured: false, icon: "shrimp",
     variants: [v("300–500 g/ekor", "kg", 165000, 145000, 125000, { id: "v_kepiting" })],
     prep_options: [{ id: "pp_kepiting_potong", label_en: "Cleaned and cut", note_en: null, label: "Dibersihkan dan dipotong", surcharge: 10000, note: null }],
@@ -512,7 +547,7 @@ const moreSeeds: ProductSeed[] = [
     id: "p_sotong", slug: "sotong", category_id: "c_udang", name: "Sotong", name_en: "Cuttlefish",
     scientific_name: "Sepia pharaonis", aliases: ["sotong", "cuttlefish", "cumi sotong"],
     description: "Sotong berdaging tebal dan kenyal, cocok untuk sotong bakar, goreng tepung, atau dimasak hitam dengan tintanya.",
-    origin: "Muara Baru, didaratkan menjelang subuh", origin_en: "Muara Baru, landed at dawn", description_en: "Thick, tender cuttlefish for grilling, battering, or cooking black in its own ink.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
+    origin: "Lelang subuh di Muara Baru", origin_en: "Muara Baru, landed at dawn", description_en: "Thick, tender cuttlefish for grilling, battering, or cooking black in its own ink.", storage_class: "chilled", storage_note: CHILLED, is_catch_weight: true,
     available_today: true, is_featured: false, icon: "squid",
     variants: [v("2–4 ekor/kg", "kg", 95000, 80000, 68000, { id: "v_sotong" })],
     prep_options: [{ id: "pp_sotong_bersih", label_en: "Cleaned (ink and bone removed)", note_en: null, label: "Dibersihkan (tinta dan tulang dibuang)", surcharge: 6000, note: null }, { id: "pp_sotong_tinta", label_en: "Cleaned, ink kept separately", note_en: null, label: "Dibersihkan, tinta disimpan terpisah", surcharge: 6000, note: null }],
@@ -521,7 +556,7 @@ const moreSeeds: ProductSeed[] = [
   {
     id: "p_cumi_ring", slug: "cumi-ring-beku", category_id: "c_beku", name: "Cumi Ring Beku", name_en: "Frozen Squid Rings",
     scientific_name: "Loligo spp.", aliases: ["calamari", "cumi ring", "cumi goreng tepung"],
-    description: "Cumi yang sudah dibersihkan dan dipotong cincin, dibekukan cepat per potong. Siap digoreng tepung atau ditumis.",
+    description: "Cumi yang sudah dibersihkan dan dipotong cincin, dibekukan per potong (IQF). Siap digoreng tepung atau ditumis.",
     origin: "Pengolah bersertifikat SKP/HACCP di Jawa Timur", origin_en: "SKP/HACCP-certified processor, East Java", description_en: "Cleaned squid cut into rings and individually quick-frozen, ready to batter or stir-fry.", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "squid",
     variants: [v("500 g", "pack", 58000, 50000, 42000, { id: "v_cumi_ring", stock_qty: 30 })],
@@ -530,7 +565,7 @@ const moreSeeds: ProductSeed[] = [
     id: "p_fillet_kakap", slug: "fillet-kakap-beku", category_id: "c_beku", name: "Fillet Kakap Merah Beku", name_en: "Frozen Red Snapper Fillet",
     scientific_name: "Lutjanus malabaricus", aliases: ["fillet kakap", "snapper fillet", "kakap fillet"],
     description: "Fillet kakap merah berkulit tanpa duri, dibekukan per potong (IQF). Porsi seragam untuk menu restoran dan makan malam keluarga.",
-    origin: "Diolah dari lelang Muara Baru, dibekukan dalam 4 jam", origin_en: "Cut from the Muara Baru auction, frozen within 4 hours", description_en: "Skin-on, boneless red snapper fillets, individually quick-frozen. Uniform portions for restaurant menus and family dinners.", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
+    origin: "Ikan dari lelang subuh di Muara Baru, dibekukan dalam 4 jam", origin_en: "Cut from the Muara Baru auction, frozen within 4 hours", description_en: "Skin-on, boneless red snapper fillets, individually quick-frozen. Uniform portions for restaurant menus and family dinners.", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "fillet",
     variants: [v("1 kg (5–7 potong)", "pack", 165000, 145000, 125000, { id: "v_fkakap", stock_qty: 20, label_en: "1 kg (5–7 portions)" })],
   },
@@ -546,7 +581,7 @@ const moreSeeds: ProductSeed[] = [
   {
     id: "p_paha_fillet", slug: "paha-fillet-ayam", category_id: "c_ayam", name: "Fillet Paha Ayam Beku", name_en: "Boneless Chicken Thigh",
     scientific_name: null, aliases: ["paha fillet", "boneless thigh", "chicken thigh"],
-    description: "Paha ayam tanpa tulang dengan kulit, juicy untuk ayam bakar, teriyaki, dan karaage.",
+    description: "Paha ayam tanpa tulang, dengan kulit. Dagingnya empuk dan tidak mudah kering, cocok untuk ayam bakar, teriyaki, dan karaage.",
     origin: "Rumah potong bersertifikat halal di Jawa Barat", origin_en: "Halal-certified slaughterhouse, West Java", description_en: "Skin-on boneless thighs, juicy for grilled chicken, teriyaki and karaage.", storage_class: "frozen", storage_note: FROZEN, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "chicken",
     variants: [v("1 kg", "pack", 58000, 51000, 45000, { id: "v_paha_fillet", stock_qty: 30 })],
@@ -573,7 +608,7 @@ const moreSeeds: ProductSeed[] = [
     id: "p_telur_kampung", slug: "telur-ayam-kampung", category_id: "c_telur", name: "Telur Ayam Kampung", name_en: "Free-range Chicken Eggs",
     scientific_name: null, aliases: ["telur kampung", "free range", "telur organik"],
     description: "Telur ayam kampung dari peternakan rakyat, berukuran lebih kecil dengan kuning berwarna jingga pekat.",
-    origin: "Peternakan rakyat di Sukabumi", origin_en: "Smallholder farms, Sukabumi", description_en: "Free-range eggs from smallholder farms: smaller, with deep orange yolks.", storage_class: "ambient", storage_note: "Simpan di tempat sejuk, gunakan dalam 2 minggu.", storage_note_en: "Keep cool; use within 2 weeks.", is_catch_weight: false,
+    origin: "Peternakan rakyat di Sukabumi", origin_en: "Smallholder farms, Sukabumi", description_en: "Free-range eggs from smallholder farms: smaller, with deep orange yolks.", storage_class: "ambient", storage_note: "Simpan di tempat sejuk. Gunakan dalam 2 minggu.", storage_note_en: "Keep cool; use within 2 weeks.", is_catch_weight: false,
     available_today: true, is_featured: false, icon: "egg",
     variants: [v("10 butir", "pack", 30000, 26000, 22000, { id: "v_telur_kampung", stock_qty: 30 })],
   },
@@ -581,7 +616,7 @@ const moreSeeds: ProductSeed[] = [
     id: "p_telur_bebek", slug: "telur-bebek", category_id: "c_telur", name: "Telur Bebek", name_en: "Duck Eggs",
     scientific_name: null, aliases: ["telur bebek", "duck egg", "telur itik"],
     description: "Telur bebek segar dengan kuning yang pekat, untuk martabak, kue, dan telur asin buatan sendiri.",
-    origin: "Peternakan di Brebes dan Indramayu", origin_en: "Brebes and Indramayu farms", description_en: "Fresh duck eggs with rich yolks, for martabak, cakes and home-made salted eggs.", storage_class: "ambient", storage_note: "Simpan di tempat sejuk, gunakan dalam 2 minggu.", storage_note_en: "Keep cool; use within 2 weeks.", is_catch_weight: false,
+    origin: "Peternakan di Brebes dan Indramayu", origin_en: "Brebes and Indramayu farms", description_en: "Fresh duck eggs with rich yolks, for martabak, cakes and home-made salted eggs.", storage_class: "ambient", storage_note: "Simpan di tempat sejuk. Gunakan dalam 2 minggu.", storage_note_en: "Keep cool; use within 2 weeks.", is_catch_weight: false,
     available_today: true, is_featured: false, icon: "egg",
     variants: [v("10 butir", "pack", 32000, 28000, 24000, { id: "v_telur_bebek", stock_qty: 30 })],
   },
@@ -613,7 +648,7 @@ const moreSeeds: ProductSeed[] = [
   {
     id: "p_garam_laut", slug: "garam-laut", category_id: "c_bumbu", name: "Garam Laut", name_en: "Sea Salt",
     scientific_name: null, aliases: ["garam", "sea salt", "garam kasar"],
-    description: "Garam laut kasar dari petambak garam Madura, untuk ikan bakar, garam rendaman ikan, dan masakan sehari-hari.",
+    description: "Garam laut kasar dari petambak garam Madura. Untuk ikan bakar, air garam perendam ikan, dan masakan sehari-hari.",
     origin: "Petambak garam Madura", origin_en: "Madura salt farmers", description_en: "Coarse sea salt from Madura salt farmers, for grilled fish, brines and everyday cooking.", storage_class: "ambient", storage_note: AMBIENT, is_catch_weight: false,
     available_today: true, is_featured: false, icon: "bottle",
     variants: [v("500 g", "pack", 18000, 15000, 12000, { id: "v_garam", stock_qty: 30 })],
@@ -621,7 +656,7 @@ const moreSeeds: ProductSeed[] = [
   {
     id: "p_jeruk_nipis", slug: "jeruk-nipis", category_id: "c_bumbu", name: "Jeruk Nipis", name_en: "Limes",
     scientific_name: "Citrus aurantiifolia", aliases: ["jeruk nipis", "lime", "jeruk"],
-    description: "Jeruk nipis segar untuk menghilangkan aroma amis, perasan ikan bakar, dan sambal.",
+    description: "Jeruk nipis segar untuk menghilangkan bau amis. Peras di atas ikan bakar, atau campurkan ke sambal.",
     origin: "Pasar Induk Kramat Jati", origin_en: "Kramat Jati wholesale market", description_en: "Fresh limes to take away fishiness, squeeze over grilled fish and brighten sambal.", storage_class: "ambient", storage_note: "Simpan di kulkas, gunakan dalam 7 hari.", storage_note_en: "Refrigerate; use within 7 days.", is_catch_weight: false,
     available_today: true, is_featured: false, icon: "bottle",
     variants: [v("500 g", "pack", 14000, 12000, 9000, { id: "v_jeruk", stock_qty: 30 })],
@@ -698,16 +733,24 @@ export const seedProducts: Product[] = orderedSeeds.map((p, pi) => ({
 export const seedCampaigns: Campaign[] = [
   {
     id: "cm_tahun_baru", slug: "malam-tahun-baru", name: "Malam Tahun Baru", name_en: "New Year's Eve",
-    intro: "Pesan paket bakar dan udang jumbo untuk malam pergantian tahun. Kami membelinya di lelang subuh sesuai jumlah pesanan dan mengantarnya dingin pada 30 atau 31 Desember. Jumlahnya terbatas dan dibayar di muka.",
+    intro: "Pesan paket bakar dan udang jumbo untuk malam pergantian tahun. Kami membelinya di lelang subuh sesuai jumlah pesanan, lalu mengantarnya dingin pada 30 atau 31 Desember. Stoknya terbatas, dan pesanan dibayar di muka.",
     intro_en: "Order a grill box and jumbo prawns for New Year's Eve. We buy them at the dawn auction to the number of orders and deliver them cold on 30 or 31 December. Quantities are limited and paid in advance.",
     image_url: "/images/products/paket-bakar-malam-tahun-baru.jpg",
     opens_on: "2026-11-24", order_by: "2026-12-28", deliver_from: "2026-12-30", deliver_to: "2026-12-31", is_active: true, created_at: "2026-11-24T00:00:00.000Z",
   },
   {
+    // Imlek 2027 falls on Saturday 6 February: check the date, then switch it on in Pre-order musiman.
+    id: "cm_imlek", slug: "ikan-imlek", name: "Ikan Imlek", name_en: "Chinese New Year Fish",
+    intro: "Pesan bandeng besar dan kerapu utuh untuk makan malam Imlek. Kami memilih setiap ekor di lelang dan tambak sesuai jumlah pesanan, lalu menyianginya. Ikan kami antar dingin sehari sebelum Imlek. Stoknya terbatas, dan pesanan dibayar di muka.",
+    intro_en: "Order a large milkfish or a whole grouper for the Chinese New Year reunion dinner. We choose each fish to the number of orders, gut it and deliver it cold the day before the New Year. Quantities are limited and paid in advance.",
+    image_url: null,
+    opens_on: "2027-01-11", order_by: "2027-02-01", deliver_from: "2027-02-04", deliver_to: "2027-02-05", is_active: false, created_at: "2026-12-06T00:00:00.000Z",
+  },
+  {
     // Lebaran 2027 is expected around 9–10 March (Ramadan from about 8 February): check the official calendar, set the
     // dates and switch it on in Pre-order musiman. Companies decide on gifts weeks ahead.
     id: "cm_lebaran", slug: "hadiah-lebaran", name: "Hadiah Lebaran", name_en: "Eid Gifts",
-    intro: "Kirim hampers seafood beku kepada rekan kerja, klien dan keluarga. Perusahaan dapat mengirim ke puluhan sampai ratusan alamat sekaligus dari akun bisnis, dengan kartu ucapan untuk setiap penerima dan satu tagihan.",
+    intro: "Kirim hampers seafood beku kepada rekan kerja, klien, dan keluarga. Perusahaan dapat mengirim ke puluhan sampai ratusan alamat sekaligus dari akun bisnis. Setiap penerima mendapat kartu ucapan, dan semuanya masuk dalam satu tagihan.",
     intro_en: "Send frozen seafood hampers to colleagues, clients and family. Companies can send to tens or hundreds of addresses at once from their business account, with a card for each recipient and one bill.",
     image_url: null,
     opens_on: "2027-01-11", order_by: "2027-02-26", deliver_from: "2027-03-01", deliver_to: "2027-03-08", is_active: false, created_at: "2026-11-29T00:00:00.000Z",
@@ -723,14 +766,14 @@ export const seedAreas: DeliveryArea[] = [
 ];
 
 export const seedSlots: DeliverySlot[] = [
-  { id: "s_dapur", label: "Pengiriman dapur", start_time: "05:00", end_time: "08:00", segment: "business", capacity: 15, is_active: true, sort: 1 },
+  { id: "s_dapur", label: "Pagi (dapur usaha)", start_time: "05:00", end_time: "08:00", segment: "business", capacity: 15, is_active: true, sort: 1 },
   { id: "s_pagi", label: "Siang", start_time: "10:00", end_time: "13:00", segment: "all", capacity: 12, is_active: true, sort: 2 },
   { id: "s_sore", label: "Sore", start_time: "15:00", end_time: "18:00", segment: "retail", capacity: 12, is_active: true, sort: 3 },
 ];
 
 export const seedPromos: Promo[] = [
   { id: "pr_welcome", code: "SELAMATDATANG", type: "percent", value: 10, min_spend: 150000, segment: "retail", quota: 200, used_count: 0, first_order_only: true, starts_at: null, ends_at: null, is_active: true, description: "Diskon 10% untuk pesanan pertama rumah tangga" },
-  { id: "pr_ongkir", code: "GRATISONGKIR", type: "free_delivery", value: 0, min_spend: 200000, segment: "retail", quota: null, used_count: 0, first_order_only: false, starts_at: null, ends_at: null, is_active: true, description: "Gratis ongkos kirim untuk belanja mulai Rp200.000" },
+  { id: "pr_ongkir", code: "GRATISONGKIR", type: "free_delivery", value: 0, min_spend: 200000, segment: "retail", quota: null, used_count: 0, first_order_only: false, starts_at: null, ends_at: null, is_active: true, description: "Gratis ongkos kirim untuk pesanan mulai Rp200.000" },
   { id: "pr_mitra", code: "MITRA50", type: "fixed", value: 50000, min_spend: 1500000, segment: "business", quota: 50, used_count: 0, first_order_only: false, starts_at: null, ends_at: null, is_active: true, description: "Potongan Rp50.000 untuk pesanan akun bisnis mulai Rp1.500.000" },
 ];
 

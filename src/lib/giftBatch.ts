@@ -133,15 +133,15 @@ export function checkRecipients(sheet: ReturnType<typeof parseSheet>, areas: Del
     const card = (at(r, "card") || defaultCard).slice(0, 300);
     const rawDate = at(r, "date");
     const date = parseDay(rawDate);
-    if (name.length < 2) errors.push("Nama penerima kosong.");
+    if (name.length < 2) errors.push("Nama penerima belum diisi.");
     if (!/^62\d{8,13}$/.test(phone)) errors.push("Nomor WhatsApp tidak valid.");
     if (address.length < 8) errors.push("Alamat terlalu pendek.");
     if (address.length > 400) errors.push("Alamat maksimal 400 karakter.");
     if (!area) errors.push(at(r, "area") ? `Wilayah “${at(r, "area")}” belum kami layani atau tidak dikenali.` : "Wilayah belum diisi.");
-    if (rawDate && !date) errors.push("Tanggal tidak terbaca (pakai 25/03/2027).");
+    if (rawDate && !date) errors.push("Tanggal tidak terbaca. Tulis seperti 25/03/2027.");
     if (at(r, "card").length > 300) warnings.push("Pesan kartu dipotong menjadi 300 karakter.");
     const key = `${phone}|${norm(address)}`;
-    if (seen.has(key)) warnings.push(`Sama dengan baris ${seen.get(key)}: penerima mendapat dua hadiah.`);
+    if (seen.has(key)) warnings.push(`Sama dengan baris ${seen.get(key)}. Penerima ini akan mendapat dua hadiah.`);
     else seen.set(key, i + 1);
     return { row: i + 1, name, phone, address: address.slice(0, 400), area_id: area?.id ?? null, area_name: area?.name ?? "", card, date, note: at(r, "note").slice(0, 200), errors, warnings };
   });
@@ -173,7 +173,7 @@ export function schedule(recipients: Recipient[], days: string[], slots: Array<{
   }
   for (const r of out.filter((x) => !x.date && !x.errors.length)) {
     for (const d of days) { const s = take(d); if (s) { r.delivery_date = d; r.slot_id = s; break; } }
-    if (!r.delivery_date) r.errors.push("Tidak ada jadwal kirim yang tersisa: tambah hari atau naikkan batas per hari.");
+    if (!r.delivery_date) r.errors.push("Tidak ada jadwal kirim yang tersisa. Tambah hari kirim atau naikkan batas per hari.");
   }
   return out;
 }

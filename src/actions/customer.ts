@@ -14,7 +14,7 @@ import type { CustomerAddress } from "@/lib/types";
 type R<T> = { ok: true; data: T } | { ok: false; error: string };
 
 export async function requestLoginCodeAction(phone: string, opts?: { turnstileToken?: string | null }): Promise<R<{ phone: string; demoCode?: string }>> {
-  if (typeof phone !== "string" || !isValidPhone(phone)) return { ok: false, error: "Nomor WhatsApp tidak valid." };
+  if (typeof phone !== "string" || !isValidPhone(phone)) return { ok: false, error: "Nomor WhatsApp tidak valid. Periksa lagi nomor Anda." };
   const channel = otpChannel();
   if (!channel) return { ok: false, error: "Masuk dengan WhatsApp belum tersedia. Anda tetap bisa berbelanja sebagai tamu." };
   const ip = await clientIp();
@@ -34,7 +34,7 @@ export async function requestLoginCodeAction(phone: string, opts?: { turnstileTo
 }
 
 export async function verifyLoginCodeAction(phone: string, code: string): Promise<R<null>> {
-  if (typeof phone !== "string" || typeof code !== "string" || !/^\d{6}$/.test(code.trim())) return { ok: false, error: "Masukkan 6 angka kode dari WhatsApp." };
+  if (typeof phone !== "string" || typeof code !== "string" || !/^\d{6}$/.test(code.trim())) return { ok: false, error: "Masukkan kode 6 angka dari WhatsApp." };
   if (!(await allow("otpVerify", await clientIp()))) return { ok: false, error: TOO_MANY };
   const p = normalizePhone(phone);
   const token = newToken();
@@ -61,7 +61,7 @@ export async function saveAddressAction(a: Pick<CustomerAddress, "label" | "reci
   const c = await getCurrentCustomer();
   if (!c) return { ok: false, error: "Silakan masuk kembali." };
   const address = String(a?.address ?? "").trim();
-  if (address.length < 8 || address.length > 400) return { ok: false, error: "Alamat minimal 8 dan maksimal 400 karakter." };
+  if (address.length < 8 || address.length > 400) return { ok: false, error: "Alamat harus 8–400 karakter." };
   const repo = await getRepo();
   if (a.area_id && !(await repo.getAreas()).some((x) => x.id === a.area_id)) return { ok: false, error: "Wilayah pengiriman tidak valid." };
   const r = await repo.saveAddress(c.id, {
