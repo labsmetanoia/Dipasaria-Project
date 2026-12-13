@@ -870,10 +870,11 @@ create index if not exists sourcing_requests_account_idx on sourcing_requests(ac
 
 -- ---------- row level security ----------
 -- Everything is denied to anon. Authenticated users listed in admins may read and write
--- through the Supabase client; the Next.js server uses the service role (bypasses RLS)
--- and is the only path customers' requests take.
+-- through the Supabase client, but only after two-step login (assurance level aal2: password plus the code from an
+-- authenticator app), so a stolen password alone opens neither the back-office nor the database. The Next.js server
+-- uses the service role (bypasses RLS) and is the only path customers' requests take.
 create or replace function is_admin() returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from admins where user_id = auth.uid());
+  select coalesce(auth.jwt() ->> 'aal', '') = 'aal2' and exists (select 1 from admins where user_id = auth.uid());
 $$;
 
 -- Data-integrity rules, added idempotently so upgraded projects get them too. NOT VALID: enforced for every new
