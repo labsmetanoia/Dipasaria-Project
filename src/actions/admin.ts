@@ -124,6 +124,15 @@ export async function approveAccountAction(id: string, patch: { discount_pct: nu
   return wrap(r);
 }
 
+export async function rejectAccountAction(id: string) {
+  const me = await guard("customers");
+  const r = await (await getRepo()).rejectAccount(id);
+  if (r.ok) await logActivity(me, "account.reject", r.data.business_name);
+  revalidatePath("/admin/pelanggan");
+  revalidatePath("/admin");
+  return wrap(r);
+}
+
 export async function updateAccountAction(id: string, patch: Partial<BusinessAccount>) {
   const me = await guard("customers");
   if (patch.npwp !== undefined) {

@@ -61,7 +61,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         <Stat label="Nonseafood" value={`${summary.non_seafood_share_pct.toFixed(0)}%`} sub="target Gate B: 15–25%" tone={summary.non_seafood_share_pct >= 15 ? "good" : "neutral"} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <ActionCard title="Perlu dikonfirmasi" count={toConfirm.length} href={`/admin/pesanan?date=${date}&status=new`} tone="coral">
           {toConfirm.slice(0, 4).map((o) => <Row key={o.id} o={o} money={money} />)}
         </ActionCard>
@@ -123,7 +123,7 @@ function Row({ o, money }: { money: boolean; o: { id: string; code: string; cust
     <li className="py-2 text-sm">
       <Link href={`/admin/pesanan/${o.id}`} className="flex items-center justify-between gap-2">
         <span className="min-w-0"><span className="block truncate font-medium">{o.customer_name}</span><span className="text-xs text-mute">{o.code}</span></span>
-        <span className="flex items-center gap-2">{money && <span className="font-semibold">{rupiah(o.total_final ?? o.total_est, { compact: true })}</span>}<StatusBadge status={o.status} /><PaymentBadge status={o.payment_status} /></span>
+        <span className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">{money && <span className="font-semibold">{rupiah(o.total_final ?? o.total_est, { compact: true })}</span>}<StatusBadge status={o.status} /><PaymentBadge status={o.payment_status} /></span>
       </Link>
     </li>
   );

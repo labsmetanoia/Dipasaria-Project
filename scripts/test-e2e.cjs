@@ -193,6 +193,25 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   await a.waitForSelector("text=Kode akses");
   await a.screenshot({ path: `${OUT}/20-admin-accounts-desktop.png`, fullPage: true });
   check((await a.getByText("Kirim melalui WhatsApp").count()) >= 1, "approved account shows access code + WA button");
+  // a pending sign-up can be rejected (spam, duplicate, outside the area); approved accounts are untouched
+  await a.goto(BASE + "/akun/daftar", { waitUntil: "networkidle" });
+  await a.fill('[name="business_name"]', "Warung Tolak Uji");
+  await a.fill('[name="contact_name"]', "Uji Tolak");
+  await a.fill('[name="phone"]', "081277770999");
+  await a.selectOption('[name="area_id"]', { index: 1 });
+  await a.fill('[name="address"]', "Jl. Uji Tolak 1");
+  await a.getByRole("button", { name: /Kirim pendaftaran/ }).click();
+  await a.getByText("Pendaftaran Anda sudah kami terima.").waitFor({ timeout: 10000 });
+  await a.goto(BASE + "/admin/pelanggan", { waitUntil: "networkidle" });
+  const activeBefore = await a.locator("h2", { hasText: "Akun bisnis (" }).innerText();
+  check((await a.getByText("Warung Tolak Uji").count()) >= 1, "the new sign-up waits for approval");
+  a.once("dialog", (dl) => dl.accept());
+  await a.getByRole("button", { name: /Tolak pendaftaran/ }).click();
+  await a.getByText("Warung Tolak Uji").first().waitFor({ state: "detached", timeout: 10000 });
+  await a.reload({ waitUntil: "networkidle" });
+  check((await a.getByText("Warung Tolak Uji").count()) === 0, "a rejected sign-up is gone, also after reload");
+  check((await a.locator("h2", { hasText: "Akun bisnis (" }).innerText()) === activeBefore, "rejecting a sign-up leaves approved accounts untouched");
+  check((await a.getByRole("button", { name: /Tolak pendaftaran/ }).count()) === 0, "approved accounts have no reject button");
   await a.goto(BASE + "/admin/laporan", { waitUntil: "networkidle" });
   await a.screenshot({ path: `${OUT}/21-admin-report-desktop.png` });
   await a.goto(BASE + "/admin/pengaturan", { waitUntil: "networkidle" });

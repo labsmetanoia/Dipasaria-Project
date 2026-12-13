@@ -1,9 +1,9 @@
 "use client";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Check, ClipboardCheck, Copy, KeyRound, Loader2, MessageCircle, RefreshCw } from "lucide-react";
+import { Check, ClipboardCheck, Copy, KeyRound, Loader2, MessageCircle, RefreshCw, X } from "lucide-react";
 import type { BusinessAccount, DeliverySlot, Settings } from "@/lib/types";
-import { approveAccountAction, regenerateCodeAction, updateAccountAction } from "@/actions/admin";
+import { approveAccountAction, regenerateCodeAction, rejectAccountAction, updateAccountAction } from "@/actions/admin";
 import { msgAccessCode, waTo } from "@/lib/wa";
 import { TERMS_LABEL } from "@/lib/config";
 import { formatDateTime, jamRange } from "@/lib/format";
@@ -13,6 +13,7 @@ export function AccountsAdmin({ accounts: initial, slots, settings, focusId }: {
   const [accounts, setAccounts] = useState(initial);
   const [open, setOpen] = useState<string | null>(focusId ?? initial.find((a) => a.status === "pending")?.id ?? null);
   const update = (a: BusinessAccount) => setAccounts((xs) => xs.map((x) => (x.id === a.id ? a : x)));
+  const remove = (id: string) => setAccounts((xs) => xs.filter((x) => x.id !== id));
   const pending = accounts.filter((a) => a.status === "pending");
   const active = accounts.filter((a) => a.status !== "pending");
   return (
@@ -20,7 +21,7 @@ export function AccountsAdmin({ accounts: initial, slots, settings, focusId }: {
       {pending.length > 0 && (
         <section>
           <h2 className="mb-2 text-gold-ink">Menunggu persetujuan ({pending.length})</h2>
-          <div className="space-y-3">{pending.map((a) => <AccountCard key={a.id} a={a} slots={slots} settings={settings} open={open === a.id} onToggle={() => setOpen(open === a.id ? null : a.id)} onChange={update} />)}</div>
+          <div className="space-y-3">{pending.map((a) => <AccountCard key={a.id} a={a} slots={slots} settings={settings} open={open === a.id} onToggle={() => setOpen(open === a.id ? null : a.id)} onChange={update} onRemove={remove} />)}</div>
         </section>
       )}
       <section>
@@ -31,7 +32,7 @@ export function AccountsAdmin({ accounts: initial, slots, settings, focusId }: {
   );
 }
 
-function AccountCard({ a, slots, settings, open, onToggle, onChange }: { a: BusinessAccount; slots: DeliverySlot[]; settings: Settings; open: boolean; onToggle: () => void; onChange: (a: BusinessAccount) => void }) {
+function AccountCard({ a, slots, settings, open, onToggle, onChange, onRemove }: { a: BusinessAccount; slots: DeliverySlot[]; settings: Settings; open: boolean; onToggle: () => void; onChange: (a: BusinessAccount) => void; onRemove?: (id: string) => void }) {
   const [form, setForm] = useState({ discount_pct: a.discount_pct, payment_terms: a.payment_terms, allow_cod: a.allow_cod, preferred_slot_id: a.preferred_slot_id ?? slots.find((s) => s.segment === "business")?.id ?? null, notes: a.notes, npwp: a.npwp ?? "", tax_name: a.tax_name ?? "", tax_address: a.tax_address ?? "" });
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -43,6 +44,11 @@ function AccountCard({ a, slots, settings, open, onToggle, onChange }: { a: Busi
     const t = await updateAccountAction(a.id, tax); // tax details first: a wrong NPWP stops the approval
     if (!t.ok) { setErr(t.error); return; }
     const r = await approveAccountAction(a.id, form); if (r.ok) onChange(r.data); else setErr(r.error);
+  });
+  const reject = () => start(async () => {
+    setErr(null);
+    if (!confirm(`Tolak pendaftaran ${a.business_name}? Pendaftaran ini dihapus dan tidak dapat dikembalikan. Pendaftar tidak menerima pesan apa pun.`)) return;
+    const r = await rejectAccountAction(a.id); if (r.ok) onRemove?.(a.id); else setErr(r.error);
   });
   const saveNotes = () => start(async () => { setErr(null); const r = await updateAccountAction(a.id, { notes: form.notes, discount_pct: form.discount_pct, payment_terms: form.payment_terms, allow_cod: form.allow_cod, preferred_slot_id: form.preferred_slot_id, ...tax }); if (r.ok) onChange(r.data); else setErr(r.error); });
   const toggleSuspend = () => start(async () => { const r = await updateAccountAction(a.id, { status: a.status === "suspended" ? "approved" : "suspended" }); if (r.ok) onChange(r.data); });
@@ -78,7 +84,10 @@ function AccountCard({ a, slots, settings, open, onToggle, onChange }: { a: Busi
           {err && <p className="mt-2 text-sm text-gold-ink" role="alert">{err}</p>}
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {a.status === "pending" ? (
-              <button onClick={approve} disabled={pending} className="btn-primary">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Setujui dan buat kode akses</button>
+              <>
+                <button onClick={approve} disabled={pending} className="btn-primary">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Setujui dan buat kode akses</button>
+                <button onClick={reject} disabled={pending} className="btn-secondary"><X className="h-4 w-4" /> Tolak pendaftaran</button>
+              </>
             ) : (
               <>
                 <button onClick={saveNotes} disabled={pending} className="btn-primary">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan"}</button>

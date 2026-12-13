@@ -113,6 +113,7 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   "area.save": "Wilayah pengiriman",
   "slot.save": "Jam pengiriman",
   "account.approve": "Persetujuan akun bisnis",
+  "account.reject": "Pendaftaran bisnis ditolak",
   "account.update": "Akun bisnis",
   "account.code": "Kode akses akun bisnis",
   "account.credit": "Batas kredit dan tempo",
