@@ -99,7 +99,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           size=$(du -h backup/*.gpg 2>/dev/null | cut -f1 | head -n 1)
-          counts=$(cat backup/counts.json 2>/dev/null || echo '{}')
+          # A failed dump can leave counts.json empty; an empty value would make the report invalid JSON.
+          counts=$(cat backup/counts.json 2>/dev/null || true); [ -n "$counts" ] || counts='{}'
           ok=false; [ "$JOB_STATUS" = "success" ] && ok=true
           body=$(printf '{"ok":%s,"size":"%s","counts":%s,"verified":%s,"run_url":"%s"}' "$ok" "${size:-}" "$counts" "$ok" "$RUN_URL")
           curl -fsS -X POST "$APP_URL/api/backup/report" -H "Authorization: Bearer $CRON_SECRET" -H "Content-Type: application/json" -d "$body" || echo "::warning::Could not report to $APP_URL"
