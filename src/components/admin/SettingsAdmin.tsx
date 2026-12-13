@@ -29,7 +29,7 @@ export function SettingsAdmin({ settings: initial, areas: a0, slots: s0, push = 
   const num = (v: string) => Number(v.replace(/[^\d.]/g, "")) || 0;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <div className="card space-y-4 p-5">
         <h2 className="text-ocean-900">Toko dan pembayaran</h2>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -127,10 +127,10 @@ export function SettingsAdmin({ settings: initial, areas: a0, slots: s0, push = 
         <p className="text-xs text-mute">Kapasitas: jumlah tujuan antar paling banyak yang bisa dilayani satu kendaraan pada jam pengiriman ini.</p>
         <ul className="mt-3 space-y-2">
           {slots.map((sl) => (
-            <li key={sl.id} className="grid grid-cols-[1fr_auto_auto_auto_auto] items-center gap-2 text-sm">
-              <input className="input py-1.5" value={sl.label} onChange={(e) => setSlots(slots.map((x) => (x.id === sl.id ? { ...x, label: e.target.value } : x)))} onBlur={() => saveSlot(sl)} />
-              <input className="input w-20 py-1.5" value={sl.start_time} onChange={(e) => setSlots(slots.map((x) => (x.id === sl.id ? { ...x, start_time: e.target.value } : x)))} onBlur={() => saveSlot(sl)} />
-              <input className="input w-20 py-1.5" value={sl.end_time} onChange={(e) => setSlots(slots.map((x) => (x.id === sl.id ? { ...x, end_time: e.target.value } : x)))} onBlur={() => saveSlot(sl)} />
+            <li key={sl.id} className="grid grid-cols-[1fr_1fr_auto_auto] items-center gap-2 text-sm sm:grid-cols-[1fr_auto_auto_auto_auto]">
+              <input className="input col-span-4 py-1.5 sm:col-span-1" value={sl.label} onChange={(e) => setSlots(slots.map((x) => (x.id === sl.id ? { ...x, label: e.target.value } : x)))} onBlur={() => saveSlot(sl)} />
+              <input className="input w-full py-1.5 sm:w-20" value={sl.start_time} onChange={(e) => setSlots(slots.map((x) => (x.id === sl.id ? { ...x, start_time: e.target.value } : x)))} onBlur={() => saveSlot(sl)} />
+              <input className="input w-full py-1.5 sm:w-20" value={sl.end_time} onChange={(e) => setSlots(slots.map((x) => (x.id === sl.id ? { ...x, end_time: e.target.value } : x)))} onBlur={() => saveSlot(sl)} />
               <select className="input w-auto py-1.5 text-xs" value={sl.segment} onChange={(e) => { const ns = { ...sl, segment: e.target.value as DeliverySlot["segment"] }; setSlots(slots.map((x) => (x.id === sl.id ? ns : x))); saveSlot(ns); }}><option value="all">Semua</option><option value="retail">Rumah tangga</option><option value="business">Bisnis</option></select>
               <input className="input w-16 py-1.5 text-right" type="number" value={sl.capacity} onChange={(e) => setSlots(slots.map((x) => (x.id === sl.id ? { ...x, capacity: Number(e.target.value) } : x)))} onBlur={() => saveSlot(sl)} />
             </li>

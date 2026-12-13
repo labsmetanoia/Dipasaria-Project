@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Menu as MenuIcon, X as CloseIcon } from "lucide-react";
 import { LayoutDashboard, ClipboardList, ShoppingBasket, Route, Package, Users, Tag, Settings, BarChart3, LogOut, ExternalLink, Repeat, Activity, MessageCircle, ShieldCheck, Wallet, CalendarHeart, FileSignature, TrendingUp, FileCheck2, UsersRound, History, MessageSquareText, Gift, PackageSearch } from "lucide-react";
 import { Logo, LogoMark } from "@/components/Logo";
 import { adminLogoutAction } from "@/actions/admin";
@@ -35,6 +37,8 @@ const MOBILE_PREFERRED = ["/admin", "/admin/pesanan", "/admin/belanja-subuh", "/
 
 export function AdminShell({ children, demo, user }: { children: React.ReactNode; demo: boolean; user: { name: string; role: Role } }) {
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => setMenuOpen(false), [pathname]); // close the phone menu after choosing a section
   // only the sections this role may open (each page checks again on the server)
   const NAV = ALL_NAV.filter((n) => can(user.role, sectionCap(n.href)));
   const MOBILE = MOBILE_PREFERRED.filter((h) => NAV.some((n) => n.href === h)).slice(0, 5);
@@ -58,13 +62,24 @@ export function AdminShell({ children, demo, user }: { children: React.ReactNode
         {demo && <div className="no-print bg-warn-600 px-3 py-1 text-center text-[11px] font-semibold text-white">Mode demo tanpa Supabase. Data contoh disimpan di memori dan hilang saat server dimulai ulang.</div>}
         <header className="no-print flex items-center justify-between border-b border-line bg-white px-4 py-3 md:hidden">
           <div className="flex items-center gap-2"><LogoMark className="h-7 w-7" tile /><span className="font-display text-[17px] font-extrabold uppercase tracking-[0.1em] text-ocean-950">Panel pengelola</span></div>
-          <div className="flex items-center gap-1">
-            {NAV.filter((n) => !MOBILE.includes(n.href)).map(({ href, label, Icon }) => (
-              <Link key={href} href={href} aria-label={label} className={`rounded-lg p-2 ${active(href) ? "bg-ocean-900 text-white" : "text-ink/60"}`}><Icon className="h-4 w-4" /></Link>
-            ))}
-            <form action={adminLogoutAction}><button aria-label={`Keluar (${user.name})`} className="rounded-lg p-2 text-ink/60"><LogOut className="h-4 w-4" /></button></form>
-          </div>
+          {/* One button for the sections that are not in the bottom bar: a row of ~20 unlabelled icons made every page scroll sideways on a phone. */}
+          <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} aria-controls="admin-more-menu" className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-ocean-950 ring-1 ring-line">
+            {menuOpen ? <CloseIcon className="h-4 w-4" /> : <MenuIcon className="h-4 w-4" />} Menu
+          </button>
         </header>
+        {menuOpen && (
+          <nav id="admin-more-menu" aria-label="Menu lainnya" className="no-print border-b border-line bg-white px-2 py-2 md:hidden">
+            <ul className="grid grid-cols-2 gap-1">
+              {NAV.filter((n) => !MOBILE.includes(n.href)).map(({ href, label, Icon }) => (
+                <li key={href}><Link href={href} onClick={() => setMenuOpen(false)} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${active(href) ? "bg-ocean-900 text-white" : "text-ink/80 hover:bg-sand-100"}`}><Icon className="h-4 w-4 shrink-0" /><span className="min-w-0">{label}</span></Link></li>
+              ))}
+            </ul>
+            <div className="mt-2 flex items-center justify-between border-t border-line px-3 pt-2 text-xs text-mute">
+              <span>Masuk sebagai <b className="text-ink">{user.name}</b></span>
+              <form action={adminLogoutAction}><button className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-ink/70"><LogOut className="h-4 w-4" />Keluar</button></form>
+            </div>
+          </nav>
+        )}
         <main className="flex-1 px-4 py-5 pb-[calc(6rem+var(--badge-space,0px))] md:px-8 md:py-8 md:pb-10">{children}</main>
         <nav aria-label="Menu cepat" style={{ paddingBottom: "calc(var(--safe-bottom) + 0.5rem + var(--badge-space, 0px))" }} className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur md:hidden">
           <ul className="grid" style={{ gridTemplateColumns: `repeat(${Math.max(MOBILE.length, 1)}, minmax(0, 1fr))` }}>
