@@ -555,6 +555,13 @@ export const supabaseRepo: Repo = {
     if (error) return fail(msg(error));
     return ok((await fetchAccount(id))!);
   },
+  async rejectAccount(id) {
+    // only a sign-up still pending: the status filter makes an approved or suspended account impossible to remove here
+    const { data, error } = await sb().from("business_accounts").delete().eq("id", id).eq("status", "pending").select("business_name");
+    if (error) return fail(msg(error));
+    if (!data || data.length === 0) return fail("Pendaftaran ini sudah diproses atau tidak ditemukan. Muat ulang halaman.");
+    return ok({ business_name: String((data[0] as Row).business_name) });
+  },
   async updateAccount(id, patch) {
     const { id: _id, contract_prices: _cp, ...rest } = patch;
     void _id; void _cp;

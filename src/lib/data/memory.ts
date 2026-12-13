@@ -870,6 +870,13 @@ export const memoryRepo: Repo = {
     Object.assign(a, { ...patch, preferred_slot_id: patch.preferred_slot_id ?? a.preferred_slot_id }, { status: "approved", approved_at: a.approved_at ?? new Date().toISOString(), access_code: a.access_code ?? randomCode(6) });
     return ok(clone(a));
   },
+  async rejectAccount(id) {
+    const s = getStore();
+    const a = s.accounts.find((x) => x.id === id);
+    if (!a || a.status !== "pending") return fail("Pendaftaran ini sudah diproses atau tidak ditemukan. Muat ulang halaman.");
+    s.accounts = s.accounts.filter((x) => x.id !== id);
+    return ok({ business_name: a.business_name });
+  },
   async updateAccount(id, patch) {
     const a = getStore().accounts.find((x) => x.id === id);
     if (!a) return fail("Akun tidak ditemukan.");

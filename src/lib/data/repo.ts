@@ -119,6 +119,8 @@ export interface Repo {
   getAccount(id: string): Promise<BusinessAccount | null>;
   approveAccount(id: string, patch: { discount_pct: number; payment_terms: BusinessAccount["payment_terms"]; allow_cod: boolean; preferred_slot_id?: string | null }): Promise<Result<BusinessAccount>>;
   updateAccount(id: string, patch: Partial<BusinessAccount>): Promise<Result<BusinessAccount>>;
+  /** Remove a sign-up that is still pending (spam, duplicate, outside the delivery area). Approved or suspended accounts are never removed. */
+  rejectAccount(id: string): Promise<Result<{ business_name: string }>>;
   regenerateAccessCode(id: string): Promise<Result<BusinessAccount>>;
 
   upsertProduct(p: Omit<Product, "variants" | "prep_options">): Promise<Result<Product>>;
