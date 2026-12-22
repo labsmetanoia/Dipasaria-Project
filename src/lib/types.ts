@@ -52,6 +52,8 @@ export interface Settings {
   target_margin_business: number;
   /** percentage points added to the wholesale target when suggesting a restaurant price fixed for a week */
   price_band_buffer: number;
+  /** Market intelligence: assumed cost (Rp/kg) of trucking chicken or eggs from a nearby province to Jakarta. */
+  intel_transport_per_kg: number;
   /** per message type: WhatsApp only, app notification first with WhatsApp as fallback, or app notification only */
   notify_channels: Partial<Record<WaKind, NotifyChannel>>;
   /** what one WhatsApp message costs (rupiah, with VAT), for the estimate on Pesan WA */
@@ -795,4 +797,75 @@ export interface SourcingRequest {
   reply: string;
   created_at: string;
   answered_at: string | null;
+}
+
+// --- Market intelligence (back-office "Intelijen pasar") ---
+// Every number carries where it came from (source, link), the date it refers to (as_of) and when it was collected
+// (fetched_at), plus what kind of number it is (data_class). See docs/market-intelligence.md.
+export type IntelDataClass = "internal" | "official" | "observation" | "estimate" | "projection";
+export type IntelCadence = "daily" | "weekly" | "monthly";
+/** landing/auction: at the port; producer: farm gate; wholesale: pedagang besar; retail_*: market type; consumer: survey price paid by households */
+export type IntelLevel = "landing" | "auction" | "producer" | "wholesale" | "retail_modern" | "retail_traditional" | "consumer" | "landing_volume" | "landing_value";
+
+export interface IntelSeries {
+  /** deterministic: intelSeriesId(source_id, commodity_key, level, region_kind, region_code, cadence) */
+  id: string;
+  source_id: string;
+  /** the source's own code for the commodity, e.g. PIPP species id "10373", PIHPS "com_7", SP2KP variant "30" */
+  commodity_key: string;
+  name: string;
+  latin_name: string | null;
+  level: IntelLevel;
+  region_kind: "national" | "province" | "port";
+  region_code: string;
+  region_name: string;
+  unit: string;
+  cadence: IntelCadence;
+  data_class: IntelDataClass;
+  source_url: string;
+}
+
+export interface IntelObservation {
+  series_id: string;
+  /** the date the source says the value refers to (monthly: first day of the month) */
+  as_of: string;
+  value: number;
+  fetched_at: string;
+}
+
+export interface IntelPlace {
+  id: string;
+  source_id: string;
+  external_id: string;
+  name: string;
+  kind: "port" | "auction" | "market" | "supplier";
+  /** PPS, PPN, PPP, PPI, PP … for fishing ports */
+  port_class: string | null;
+  province: string;
+  regency: string;
+  lat: number;
+  lng: number;
+  /** fishing port code; its first three digits are the fishing management area (WPP), e.g. 712 */
+  area_code: string | null;
+  updated_at: string;
+}
+
+/** Ties a Dipasaria product to a commodity at a source, so outside prices line up with the right product. */
+export interface IntelLink {
+  product_id: string;
+  source_id: string;
+  commodity_key: string;
+  label: string;
+}
+
+export interface IntelFetch {
+  task: string;
+  run_date: string;
+  source_id: string;
+  status: "ok" | "empty" | "error";
+  rows: number;
+  error: string | null;
+  at: string;
+  /** tries today; a failed task is retried up to MAX_ATTEMPTS times a day */
+  attempts?: number;
 }

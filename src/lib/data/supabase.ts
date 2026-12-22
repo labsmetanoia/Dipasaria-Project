@@ -3,6 +3,11 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
+  IntelSeries,
+  IntelObservation,
+  IntelPlace,
+  IntelLink,
+  IntelFetch,
   AccountSpec,
   SourcingRequest,
   StaffMember,
@@ -39,7 +44,7 @@ import type {
   StandingOrderRun,
   Variant,
 } from "../types";
-import type { Repo, Result, SalesRow } from "./repo";
+import type { DemandRow, Repo, Result, SalesRow } from "./repo";
 import { addDays, normalizePhone, nowJakarta } from "../format";
 import { newId } from "../ids";
 import { campaignError } from "../campaigns";
@@ -73,6 +78,7 @@ const num = (v: unknown): number => (v === null || v === undefined ? 0 : Number(
 const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 type Row = Record<string, unknown>;
+const mapIntelSeries = (r: Row): IntelSeries => { const { updated_at: _u, ...rest } = r; void _u; return rest as unknown as IntelSeries; };
 
 function mapVariant(r: Row): Variant {
   return {
@@ -338,6 +344,7 @@ export const supabaseRepo: Repo = {
       target_margin_retail: r.target_margin_retail === undefined || r.target_margin_retail === null ? 20 : num(r.target_margin_retail),
       target_margin_business: r.target_margin_business === undefined || r.target_margin_business === null ? 12 : num(r.target_margin_business),
       price_band_buffer: r.price_band_buffer === undefined || r.price_band_buffer === null ? 2 : num(r.price_band_buffer),
+      intel_transport_per_kg: r.intel_transport_per_kg === undefined || r.intel_transport_per_kg === null ? 2000 : num(r.intel_transport_per_kg),
       notify_channels: (r.notify_channels as Settings["notify_channels"] | null) ?? {},
       wa_cost_idr: r.wa_cost_idr === undefined || r.wa_cost_idr === null ? 396 : num(r.wa_cost_idr),
     };
@@ -530,6 +537,25 @@ export const supabaseRepo: Repo = {
       order_count: num(r.order_count),
       prep_notes: (r.prep_notes as string[]) ?? [],
     }));
+  },
+  async productDemand(from, to) {
+    const rows = new Map<string, DemandRow>();
+    for (let page = 0; ; page++) {
+      const { data, error } = await sb().from("order_items").select("product_id, unit, qty_ordered, qty_final, line_total_est, line_total_final, orders!inner(delivery_date, status)").gte("orders.delivery_date", from).lte("orders.delivery_date", to).neq("orders.status", "cancelled").range(page * 1000, page * 1000 + 999);
+      if (error) throw error;
+      for (const i of data as Row[]) {
+        const o = (Array.isArray(i.orders) ? i.orders[0] : i.orders) as Row;
+        const date = String(o.delivery_date).slice(0, 10);
+        const k = `${i.product_id}|${date}|${i.unit}`;
+        const r = rows.get(k) ?? { product_id: String(i.product_id), date, unit: String(i.unit), qty: 0, revenue: 0, orders: 0 };
+        r.qty += num(i.qty_final ?? i.qty_ordered);
+        r.revenue += num(i.line_total_final ?? i.line_total_est);
+        r.orders++;
+        rows.set(k, r);
+      }
+      if ((data as Row[]).length < 1000) break;
+    }
+    return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
   },
   async salesReport(from, to) {
     const { data, error } = await sb().rpc("sales_report", { p_from: from, p_to: to });
@@ -1056,6 +1082,85 @@ export const supabaseRepo: Repo = {
     const { data, error } = await sb().from("supplier_documents").delete().eq("id", id).select("*").maybeSingle();
     if (error) return fail(msg(error));
     return data ? ok(mapDocument(data as Row)) : fail("Dokumen tidak ditemukan.");
+  },
+
+  async listIntelSeries(filter) {
+    let q = sb().from("intel_series").select("*");
+    if (filter?.source_id) q = q.eq("source_id", filter.source_id);
+    if (filter?.commodity_keys) q = q.in("commodity_key", filter.commodity_keys);
+    if (filter?.ids) q = q.in("id", filter.ids);
+    const { data, error } = await q;
+    if (error) throw error;
+    return (data as Row[]).map(mapIntelSeries);
+  },
+  async upsertIntelSeries(rows) {
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await sb().from("intel_series").upsert(rows.slice(i, i + 500).map((r) => ({ ...r, updated_at: new Date().toISOString() })), { onConflict: "id" });
+      if (error) throw error;
+    }
+  },
+  async upsertIntelObservations(rows) {
+    let n = 0;
+    for (let i = 0; i < rows.length; i += 1000) {
+      const part = rows.slice(i, i + 1000);
+      const { error } = await sb().from("intel_observations").upsert(part, { onConflict: "series_id,as_of" });
+      if (error) throw error;
+      n += part.length;
+    }
+    return n;
+  },
+  async listIntelObservations(seriesIds, from) {
+    if (seriesIds.length === 0) return [];
+    const out: IntelObservation[] = [];
+    // PostgREST pages at 1000 rows; ids in chunks keep the URL short
+    for (let i = 0; i < seriesIds.length; i += 100) {
+      for (let page = 0; ; page++) {
+        const { data, error } = await sb().from("intel_observations").select("series_id, as_of, value, fetched_at").in("series_id", seriesIds.slice(i, i + 100)).gte("as_of", from).order("as_of").range(page * 1000, page * 1000 + 999);
+        if (error) throw error;
+        out.push(...(data as Row[]).map((r) => ({ series_id: String(r.series_id), as_of: String(r.as_of), value: Number(r.value), fetched_at: String(r.fetched_at) })));
+        if ((data as Row[]).length < 1000) break;
+      }
+    }
+    return out.sort((a, b) => a.as_of.localeCompare(b.as_of));
+  },
+  async deleteIntelObservation(seriesId, asOf) {
+    const { data, error } = await sb().from("intel_observations").delete().eq("series_id", seriesId).eq("as_of", asOf).select("series_id");
+    if (error) return fail(msg(error));
+    return data && data.length ? ok(null) : fail("Nilai itu tidak ditemukan.");
+  },
+  async upsertIntelPlaces(rows) {
+    if (rows.length === 0) return 0;
+    const { error } = await sb().from("intel_places").upsert(rows, { onConflict: "id" });
+    if (error) throw error;
+    return rows.length;
+  },
+  async listIntelPlaces() {
+    const { data, error } = await sb().from("intel_places").select("*").order("name");
+    if (error) throw error;
+    return (data as Row[]).map((r) => ({ ...(r as unknown as IntelPlace), lat: Number(r.lat), lng: Number(r.lng) }));
+  },
+  async listIntelLinks() {
+    const { data, error } = await sb().from("intel_product_links").select("*");
+    if (error) throw error;
+    return data as unknown as IntelLink[];
+  },
+  async setIntelLinks(productId, links) {
+    const { error: e1 } = await sb().from("intel_product_links").delete().eq("product_id", productId);
+    if (e1) return fail(msg(e1));
+    if (links.length) {
+      const { error: e2 } = await sb().from("intel_product_links").insert(links.map((l) => ({ ...l, product_id: productId })));
+      if (e2) return fail(msg(e2));
+    }
+    return ok(links.map((l) => ({ ...l, product_id: productId })));
+  },
+  async logIntelFetch(e) {
+    const { error } = await sb().from("intel_fetch_log").upsert(e, { onConflict: "task,run_date" });
+    if (error) throw error;
+  },
+  async listIntelFetches(fromDate) {
+    const { data, error } = await sb().from("intel_fetch_log").select("*").gte("run_date", fromDate).order("at", { ascending: false });
+    if (error) throw error;
+    return (data as Row[]).map((r) => ({ ...(r as unknown as IntelFetch), rows: Number(r.rows), attempts: Number(r.attempts ?? 1) }));
   },
 
   async savePushSubscription(x) {

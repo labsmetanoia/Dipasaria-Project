@@ -251,7 +251,7 @@ export async function updateSettingsAction(patch: Partial<Settings>) {
     if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return wrap({ ok: false as const, error: "Isi batas pesan dengan jam, misalnya 20.00." });
     patch = { ...patch, cutoff_time: `${m[1].padStart(2, "0")}:${m[2]}` };
   }
-  for (const k of ["min_order_retail", "min_order_business", "free_delivery_retail", "free_delivery_business", "catch_weight_buffer_pct", "max_days_ahead"] as const) {
+  for (const k of ["min_order_retail", "min_order_business", "free_delivery_retail", "free_delivery_business", "catch_weight_buffer_pct", "max_days_ahead", "intel_transport_per_kg"] as const) {
     if (patch[k] !== undefined && (!Number.isFinite(Number(patch[k])) || Number(patch[k]) < 0)) return wrap({ ok: false as const, error: "Angka di pengaturan tidak boleh negatif." });
   }
   if (patch.max_days_ahead !== undefined && (Number(patch.max_days_ahead) < 1 || Number(patch.max_days_ahead) > 30)) return wrap({ ok: false as const, error: "Maksimal hari pemesanan ke depan harus 1–30 hari." });

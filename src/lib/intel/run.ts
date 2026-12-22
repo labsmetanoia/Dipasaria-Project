@@ -1,0 +1,121 @@
+// The daily collection: a list of small tasks (one outside call each), run in order within a time budget, each logged
+// once per Jakarta day. A call that hits the budget stops and reports what is left; the scheduled job calls again.
+// A task that worked today is skipped; one that failed is tried again on the next call.
+import type { IntelFetch, IntelObservation, IntelSeries } from "@/lib/types";
+import type { Repo } from "@/lib/data/repo";
+import { addDays, nowJakarta } from "@/lib/format";
+import { IntelFetchError } from "./http";
+import { effectiveLinks } from "./links";
+import { pippSpecies } from "./view";
+import { fetchPihps, parsePihps, PIHPS_COMMODITIES, PIHPS_LEVELS } from "./pihps";
+import { parseNational, parsePortPlaces, parsePorts, parseVolume, pipp } from "./pipp";
+import { fetchSp2kp, parseSp2kp, SP2KP_VARIANTS } from "./sp2kp";
+
+export interface IntelTask { key: string; source_id: string; run: () => Promise<number>; timeoutMs?: number }
+/** A task that failed this many times today waits for tomorrow, so one broken source cannot hold up the rest. */
+export const MAX_ATTEMPTS = 3;
+export interface RunReport { date: string; done: Array<{ task: string; status: IntelFetch["status"]; rows: number; error?: string }>; remaining: number }
+
+/** Days of history fetched the first time a dated series is collected (PIHPS and SP2KP accept a date range). */
+export const BACKFILL_DAYS = 120;
+/** A call to a source may take this long; a task is only started when it can finish inside the budget. */
+const TASK_MS = 6500;
+
+async function save(repo: Repo, p: { series: IntelSeries[]; obs: IntelObservation[] }): Promise<number> {
+  if (p.series.length) await repo.upsertIntelSeries(dedupe(p.series));
+  return p.obs.length ? repo.upsertIntelObservations(p.obs) : 0;
+}
+const dedupe = (xs: IntelSeries[]) => [...new Map(xs.map((s) => [s.id, s])).values()];
+
+/** Start of the window for a dated feed: a short overlap when the series already has data, the backfill otherwise. */
+async function windowStart(repo: Repo, sourceId: string, key: string, level: IntelSeries["level"], today: string): Promise<string> {
+  const known = (await repo.listIntelSeries({ source_id: sourceId, commodity_keys: [key] })).filter((s) => s.level === level && s.region_kind === "national");
+  if (known.length === 0) return addDays(today, -BACKFILL_DAYS);
+  const recent = await repo.listIntelObservations(known.slice(0, 1).map((s) => s.id), addDays(today, -BACKFILL_DAYS));
+  return recent.length ? addDays(today, -10) : addDays(today, -BACKFILL_DAYS);
+}
+
+export async function intelTasks(repo: Repo, today: string): Promise<IntelTask[]> {
+  const now = () => new Date().toISOString();
+  const tasks: IntelTask[] = [
+    { key: "pipp:national:daily", source_id: "pipp", run: async () => save(repo, parseNational(await pipp.national("Harian"), "Harian", today, now())) },
+    { key: "pipp:national:monthly", source_id: "pipp", run: async () => save(repo, parseNational(await pipp.national("Bulanan"), "Bulanan", today, now())) },
+    { key: "pipp:ports", source_id: "pipp", run: async () => repo.upsertIntelPlaces(parsePortPlaces(await pipp.ports(), now())) },
+  ];
+  // landing price per port, for each PIPP species a product is linked to (saved or suggested)
+  const [products, saved, national] = await Promise.all([repo.getProducts(), repo.listIntelLinks(), repo.listIntelSeries({ source_id: "pipp" })]);
+  const species = pippSpecies(national);
+  const linked = new Set<string>();
+  for (const { links } of effectiveLinks(products, saved, species).values()) for (const l of links) if (l.source_id === "pipp") linked.add(l.commodity_key);
+  for (const key of [...linked].sort()) {
+    const sp = species.find((s) => s.key === key) ?? { key, name: `Jenis ${key}`, latin: null };
+    tasks.push({ key: `pipp:port:${key}:monthly`, source_id: "pipp", run: async () => save(repo, parsePorts(await pipp.byPort(key, "Bulanan"), sp, "Bulanan", today, now())) });
+  }
+  for (const c of PIHPS_COMMODITIES) for (const l of PIHPS_LEVELS) {
+    tasks.push({ key: `pihps:${c.key}:${l.level}`, source_id: "pihps", run: async () => save(repo, parsePihps(await fetchPihps(c.key, l.id, await windowStart(repo, "pihps", c.key, l.level, today), today), c, l.level, now())) });
+  }
+  for (const v of SP2KP_VARIANTS) {
+    tasks.push({ key: `sp2kp:${v.key}`, source_id: "sp2kp", run: async () => save(repo, parseSp2kp(await fetchSp2kp(v.key, await windowStart(repo, "sp2kp", v.key, "consumer", today), today), v, now())) });
+  }
+  return tasks;
+}
+
+export async function runIntel(repo: Repo, opts: { budgetMs?: number; force?: boolean } = {}): Promise<RunReport> {
+  const started = Date.now();
+  const budget = opts.budgetMs ?? 9000;
+  const today = nowJakarta().date;
+  const report: RunReport = { date: today, done: [], remaining: 0 };
+  const ran = new Set<string>();
+  // Two passes: the per-port tasks only exist once the species list has been collected, so the list is built again
+  // after a pass that did any work.
+  for (let pass = 0; pass < 2; pass++) {
+    const tasks = await intelTasks(repo, today);
+    const log = await repo.listIntelFetches(today);
+    const todays = new Map(log.filter((f) => f.run_date === today).map((f) => [f.task, f]));
+    // not yet tried today first, then earlier failures with the fewest attempts; done or given-up tasks are skipped
+    const todo = tasks
+      .filter((t) => !ran.has(t.key))
+      .filter((t) => { const f = todays.get(t.key); return (opts.force && pass === 0) || !f || (f.status === "error" && (f.attempts ?? 1) < MAX_ATTEMPTS); })
+      .sort((a, b) => (todays.get(a.key)?.attempts ?? 0) - (todays.get(b.key)?.attempts ?? 0));
+    report.remaining = todo.length;
+    const before = report.done.length;
+    await runTasks(repo, todo, todays, today, started, budget, report, ran);
+    if (report.done.length === before || report.remaining > 0) break;
+  }
+  return report;
+}
+
+async function runTasks(repo: Repo, todo: IntelTask[], todays: Map<string, IntelFetch>, today: string, started: number, budget: number, report: RunReport, ran: Set<string>) {
+  for (const t of todo) {
+    if (Date.now() - started + (t.timeoutMs ?? TASK_MS) > budget) break;
+    ran.add(t.key);
+    let entry: IntelFetch;
+    const attempts = (todays.get(t.key)?.status === "error" ? (todays.get(t.key)?.attempts ?? 1) : 0) + 1;
+    try {
+      const rows = await t.run();
+      entry = { task: t.key, run_date: today, source_id: t.source_id, status: rows > 0 ? "ok" : "empty", rows, error: null, at: new Date().toISOString(), attempts };
+    } catch (e) {
+      const known = e instanceof IntelFetchError;
+      if (!known) console.error(`[intel] ${t.key}:`, e);
+      entry = { task: t.key, run_date: today, source_id: t.source_id, status: "error", rows: 0, error: known ? e.message : "kesalahan saat menyimpan data", at: new Date().toISOString(), attempts };
+    }
+    await repo.logIntelFetch(entry);
+    report.done.push({ task: t.key, status: entry.status, rows: entry.rows, ...(entry.error ? { error: entry.error } : {}) });
+    report.remaining--;
+  }
+}
+
+/** PIPP's monthly landing volume and value feed takes ~17 s, longer than a site request may run. The scheduled function
+ * fetches it (it may run 30 s) and posts the JSON here; it is checked and saved like any other task. */
+export async function ingestVolume(repo: Repo, json: unknown): Promise<RunReport> {
+  const today = nowJakarta().date;
+  let entry: IntelFetch;
+  try {
+    const rows = await save(repo, parseVolume(json, today, new Date().toISOString()));
+    entry = { task: "pipp:volume", run_date: today, source_id: "pipp", status: rows > 0 ? "ok" : "empty", rows, error: null, at: new Date().toISOString(), attempts: 1 };
+  } catch (e) {
+    entry = { task: "pipp:volume", run_date: today, source_id: "pipp", status: "error", rows: 0, error: e instanceof IntelFetchError ? e.message : "kesalahan saat menyimpan data", at: new Date().toISOString(), attempts: 1 };
+  }
+  await repo.logIntelFetch(entry);
+  return { date: today, done: [{ task: entry.task, status: entry.status, rows: entry.rows, ...(entry.error ? { error: entry.error } : {}) }], remaining: 0 };
+}

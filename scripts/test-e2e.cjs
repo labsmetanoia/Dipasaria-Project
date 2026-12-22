@@ -212,6 +212,38 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
   check((await a.getByText("Warung Tolak Uji").count()) === 0, "a rejected sign-up is gone, also after reload");
   check((await a.locator("h2", { hasText: "Akun bisnis (" }).innerText()) === activeBefore, "rejecting a sign-up leaves approved accounts untouched");
   check((await a.getByRole("button", { name: /Tolak pendaftaran/ }).count()) === 0, "approved accounts have no reject button");
+
+  // market intelligence (owner): collect from saved real responses, then signals, prices, auction notes, map, sources
+  {
+    const run1 = await a.request.get(BASE + "/api/cron/intel", { headers: { authorization: "Bearer cron-test" } });
+    const rep = await run1.json();
+    check(run1.ok() && rep.remaining === 0 && rep.done.length >= 14 && rep.done.every((d) => d.status === "ok"), `intel collection job runs every task (${rep.done && rep.done.length} tasks)`);
+    check((await a.request.get(BASE + "/api/cron/intel")).status() === 401, "intel collection job refuses calls without the secret");
+    await a.goto(BASE + "/admin/intel", { waitUntil: "networkidle" });
+    check((await a.locator("[data-source]").count()) === 3 && (await a.getByText("Berjalan").count()) === 3, "intel: three official sources shown as running");
+    check((await a.getByText(/Sinyal hari ini \(\d+\)/).count()) === 1 && (await a.getByText("Kenapa beberapa sinyal belum muncul").count()) === 1, "intel: signals listed, and the page says which ones still wait for history");
+    await a.goto(BASE + "/admin/intel/harga?produk=p_ayam_segar", { waitUntil: "networkidle" });
+    check((await a.locator('svg[aria-label="Grafik harga per tingkat pasar"] polyline').count()) >= 3 && (await a.getByText("Statistik resmi").count()) >= 3, "intel prices: chicken has several price levels on the chart, each labelled an official statistic");
+    await a.goto(BASE + "/admin/intel/harga?produk=p_kakap", { waitUntil: "networkidle" });
+    await a.getByLabel("Harga lelang (Rp/kg)").fill("85000");
+    await a.getByRole("button", { name: "Simpan", exact: true }).click();
+    await a.getByText("Harga lelang tersimpan.").waitFor({ timeout: 10000 });
+    await a.reload({ waitUntil: "networkidle" });
+    check((await a.getByText("Pengamatan pasar").count()) >= 1 && (await a.getByText("Rp85.000/kg").count()) >= 1, "an auction price noted by the buyer is saved as a market observation");
+    await a.getByRole("button", { name: /Hapus catatan/ }).first().click();
+    await a.waitForTimeout(800);
+    await a.reload({ waitUntil: "networkidle" });
+    check((await a.getByRole("button", { name: /Hapus catatan/ }).count()) === 0, "a mistaken auction note can be removed");
+    await a.goto(BASE + "/admin/intel/peta", { waitUntil: "networkidle" });
+    check((await a.locator(".leaflet-container").count()) === 1 && (await a.locator("[data-port-prices] li").count()) >= 3, "intel map: ports on the map and the port price list for the chosen species");
+    await a.goto(BASE + "/admin/intel/sumber", { waitUntil: "networkidle" });
+    check((await a.locator("[data-fetch-log] tbody tr").count()) >= 14 && (await a.locator("[data-source-row]").count()) === 4, "intel sources: four sources and today's collection log");
+    const row = a.locator('[data-link-row="p_kakap"]');
+    const suggested = await row.getByText("Saran otomatis").count();
+    if (suggested) { await row.getByRole("button", { name: "Simpan saran" }).click(); await a.waitForTimeout(1000); await a.reload({ waitUntil: "networkidle" }); }
+    check((await a.locator('[data-link-row="p_kakap"]').getByText("Saran otomatis").count()) === 0 && (await a.locator('[data-link-row="p_kakap"]').getByText(/PIPP:/).count()) >= 1, "a suggested product link can be confirmed and stays saved");
+    await a.screenshot({ path: `${OUT}/60-admin-intel-sources-desktop.png`, fullPage: false });
+  }
   await a.goto(BASE + "/admin/laporan", { waitUntil: "networkidle" });
   await a.screenshot({ path: `${OUT}/21-admin-report-desktop.png` });
   await a.goto(BASE + "/admin/pengaturan", { waitUntil: "networkidle" });
