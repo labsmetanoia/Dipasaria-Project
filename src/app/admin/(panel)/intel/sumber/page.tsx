@@ -28,7 +28,7 @@ export default async function IntelSourcesPage() {
     <div className="space-y-5">
       <section className="card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h2 className="text-ocean-900">Sumber</h2><p className="text-sm text-mute">Data diambil otomatis setiap 15 menit pukul 18.00–21.45 WIB. Tugas yang gagal dicoba lagi pada putaran berikutnya.</p></div>
+          <div><h2 className="text-ocean-900">Sumber</h2><p className="text-sm text-mute">Data diambil otomatis setiap hari pukul 18.10 WIB, dan tugas yang gagal dicoba lagi pukul 20.10.</p></div>
           <RunNow />
         </div>
         <div className="mt-3 overflow-x-auto">

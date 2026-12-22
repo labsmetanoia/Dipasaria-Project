@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { getRepo } from "@/lib/data";
 import { loadIntel } from "@/lib/intel/view";
 import { INTEL_SOURCES } from "@/lib/intel/sources";

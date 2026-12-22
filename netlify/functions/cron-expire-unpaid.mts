@@ -1,7 +1,9 @@
-// Netlify scheduled function (times in UTC): every 10 minutes, cancel unpaid orders past their deadline, check open
+// Netlify scheduled function (times in UTC): every 20 minutes, cancel unpaid orders past their deadline, check open
 // QR codes with Midtrans and send pending WhatsApp messages. It calls the shop's own job route with CRON_SECRET,
 // exactly as the server's cron container does (deploy/crontab).
-export const config = { schedule: "*/10 * * * *" };
+// Every 20 minutes, not 10: each run wakes two server functions, and server time is the largest cost on the free plan.
+// Payment reminders look 30 minutes ahead, and the shop also runs this on checkout and back-office visits.
+export const config = { schedule: "*/20 * * * *" };
 
 export default async function run(): Promise<Response> {
   return callJob("expire-unpaid");

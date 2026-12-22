@@ -1,5 +1,5 @@
 // Quotations for restaurants, hotels and caterers: list, state and value.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/data";
 import { Badge } from "@/components/ui";

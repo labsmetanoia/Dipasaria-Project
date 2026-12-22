@@ -1,7 +1,7 @@
 // Scheduled job: collect market-intelligence data (PIPP, PIHPS, SP2KP). Each call runs as many small tasks as fit in
-// about 9 seconds and reports how many are left; netlify/functions/cron-intel.mts calls again until none are.
+// about 9 seconds and reports how many are left; .github/workflows/intel.yml calls again until none are.
 // "Authorization: Bearer $CRON_SECRET". ?force=1 repeats today's tasks. POST ?task=pipp:volume with PIPP's volume JSON as
-// the body: that feed is too slow for a site request, so the scheduled function fetches it and hands it over.
+// the body: that feed is too slow for a site request, so the GitHub workflow fetches it and hands it over.
 import { NextResponse } from "next/server";
 import { getRepo } from "@/lib/data";
 import { ingestVolume, runIntel } from "@/lib/intel/run";

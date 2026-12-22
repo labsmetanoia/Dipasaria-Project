@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Scale, Snowflake, MapPin, ShieldCheck, Fish, BadgeCheck, ShoppingBag, Package, Repeat } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { BusinessAccount, Product } from "@/lib/types";
 import { contractPrice, lineTotal, segmentOf, unitPrice } from "@/lib/pricing";
 import { formatDate, nowJakarta, rupiah } from "@/lib/format";

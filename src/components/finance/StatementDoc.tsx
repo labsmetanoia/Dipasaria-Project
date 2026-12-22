@@ -1,6 +1,6 @@
 // Statement of account (rekening koran) for one restaurant: printable, shown in the back-office and on the signed
 // link sent by WhatsApp. Server component; no client JavaScript.
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { BusinessAccount, Settings } from "@/lib/types";
 import type { Ledger, Statement } from "@/lib/receivables";
 import { formatDate, rupiah } from "@/lib/format";

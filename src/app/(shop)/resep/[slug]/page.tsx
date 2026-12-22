@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Clock, Gauge, Users } from "lucide-react";
 import { getRepo } from "@/lib/data";

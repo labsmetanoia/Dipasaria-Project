@@ -33,11 +33,12 @@ rhythm (daily: 4 days, monthly: 62 days) is shown as **Basi** (stale) and never 
 
 ## Collection
 
-`netlify/functions/cron-intel.mts` runs every 15 minutes from 18:00 to 21:45 Jakarta time and calls
-`/api/cron/intel` (bearer `CRON_SECRET`) while time allows. Each call runs small tasks (one outside request each)
-within about 9 seconds and reports what is left. A task that worked today is skipped; one that failed is retried up to
-3 times a day, failures last, so one broken source cannot block the others. The first run of the evening also fetches
-PIPP's volume feed, which takes ~17 seconds, and posts it to `/api/cron/intel?task=pipp:volume`. PIHPS and SP2KP
+`.github/workflows/intel.yml` runs on GitHub Actions at 18:10 Jakarta time, and again at 20:10 for anything that
+failed (free for a public repository; it replaced a Netlify scheduled function, whose waiting cost server time on the
+free plan). It calls `/api/cron/intel` (bearer `CRON_SECRET`) until nothing is left. Each call runs small tasks (one
+outside request each) within about 9 seconds and reports what is left. A task that worked today is skipped; one that
+failed is retried up to 3 times a day, failures last, so one broken source cannot block the others. The workflow also
+fetches PIPP's volume feed, which takes ~17 seconds, and posts it to `/api/cron/intel?task=pipp:volume`. PIHPS and SP2KP
 series are backfilled 120 days the first time; PIPP only offers today's figures, so its history builds up daily.
 Every parser checks the response shape and stops with a readable error (shown under Sumber data) rather than saving
 numbers it does not understand.

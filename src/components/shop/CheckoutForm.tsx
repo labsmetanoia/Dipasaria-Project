@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Tag, ShieldCheck, ArrowRight, ArrowLeft, Check } from "lucide-react";
 import type { Substitution } from "@/lib/types";
 import type { BusinessAccount, Campaign, CustomerAddress, DeliveryArea, DeliverySlot, PaymentMethod, Product, Promo, Settings } from "@/lib/types";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { availableDates, quote, segmentOf, slotsForSegment } from "@/lib/pricing";
 import { isValidPhone, nowJakarta, relativeDayLabel, rupiah, jam, jamRange, qtyUnit } from "@/lib/format";
 import { pick } from "@/lib/i18n";

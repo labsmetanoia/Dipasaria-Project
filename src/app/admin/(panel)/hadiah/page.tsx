@@ -1,5 +1,5 @@
 // Corporate gift batches: all companies' batches, and a new one on a company's behalf (sent the list by email).
-import Link from "next/link";
+import Link from "@/components/Link";
 import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/data";
 import { giftOptions } from "@/lib/giftBatchView";

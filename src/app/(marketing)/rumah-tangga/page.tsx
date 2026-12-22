@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { everyday } from "@/lib/campaigns";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ArrowRight, Check } from "lucide-react";
 import { getRepo } from "@/lib/data";
 import { getT } from "@/lib/i18n/server";

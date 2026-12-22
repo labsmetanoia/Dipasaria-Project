@@ -1,6 +1,6 @@
 import { requireAdmin } from "@/lib/auth";
 import { everyday } from "@/lib/campaigns";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { MessageCircle } from "lucide-react";
 import { getRepo } from "@/lib/data";
 import { availableDates, unitPrice } from "@/lib/pricing";

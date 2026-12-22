@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Check, ClipboardCheck, Copy, KeyRound, Loader2, MessageCircle, RefreshCw, X } from "lucide-react";
 import type { BusinessAccount, DeliverySlot, Settings } from "@/lib/types";
 import { approveAccountAction, regenerateCodeAction, rejectAccountAction, updateAccountAction } from "@/actions/admin";

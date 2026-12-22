@@ -105,8 +105,8 @@ async function runTasks(repo: Repo, todo: IntelTask[], todays: Map<string, Intel
   }
 }
 
-/** PIPP's monthly landing volume and value feed takes ~17 s, longer than a site request may run. The scheduled function
- * fetches it (it may run 30 s) and posts the JSON here; it is checked and saved like any other task. */
+/** PIPP's monthly landing volume and value feed takes ~17 s, longer than a site request may run. The GitHub workflow
+ * fetches it and posts the JSON here; it is checked and saved like any other task. */
 export async function ingestVolume(repo: Repo, json: unknown): Promise<RunReport> {
   const today = nowJakarta().date;
   let entry: IntelFetch;

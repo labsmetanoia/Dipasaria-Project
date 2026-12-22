@@ -2,7 +2,7 @@
 // Public while the campaign is switched on and not over; before it opens it shows the opening date, after it closes
 // it says so (orders already paid are still delivered).
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ClipboardList, CalendarDays, Wallet, Truck } from "lucide-react";
 import { getRepo } from "@/lib/data";
 import { getCurrentAccount } from "@/lib/auth";
