@@ -2,6 +2,11 @@
 // It applies the same business rules as the SQL functions, via src/lib/pricing.ts.
 
 import type {
+  IntelSeries,
+  IntelObservation,
+  IntelPlace,
+  IntelLink,
+  IntelFetch,
   AccountSpec,
   SourcingRequest,
   Campaign,
@@ -38,7 +43,7 @@ import type {
   StandingOrderRun,
   Variant,
 } from "../types";
-import type { Repo, Result, SalesRow } from "./repo";
+import type { DemandRow, Repo, Result, SalesRow } from "./repo";
 import type { ActivityEntry, GiftBatch, PushSubscriptionRow, StaffMember } from "../types";
 import { seedAccounts, seedAreas, seedCampaigns, seedCategories, seedProducts, seedPromos, seedSettings, seedSlots } from "./seed";
 import { availableDates, lineTotal, quote, segmentOf, slotsForSegment, unitPrice } from "../pricing";
@@ -297,6 +302,13 @@ function withContracts(store: Store, a: BusinessAccount): BusinessAccount {
 
 declare global {
   var __dipasariaStore: Store | undefined;
+}
+
+type IntelStore = { series: Map<string, IntelSeries>; obs: Map<string, IntelObservation>; places: Map<string, IntelPlace>; links: IntelLink[]; fetches: Map<string, IntelFetch> };
+function intel(): IntelStore {
+  const g2 = globalThis as typeof globalThis & { __dpIntel?: IntelStore };
+  g2.__dpIntel ??= { series: new Map(), obs: new Map(), places: new Map(), links: [], fetches: new Map() };
+  return g2.__dpIntel;
 }
 
 function getStore(): Store {
@@ -835,6 +847,21 @@ export const memoryRepo: Repo = {
     const out = [...map.values()].map((l) => ({ ...l, qty_with_buffer: [...weighed].some((k) => map.get(k) === l) ? Math.ceil(l.qty * (1 + buf) * 2) / 2 : l.qty }));
     const order = { chilled: 0, frozen: 1, ambient: 2 };
     return out.sort((a, b) => order[a.storage_class] - order[b.storage_class] || a.product_name.localeCompare(b.product_name));
+  },
+  async productDemand(from, to) {
+    const rows = new Map<string, DemandRow>();
+    for (const o of getStore().orders) {
+      if (o.status === "cancelled" || o.delivery_date < from || o.delivery_date > to) continue;
+      for (const i of o.items) {
+        const k = `${i.product_id}|${o.delivery_date}|${i.unit}`;
+        const r = rows.get(k) ?? { product_id: i.product_id, date: o.delivery_date, unit: i.unit, qty: 0, revenue: 0, orders: 0 };
+        r.qty += i.qty_final ?? i.qty_ordered;
+        r.revenue += i.line_total_final ?? i.line_total_est;
+        r.orders++;
+        rows.set(k, r);
+      }
+    }
+    return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
   },
   async salesReport(from, to) {
     const store = getStore();
@@ -1404,6 +1431,56 @@ export const memoryRepo: Repo = {
     if (i < 0) return fail("Dokumen tidak ditemukan.");
     const [d] = supplierDocs.splice(i, 1);
     return ok(clone(d));
+  },
+
+  async listIntelSeries(filter) {
+    let xs = [...intel().series.values()];
+    if (filter?.source_id) xs = xs.filter((s) => s.source_id === filter.source_id);
+    if (filter?.commodity_keys) xs = xs.filter((s) => filter.commodity_keys!.includes(s.commodity_key));
+    if (filter?.ids) xs = xs.filter((s) => filter.ids!.includes(s.id));
+    return clone(xs);
+  },
+  async upsertIntelSeries(rows) {
+    for (const r of rows) intel().series.set(r.id, clone(r));
+  },
+  async upsertIntelObservations(rows) {
+    const s = intel();
+    let n = 0;
+    for (const r of rows) {
+      if (!s.series.has(r.series_id) || !(r.value >= 0)) continue;
+      s.obs.set(`${r.series_id}|${r.as_of}`, clone(r));
+      n++;
+    }
+    return n;
+  },
+  async listIntelObservations(seriesIds, from) {
+    const want = new Set(seriesIds);
+    return clone([...intel().obs.values()].filter((o) => want.has(o.series_id) && o.as_of >= from).sort((a, b) => a.as_of.localeCompare(b.as_of)));
+  },
+  async deleteIntelObservation(seriesId, asOf) {
+    return intel().obs.delete(`${seriesId}|${asOf}`) ? ok(null) : fail("Nilai itu tidak ditemukan.");
+  },
+  async upsertIntelPlaces(rows) {
+    for (const r of rows) intel().places.set(r.id, clone(r));
+    return rows.length;
+  },
+  async listIntelPlaces() {
+    return clone([...intel().places.values()]);
+  },
+  async listIntelLinks() {
+    return clone(intel().links);
+  },
+  async setIntelLinks(productId, links) {
+    if (!getStore().products.some((p) => p.id === productId)) return fail("Produk tidak ditemukan.");
+    const s = intel();
+    s.links = [...s.links.filter((l) => l.product_id !== productId), ...links.map((l) => ({ ...l, product_id: productId }))];
+    return ok(clone(s.links.filter((l) => l.product_id === productId)));
+  },
+  async logIntelFetch(e) {
+    intel().fetches.set(`${e.task}|${e.run_date}`, clone(e));
+  },
+  async listIntelFetches(fromDate) {
+    return clone([...intel().fetches.values()].filter((f) => f.run_date >= fromDate).sort((a, b) => b.at.localeCompare(a.at)));
   },
   async listOrdersAutoCancelled(hours) {
     const now = Date.now(), since = now - hours * 3600_000;

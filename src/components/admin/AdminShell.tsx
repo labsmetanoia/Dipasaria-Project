@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Menu as MenuIcon, X as CloseIcon } from "lucide-react";
-import { LayoutDashboard, ClipboardList, ShoppingBasket, Route, Package, Users, Tag, Settings, BarChart3, LogOut, ExternalLink, Repeat, Activity, MessageCircle, ShieldCheck, Wallet, CalendarHeart, FileSignature, TrendingUp, FileCheck2, UsersRound, History, MessageSquareText, Gift, PackageSearch } from "lucide-react";
+import { Radar, LayoutDashboard, ClipboardList, ShoppingBasket, Route, Package, Users, Tag, Settings, BarChart3, LogOut, ExternalLink, Repeat, Activity, MessageCircle, ShieldCheck, Wallet, CalendarHeart, FileSignature, TrendingUp, FileCheck2, UsersRound, History, MessageSquareText, Gift, PackageSearch } from "lucide-react";
 import { Logo, LogoMark } from "@/components/Logo";
 import { adminLogoutAction } from "@/actions/admin";
 import { ROLE_LABEL, can, sectionCap, type Role } from "@/lib/roles";
@@ -27,6 +27,7 @@ const ALL_NAV = [
   { href: "/admin/musim", label: "Pre-order musiman", Icon: CalendarHeart },
   { href: "/admin/penawaran", label: "Penawaran harga", Icon: FileSignature },
   { href: "/admin/promo", label: "Promo", Icon: Tag },
+  { href: "/admin/intel", label: "Intelijen pasar", Icon: Radar },
   { href: "/admin/laporan", label: "Laporan", Icon: BarChart3 },
   { href: "/admin/tim", label: "Tim", Icon: UsersRound },
   { href: "/admin/aktivitas", label: "Aktivitas", Icon: History },

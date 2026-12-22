@@ -48,6 +48,7 @@ export const seedSettings: Settings = {
   target_margin_retail: 20,
   target_margin_business: 12,
   price_band_buffer: 2,
+  intel_transport_per_kg: 2000,
   notify_channels: {},
   wa_cost_idr: 396,
 };

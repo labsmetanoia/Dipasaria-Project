@@ -524,6 +524,107 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
     check(dropOrder.ok && dropOrder.data.delivery_fee === (dropOrder.data.subtotal_est >= (await repo.getSettings()).free_delivery_retail ? 0 : 5000), "a drop point charges its own (lower) fee below the free-delivery threshold");
     await repo.upsertArea({ id: "a_drop_test", name: "Titik antar: Apartemen Uji", fee: 5000, is_active: false, sort: 9, drop_address: "Apartemen Uji, lobi Tower A, Jl. Boulevard 1" });
   }
+  // ---------- market intelligence: parsers on real responses saved 22 Dec 2026, link suggestions, signals, runner ----------
+  {
+    const fs = require("node:fs");
+    const FIX = path.join(__dirname, "fixtures/intel");
+    const fx = (n) => JSON.parse(fs.readFileSync(path.join(FIX, `${n}.json`), "utf8"));
+    const P = await jiti.import("../src/lib/intel/pipp.ts");
+    const H = await jiti.import("../src/lib/intel/pihps.ts");
+    const K = await jiti.import("../src/lib/intel/sp2kp.ts");
+    const { rupiahNumber, IntelFetchError } = await jiti.import("../src/lib/intel/http.ts");
+    const { suggestLinks } = await jiti.import("../src/lib/intel/links.ts");
+    const G = await jiti.import("../src/lib/intel/signals.ts");
+    const { intelSeriesId } = await jiti.import("../src/lib/intel/sources.ts");
+    const now = "2026-12-22T12:00:00.000Z";
+
+    check(rupiahNumber("40,300") === 40300 && rupiahNumber("40.300") === 40300 && rupiahNumber(27774) === 27774 && rupiahNumber("abc") === null && rupiahNumber("-5") === null && rupiahNumber("0") === null, "rupiah text parses with either thousands mark and refuses anything else");
+    check(P.pippAsOf("Bulanan", "2026-12-22") === "2026-12-01" && P.pippAsOf("Mingguan", "2026-12-22") === "2026-12-21" && P.pippAsOf("Mingguan", "2026-12-20") === "2026-12-14" && P.pippAsOf("Harian", "2026-12-22") === "2026-12-22", "PIPP figures are filed under the day, the Monday of the week, or the first of the month");
+    const nat = P.parseNational(fx("pipp-national-daily"), "Harian", "2026-12-22", now);
+    const kakap = nat.series.find((x) => x.latin_name === "Lutjanus spp");
+    check(nat.series.length === fx("pipp-national-daily").data.length && kakap && nat.obs.find((o) => o.series_id === kakap.id).value === 44000 && kakap.level === "landing" && kakap.data_class === "official" && kakap.unit === "Rp/kg", "PIPP national: one landing series per species, with its price, level, kind and unit");
+    const ports = P.parsePorts(fx("pipp-port-monthly-10373"), { key: "10373", name: "Kakap merah", latin: "Lutjanus spp" }, "Bulanan", "2026-12-22", now);
+    check(ports.series.length === 17 && ports.series.every((x) => x.region_kind === "port" && x.cadence === "monthly") && ports.obs.every((o) => o.as_of === "2026-12-01"), "PIPP per port: 17 ports reported kakap merah this month, filed under the month");
+    const places = P.parsePortPlaces(fx("pipp-ports"), now);
+    check(places.length === 8 && places.every((p) => p.lat > -15 && p.lat < 10 && p.lng > 90 && p.lng < 145 && p.kind === "port"), "PIPP ports become map places with coordinates inside Indonesia");
+    const vol = P.parseVolume(fx("pipp-volume"), "2026-12-22", now);
+    check(vol.series.length === 2 && vol.obs.every((o) => o.as_of <= "2026-12-22" && o.value > 0) && vol.obs.some((o) => o.as_of === "2025-01-01"), "PIPP landing volume and value: two monthly series, no future months");
+    const pihps = H.parsePihps(fx("pihps-com7-producer"), H.PIHPS_COMMODITIES[0], "producer", now);
+    const natP = pihps.series.find((x) => x.region_kind === "national");
+    check(natP && pihps.obs.some((o) => o.series_id === natP.id && o.as_of === "2026-12-21" && o.value === 27700) && pihps.series.filter((x) => x.region_kind === "province").length >= 30, "PIHPS: the national producer price for chicken (Rp27,700 on 21 Dec) and one series per province");
+    const sp = K.parseSp2kp(fx("sp2kp-30"), K.SP2KP_VARIANTS[0], now);
+    check(sp.series.length === 1 && sp.obs.length > 5 && sp.obs.every((o) => /^\d{4}-\d{2}-\d{2}$/.test(o.as_of) && o.value > 10000), "SP2KP: kembung consumer price by date");
+    let threw = 0;
+    for (const f of [() => P.parseNational({}, "Harian", "2026-12-22", now), () => H.parsePihps({ data: null }, H.PIHPS_COMMODITIES[0], "producer", now), () => K.parseSp2kp({ status: "error" }, K.SP2KP_VARIANTS[0], now), () => P.parseVolume({}, "2026-12-22", now)]) { try { f(); } catch (e) { if (e instanceof IntelFetchError) threw++; } }
+    check(threw === 4, "a changed response shape stops the task with a readable error instead of saving numbers");
+
+    const species = [{ key: "10373", name: "Kakap merah", latin: "Lutjanus spp" }, { key: "126", name: "Kerapu tutul", latin: "Epinephelus coioides" }, { key: "2", name: "Kembung lelaki", latin: "Rastrelliger kanagurta" }, { key: "999", name: "Bambangan", latin: "Lutjanus malabaricus" }];
+    const sug = (p) => suggestLinks(p, species).map((l) => `${l.source_id}:${l.commodity_key}`).join(",");
+    check(sug({ id: "a", name: "Kakap Merah", slug: "", category_id: "c_ikan", scientific_name: "Lutjanus malabaricus" }) === "pipp:999", "exact species is preferred to the genus line");
+    check(sug({ id: "a", name: "Kakap Merah", slug: "", category_id: "c_ikan", scientific_name: "Lutjanus argentimaculatus" }) === "pipp:10373", "without an exact species, the genus line (Lutjanus spp) is suggested");
+    check(sug({ id: "a", name: "Kembung", slug: "", category_id: "c_ikan", scientific_name: "Rastrelliger kanagurta" }) === "pipp:2,sp2kp:30", "kembung links to its landing price and to the SP2KP consumer price");
+    check(sug({ id: "a", name: "Ayam Potong Segar", slug: "", category_id: "c_ayam", scientific_name: null }) === "pihps:com_7" && sug({ id: "a", name: "Sayap Ayam Beku", slug: "", category_id: "c_ayam", scientific_name: null }) === "", "fresh chicken links to PIHPS broiler meat; frozen wings get no suggestion");
+    check(sug({ id: "a", name: "Telur Ayam Negeri", slug: "", category_id: "c_telur", scientific_name: null }) === "pihps:com_10" && sug({ id: "a", name: "Telur Bebek", slug: "", category_id: "c_telur", scientific_name: null }) === "" && sug({ id: "a", name: "Udang Vaname", slug: "", category_id: "c_udang", scientific_name: "Litopenaeus vannamei" }) === "", "ayam negeri eggs link to PIHPS eggs; duck eggs and farmed vannamei get none");
+
+    // signals
+    const today = "2026-12-22";
+    const S = (o) => ({ source_id: "pipp", commodity_key: "10373", name: "Kakap merah", latin_name: null, level: "landing", region_kind: "national", region_code: "id", region_name: "Indonesia", unit: "Rp/kg", cadence: "daily", data_class: "official", source_url: "https://pipp.kkp.go.id/", ...o, id: intelSeriesId(o.source_id ?? "pipp", o.commodity_key ?? "10373", o.level ?? "landing", o.region_kind ?? "national", o.region_code ?? "id", o.cadence ?? "daily") });
+    const daily = (sid, n, v, last, lastDate = today) => [...Array.from({ length: n }, (_, i) => ({ series_id: sid, as_of: addDays(lastDate, -(n - i)), value: v, fetched_at: now })), { series_id: sid, as_of: lastDate, value: last, fetched_at: now }];
+    const base = { today, products: [{ id: "p_kakap", name: "Kakap Merah", category_id: "c_ikan" }], links: new Map([["p_kakap", [{ product_id: "p_kakap", source_id: "pipp", commodity_key: "10373", label: "" }]]]), purchases: [], demand: [], transportPerKg: 2000 };
+    const land = S({});
+    const run = (o) => G.computeSignals({ ...base, series: [land], obs: [], ...o });
+    check(run({ obs: daily(land.id, 20, 50000, 42500) }).signals.some((x) => x.kind === "price_move" && x.tone === "opportunity" && x.title.includes("turun 15%")), "a landing price 15% under its 4-week median is a buying opportunity");
+    check(run({ obs: daily(land.id, 20, 50000, 52000) }).signals.length === 0, "a 4% move is within the normal range for landings (no signal)");
+    check(run({ obs: daily(land.id, 20, 50000, 40000, addDays(today, -6)) }).signals.length === 0, "a stale price never makes a signal");
+    const few = run({ obs: daily(land.id, 5, 50000, 40000) });
+    check(few.signals.length === 0 && few.notes.some((n) => n.includes("belum punya")), "too little history: no signal, and the page says why");
+    check(run({ obs: daily(land.id, 20, 50000, 40000) }).signals[0].confidence === "medium" && run({ obs: daily(land.id, 10, 50000, 40000) }).signals[0].confidence === "low", "confidence depends on how much history the median rests on");
+
+    // own cost against Jakarta wholesale (chicken), and the producer-to-Jakarta spread
+    const chickenLinks = new Map([["p_ayam", [{ product_id: "p_ayam", source_id: "pihps", commodity_key: "com_7", label: "" }]]]);
+    const dki = S({ source_id: "pihps", commodity_key: "com_7", name: "Daging ayam ras segar", level: "wholesale", region_kind: "province", region_code: "dki-jakarta", region_name: "DKI Jakarta" });
+    const jatim = S({ source_id: "pihps", commodity_key: "com_7", name: "Daging ayam ras segar", level: "producer", region_kind: "province", region_code: "jawa-timur", region_name: "Jawa Timur" });
+    const buy = (d, qty, cost) => ({ id: "x" + d, delivery_date: d, product_id: "p_ayam", kind: "purchase", qty, unit: "kg", total_cost: cost, supplier: "", note: "", created_at: now });
+    const chick = (o) => G.computeSignals({ ...base, products: [{ id: "p_ayam", name: "Ayam Potong Segar", category_id: "c_ayam" }], links: chickenLinks, series: [dki, jatim], obs: [{ series_id: dki.id, as_of: today, value: 34000, fetched_at: now }, { series_id: jatim.id, as_of: today, value: 24000, fetched_at: now }], ...o });
+    const c1 = chick({ purchases: [buy(addDays(today, -2), 10, 400000), buy(addDays(today, -1), 10, 400000)] });
+    check(c1.signals.some((x) => x.kind === "own_cost" && x.tone === "warning" && x.values[0].data_class === "internal" && x.values[0].value === 40000), "paying Rp40,000/kg against Rp34,000 Jakarta wholesale is flagged, with the own cost marked as an internal record");
+    check(c1.signals.some((x) => x.id === "spread:com_7" && x.values.some((v) => v.data_class === "estimate" && v.value === 8000)), "Jawa Timur producer Rp24,000 against Jakarta wholesale Rp34,000 less Rp2,000 transport: an Rp8,000/kg spread, labelled an estimate");
+    check(!chick({ transportPerKg: 9000 }).signals.some((x) => x.kind === "spread"), "with a higher transport cost the spread disappears");
+
+    // ports in Java against the national monthly average, with outliers dropped
+    const natM = S({ cadence: "monthly" });
+    const port = (code, name, v) => [S({ region_kind: "port", region_code: code, region_name: name, cadence: "monthly" }), v];
+    const ps = [port("a", "PP Kluwut, Jawa Tengah", 30000), port("b", "PPN Kejawanan, Jawa Barat", 45000), port("e", "PPN Brondong, Jawa Timur", 50000), port("c", "PP Lhok, Aceh", 60000), port("d", "PP Salah, Jawa Timur", 500)];
+    const portRun = G.computeSignals({ ...base, series: [natM, ...ps.map((x) => x[0])], obs: [{ series_id: natM.id, as_of: "2026-12-01", value: 50000, fetched_at: now }, ...ps.map(([s, v]) => ({ series_id: s.id, as_of: "2026-12-01", value: v, fetched_at: now }))] });
+    const pSig = portRun.signals.find((x) => x.id === "ports:10373");
+    check(pSig && pSig.values[0].value === 30000 && pSig.values[1].value === 45000 && pSig.title.includes("33%"), "the cheapest Java port, 33% under the Java median, is shown; a Rp500 data slip is ignored");
+    const fewJava = G.computeSignals({ ...base, series: [natM, ...ps.slice(0, 2).map((x) => x[0])], obs: [{ series_id: natM.id, as_of: "2026-12-01", value: 50000, fetched_at: now }, ...ps.slice(0, 2).map(([s, v]) => ({ series_id: s.id, as_of: "2026-12-01", value: v, fetched_at: now }))] });
+    check(!fewJava.signals.some((x) => x.kind === "spread"), "fewer than three Java ports reporting: no port signal");
+
+    // demand
+    const dem = (from, n, qty) => Array.from({ length: n }, (_, i) => ({ product_id: "p_kakap", date: addDays(today, -(from + i)), unit: "kg", qty, revenue: qty * 1000, orders: 1 }));
+    check(run({ demand: [...dem(1, 6, 5), ...dem(30, 6, 3)] }).signals.some((x) => x.kind === "demand" && x.tone === "opportunity" && x.title.includes("naik 67%")), "demand up 67% over four weeks (6 orders) is shown, from internal records");
+    check(!run({ demand: [...dem(1, 3, 5), ...dem(30, 6, 3)] }).signals.some((x) => x.kind === "demand"), "fewer than 5 orders: no demand signal");
+
+    // the runner, on the saved responses (no network)
+    const RUN = await jiti.import("../src/lib/intel/run.ts");
+    process.env.INTEL_FIXTURES_DIR = FIX;
+    const r1 = await RUN.runIntel(repo, { budgetMs: 60000 });
+    check(r1.remaining === 0 && r1.done.length >= 14 && r1.done.every((d) => d.status === "ok"), `the daily collection runs every task on saved responses (${r1.done.length} tasks)`);
+    const r2 = await RUN.runIntel(repo, { budgetMs: 60000 });
+    check(r2.done.length === 0 && r2.remaining === 0, "a task that worked today is not repeated");
+    check((await RUN.runIntel(repo, { budgetMs: 60000, force: true })).done.length === r1.done.length, "force repeats today's tasks");
+    const vol2 = await RUN.ingestVolume(repo, fx("pipp-volume"));
+    check(vol2.done[0].status === "ok" && vol2.done[0].rows > 20, "the slow monthly volume feed is accepted when handed over by the scheduled function");
+    process.env.INTEL_FIXTURES_DIR = path.join(__dirname, "fixtures/does-not-exist");
+    const f1 = await RUN.runIntel(repo, { budgetMs: 60000, force: true });
+    await RUN.runIntel(repo, { budgetMs: 60000 }); await RUN.runIntel(repo, { budgetMs: 60000 });
+    const f4 = await RUN.runIntel(repo, { budgetMs: 60000 });
+    check(f1.done.every((d) => d.status === "error" && d.error) && f4.done.length === 0, `a failing source is tried ${RUN.MAX_ATTEMPTS} times a day, then left for tomorrow`);
+    delete process.env.INTEL_FIXTURES_DIR;
+    check(!(await repo.setIntelLinks("p_does_not_exist", [])).ok && (await repo.setIntelLinks("p_kakap", [{ product_id: "p_kakap", source_id: "pipp", commodity_key: "10373", label: "Kakap merah" }])).ok && (await repo.listIntelLinks()).some((l) => l.product_id === "p_kakap"), "links are saved per product; an unknown product is refused");
+  }
+
   console.log(fails ? `\n${fails} FAILURES` : `\nALL RULES CHECKS PASSED (${oks})`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

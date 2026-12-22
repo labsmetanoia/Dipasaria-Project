@@ -16,7 +16,7 @@ export const metadata = { title: "Sistem" };
 
 type Check = { label: string; ok: boolean | "warn"; detail: string };
 
-const JOB_LABEL: Record<string, string> = { backup: "Cadangan database harian", expire_unpaid: "Pembatalan otomatis pesanan belum dibayar", standing_orders: "Pesanan rutin restoran" };
+const JOB_LABEL: Record<string, string> = { intel: "Pengumpulan data intelijen pasar", backup: "Cadangan database harian", expire_unpaid: "Pembatalan otomatis pesanan belum dibayar", standing_orders: "Pesanan rutin restoran" };
 
 export default async function SystemPage() {
   await requireAdmin();
@@ -74,7 +74,7 @@ export default async function SystemPage() {
         <div className="card p-4 text-sm">
           <p className="font-semibold text-ocean-900">Tugas terjadwal</p>
           <ul className="mt-2 space-y-1.5">
-            {["backup", "expire_unpaid", "standing_orders"].map((j) => { const r = jobs.find((x) => x.job === j); return (
+            {["backup", "expire_unpaid", "standing_orders", "intel"].map((j) => { const r = jobs.find((x) => x.job === j); return (
               <li key={j} className="flex flex-wrap justify-between gap-2"><span>{JOB_LABEL[j]}</span><span className="text-mute">{r ? `${formatDateTime(r.last_at)} WIB · ${r.result}` : "Belum pernah berjalan"}</span></li>); })}
           </ul>
           <SystemActions />

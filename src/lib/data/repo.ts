@@ -1,4 +1,9 @@
 import type {
+  IntelSeries,
+  IntelObservation,
+  IntelPlace,
+  IntelLink,
+  IntelFetch,
   AccountSpec,
   AccountSpecInput,
   SourcingRequest,
@@ -65,6 +70,15 @@ export interface OrderFilter {
   limit?: number;
 }
 
+export interface DemandRow {
+  product_id: string;
+  date: string;
+  unit: string;
+  qty: number;
+  revenue: number;
+  orders: number;
+}
+
 export interface SalesRow {
   date: string;
   orders: number;
@@ -114,6 +128,8 @@ export interface Repo {
   dailySummary(date: string): Promise<DailySummary>;
   buyingList(date: string): Promise<BuyingLine[]>;
   salesReport(from: string, to: string): Promise<SalesRow[]>;
+  /** Quantity and revenue per product per delivery day, orders not cancelled (for demand trends). */
+  productDemand(from: string, to: string): Promise<DemandRow[]>;
 
   listAccounts(): Promise<BusinessAccount[]>;
   getAccount(id: string): Promise<BusinessAccount | null>;
@@ -253,6 +269,23 @@ export interface Repo {
   addSupplierDocument(d: Omit<SupplierDocument, "id" | "created_at">): Promise<Result<SupplierDocument>>;
   /** Returns the removed document (so its file can be deleted too). */
   deleteSupplierDocument(id: string): Promise<Result<SupplierDocument>>;
+
+  // Market intelligence (src/lib/intel): outside series with source and date, their values, map places, product links
+  listIntelSeries(filter?: { source_id?: string; commodity_keys?: string[]; ids?: string[] }): Promise<IntelSeries[]>;
+  /** Inserts or updates series by id (ids are deterministic, see intelSeriesId). */
+  upsertIntelSeries(rows: IntelSeries[]): Promise<void>;
+  /** Inserts or updates values by (series_id, as_of); returns how many were written. */
+  upsertIntelObservations(rows: IntelObservation[]): Promise<number>;
+  listIntelObservations(seriesIds: string[], from: string): Promise<IntelObservation[]>;
+  /** Removes one value (a mistaken manual entry). */
+  deleteIntelObservation(seriesId: string, asOf: string): Promise<Result<null>>;
+  upsertIntelPlaces(rows: IntelPlace[]): Promise<number>;
+  listIntelPlaces(): Promise<IntelPlace[]>;
+  listIntelLinks(): Promise<IntelLink[]>;
+  /** Replaces the saved links of one product (an empty list removes them, so suggestions show again). */
+  setIntelLinks(productId: string, links: IntelLink[]): Promise<Result<IntelLink[]>>;
+  logIntelFetch(e: IntelFetch): Promise<void>;
+  listIntelFetches(fromDate: string): Promise<IntelFetch[]>;
 
   // Restaurant receivables (rules in SQL; summaries computed by src/lib/receivables.ts)
   /** Tempo orders that are not cancelled (no items), payments and their allocations, for one account or all. */

@@ -1,0 +1,60 @@
+// Bank Indonesia PIHPS (https://www.bi.go.id/hargapangan): daily prices of broiler chicken meat and chicken eggs at
+// four market levels, nationally and per province. The site's own grid feed is used as the site uses it (no key).
+import type { IntelLevel, IntelObservation, IntelSeries } from "@/lib/types";
+import { fetchJson, IntelFetchError, rupiahNumber } from "./http";
+import { intelSeriesId, regionSlug } from "./sources";
+
+const PAGE = "https://www.bi.go.id/hargapangan";
+const FEED = "https://www.bi.go.id/hargapangan/WebSite/TabelHarga/GetGridDataKomoditas";
+
+export const PIHPS_COMMODITIES = [
+  { key: "com_7", name: "Daging ayam ras segar" },
+  { key: "com_10", name: "Telur ayam ras segar" },
+] as const;
+
+/** PIHPS price_type_id → level */
+export const PIHPS_LEVELS: Array<{ id: number; level: IntelLevel }> = [
+  { id: 4, level: "producer" },
+  { id: 3, level: "wholesale" },
+  { id: 2, level: "retail_modern" },
+  { id: 1, level: "retail_traditional" },
+];
+
+/** "21/12/2026" → "2026-12-21" */
+const isoOf = (k: string): string | null => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(k);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+};
+
+export function parsePihps(json: unknown, commodity: { key: string; name: string }, level: IntelLevel, fetchedAt: string): { series: IntelSeries[]; obs: IntelObservation[] } {
+  const rows = (json as { data?: unknown } | null)?.data;
+  if (!Array.isArray(rows)) throw new IntelFetchError("format PIHPS berubah: daftar data tidak ditemukan");
+  const out = { series: [] as IntelSeries[], obs: [] as IntelObservation[] };
+  for (const r of rows as Record<string, unknown>[]) {
+    const name = typeof r.name === "string" ? r.name.trim() : "";
+    if (!name) continue;
+    const national = name === "Semua Provinsi" || r.level === 0;
+    const regionKind = national ? "national" : "province";
+    const sid = intelSeriesId("pihps", commodity.key, level, regionKind, national ? "id" : name, "daily");
+    let any = false;
+    for (const [k, v] of Object.entries(r)) {
+      const asOf = isoOf(k);
+      const value = asOf ? rupiahNumber(v) : null;
+      if (!asOf || value === null) continue;
+      out.obs.push({ series_id: sid, as_of: asOf, value, fetched_at: fetchedAt });
+      any = true;
+    }
+    if (any) out.series.push({ id: sid, source_id: "pihps", commodity_key: commodity.key, name: commodity.name, latin_name: null, level, region_kind: regionKind, region_code: national ? "id" : regionSlug(name), region_name: national ? "Indonesia" : name, unit: "Rp/kg", cadence: "daily", data_class: "official", source_url: PAGE });
+  }
+  return out;
+}
+
+export function fetchPihps(commodityKey: string, priceTypeId: number, from: string, to: string) {
+  const q = new URLSearchParams({ price_type_id: String(priceTypeId), comcat_id: commodityKey, province_id: "", regency_id: "", market_id: "", tipe_laporan: "1", start_date: from, end_date: to });
+  return fetchJson(`${FEED}?${q}`, {
+    fixture: `pihps-${commodityKey}-${priceTypeId}`,
+    fallback: "pihps-com7-producer",
+    timeoutMs: 8000,
+    init: { headers: { "X-Requested-With": "XMLHttpRequest", Referer: "https://www.bi.go.id/hargapangan/TabelHarga/PasarTradisionalKomoditas" } },
+  });
+}
