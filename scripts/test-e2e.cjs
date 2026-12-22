@@ -220,7 +220,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     check(run1.ok() && rep.remaining === 0 && rep.done.length >= 14 && rep.done.every((d) => d.status === "ok"), `intel collection job runs every task (${rep.done && rep.done.length} tasks)`);
     check((await a.request.get(BASE + "/api/cron/intel")).status() === 401, "intel collection job refuses calls without the secret");
     await a.goto(BASE + "/admin/intel", { waitUntil: "networkidle" });
-    check((await a.locator("[data-source]").count()) === 4 && (await a.getByText("Berjalan").count()) === 4, "intel: four official sources shown as running");
+    check((await a.locator("[data-source]").count()) === 5 && (await a.getByText("Berjalan").count()) === 5, "intel: five official sources shown as running");
     check((await a.getByText(/Sinyal hari ini \(\d+\)/).count()) === 1 && (await a.getByText("Kenapa beberapa sinyal belum muncul").count()) === 1, "intel: signals listed, and the page says which ones still wait for history");
     await a.goto(BASE + "/admin/intel/harga?produk=p_ayam_segar", { waitUntil: "networkidle" });
     check((await a.locator('svg[aria-label="Grafik harga per tingkat pasar"] polyline').count()) >= 3 && (await a.getByText("Statistik resmi").count()) >= 3, "intel prices: chicken has several price levels on the chart, each labelled an official statistic");
@@ -237,7 +237,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     await a.goto(BASE + "/admin/intel/peta", { waitUntil: "networkidle" });
     check((await a.locator(".leaflet-container").count()) === 1 && (await a.locator("[data-port-prices] li").count()) >= 3, "intel map: ports on the map and the port price list for the chosen species");
     await a.goto(BASE + "/admin/intel/sumber", { waitUntil: "networkidle" });
-    check((await a.locator("[data-fetch-log] tbody tr").count()) >= 14 && (await a.locator("[data-source-row]").count()) === 5, "intel sources: five sources and today's collection log");
+    check((await a.locator("[data-fetch-log] tbody tr").count()) >= 14 && (await a.locator("[data-source-row]").count()) === 6, "intel sources: six sources and today's collection log");
     const row = a.locator('[data-link-row="p_kakap"]');
     const suggested = await row.getByText("Saran otomatis").count();
     if (suggested) { await row.getByRole("button", { name: "Simpan saran" }).click(); await a.waitForTimeout(1000); await a.reload({ waitUntil: "networkidle" }); }
@@ -277,6 +277,44 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     await a.locator('[data-supplier="UD Uji Pemasok"]').waitFor({ state: "detached", timeout: 10000 });
     await a.goto(BASE + "/admin/intel/peta", { waitUntil: "networkidle" });
     check((await a.getByText("Titik biru: pemasok di direktori Anda.").count()) === 1 && (await a.locator("[data-port-prices]").getByText("di direktori").count()) === 1, "a supplier with coordinates appears on the map, and its port is marked as in the directory");
+    // phase 3: economy (foods, reference prices, trade), data explorer and CSV downloads
+    await a.goto(BASE + "/admin/intel/ekonomi", { waitUntil: "networkidle" });
+    check((await a.locator("[data-food-prices] tbody tr").count()) === 10 && (await a.locator("[data-food-prices]").getByText("Perkiraan").count()) === 1 && (await a.locator("[data-food-prices]").getByText("bukan angka inflasi resmi", { exact: false }).count()) === 1, "intel economy: ten strategic foods with their changes, and the summary labelled an estimate");
+    check((await a.locator("[data-reference-prices] tbody tr").count()) === 3 && (await a.locator("[data-reference-prices]").getByText("Peraturan Badan Pangan Nasional No. 6 Tahun 2024").count()) >= 3 && (await a.locator("[data-reference-prices] tbody").getByText(/Rp\d/).count()) >= 6, "intel economy: three reference prices next to today's market price, each with its regulation");
+    check((await a.locator("[data-trade] table").count()) === 2 && (await a.locator("[data-trade]").getByText("HS 0306").count()) === 2 && (await a.locator("[data-trade] thead").first().getByText("2024").count()) === 1 && (await a.locator("[data-trade]").getByText("UN Comtrade", { exact: false }).count()) >= 1, "intel economy: exports and imports by HS code per year, with the source");
+    await a.getByRole("button", { name: "Tambah harga acuan" }).click();
+    await a.getByLabel("Nama harga acuan").fill("Kembung, batas uji");
+    await a.getByLabel("Jenis").selectOption("ceiling");
+    await a.getByLabel("Harga acuan (Rp/kg)").fill("abc");
+    await a.getByRole("button", { name: "Simpan" }).click();
+    await a.getByText("Isi harga acuan dalam rupiah per kg", { exact: false }).waitFor();
+    await a.getByLabel("Harga acuan (Rp/kg)").fill("30000");
+    await a.getByLabel("Dibandingkan dengan").selectOption("sp2kp:30:consumer");
+    await a.getByRole("button", { name: "Simpan" }).click();
+    await a.locator("[data-reference-prices] tbody tr").nth(3).waitFor();
+    const kemRow = a.locator("[data-reference-prices] tbody tr", { hasText: "Kembung, batas uji" });
+    // the saved kembung prices end on 22 Dec 2026; once they are more than four days old they must give no verdict
+    const kemStale = (await kemRow.getByText("Basi", { exact: true }).count()) === 1;
+    check((await kemRow.getByText(/Rp4\d\.\d{3}\/kg/).count()) === 1 && (await kemRow.getByText("Di atas acuan").count()) === (kemStale ? 0 : 1), `intel economy: a new reference price is compared with its market price at once (${kemStale ? "saved price is out of date: shown, no verdict" : "over the reference"})`);
+    await a.goto(BASE + "/admin/intel", { waitUntil: "networkidle" });
+    check((await a.getByText(/di atas harga acuan Rp30\.000/).count()) === (kemStale ? 0 : 1), `intel signals: a market price over a reference price becomes a signal${kemStale ? " only while it is fresh (none now)" : ""}`);
+    await a.goto(BASE + "/admin/intel/ekonomi", { waitUntil: "networkidle" });
+    a.once("dialog", (d) => d.accept());
+    await a.getByRole("button", { name: "Hapus Kembung, batas uji" }).click();
+    await a.locator("[data-reference-prices] tbody tr").nth(3).waitFor({ state: "detached" });
+    await a.goto(BASE + "/admin/intel/data?sumber=pihps&komoditas=com_7&hari=1095", { waitUntil: "networkidle" });
+    check((await a.locator("[data-explorer] tbody tr").count()) >= 8 && (await a.locator("[data-explorer] svg polyline").count()) >= 3, "intel data: every series for one commodity, with a chart of the national ones");
+    const dl = await a.request.get(BASE + (await a.locator('[data-download="harga"]').getAttribute("href")));
+    const csvText = await dl.text();
+    const csvLines = csvText.trim().split("\r\n");
+    check(dl.ok() && dl.headers()["content-type"].startsWith("text/csv") && /attachment; filename="dipasaria-pihps-com_7-/.test(dl.headers()["content-disposition"]) && csvLines[0].replace(/^\uFEFF/, "") === "tanggal,nilai,satuan,komoditas,nama_latin,tingkat,wilayah,irama,jenis_data,sumber,tautan_sumber,diambil" && csvLines.length > 100 && /^\d{4}-\d{2}-\d{2},\d+,Rp\/kg,/.test(csvLines[1]) && csvLines[1].includes("Bank Indonesia"), `intel data: the CSV download has a header and a source on every row (${csvLines.length - 1} rows)`);
+    const dlTrade = await a.request.get(BASE + "/admin/intel/data/unduh?jenis=perdagangan");
+    const dlSup = await a.request.get(BASE + "/admin/intel/data/unduh?jenis=pemasok");
+    check(dlTrade.ok() && (await dlTrade.text()).includes("2024,ekspor,0306,") && dlSup.ok() && (await dlSup.text()).includes("nama,jenis,status"), "intel data: trade and supplier directory download as CSV");
+    const anon = await browser.newContext();
+    const anonDl = await anon.request.get(BASE + "/admin/intel/data/unduh?jenis=pemasok", { maxRedirects: 0 });
+    check(anonDl.status() === 401 || anonDl.status() === 307 || anonDl.status() === 302, `intel data: downloads are refused without a login (${anonDl.status()})`);
+    await anon.close();
     await a.goto(BASE + "/admin/intel/sumber", { waitUntil: "networkidle" });
     await a.screenshot({ path: `${OUT}/60-admin-intel-sources-desktop.png`, fullPage: false });
   }

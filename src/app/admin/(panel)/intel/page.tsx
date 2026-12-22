@@ -18,7 +18,7 @@ export default async function IntelSignalsPage() {
   });
   return (
     <div className="space-y-5">
-      <section aria-label="Kesegaran sumber" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Kesegaran sumber" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {bySource.map(({ s, last, failed }) => (
           <div key={s.id} className="card p-3 text-sm" data-source={s.id}>
             <div className="flex items-center justify-between gap-2"><span className="font-semibold">{s.name}</span>{!last ? <Badge>Belum diambil</Badge> : failed ? <Badge tone="coral">{failed} gagal hari ini</Badge> : <Badge tone="success">Berjalan</Badge>}</div>

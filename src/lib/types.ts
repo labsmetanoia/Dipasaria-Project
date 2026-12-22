@@ -908,3 +908,34 @@ export interface IntelSupplier {
   created_at: string;
   updated_at: string;
 }
+
+/** Indonesia's trade in one HS code with one partner (0 = the world) in one year, from UN Comtrade. */
+export interface IntelTradeRow {
+  period: string;
+  flow: "X" | "M";
+  hs: string;
+  partner_code: number;
+  partner: string;
+  value_usd: number;
+  net_kg: number | null;
+  fetched_at: string;
+}
+
+/** A price set by regulation (a floor for buying from producers, or a ceiling for selling to consumers), compared with
+ * the market price of one outside series. Entered by the owner; four Bapanas values are seeded. */
+export interface IntelReference {
+  id: string;
+  name: string;
+  kind: "floor" | "ceiling";
+  value: number;
+  unit: string;
+  /** the market series it is compared with: source, commodity and level (national) */
+  source_id: string;
+  commodity_key: string;
+  level: IntelLevel;
+  regulation: string;
+  source_url: string;
+  valid_from: string | null;
+  note: string;
+  updated_at: string;
+}

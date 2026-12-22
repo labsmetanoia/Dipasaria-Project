@@ -3,6 +3,8 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
+  IntelTradeRow,
+  IntelReference,
   IntelLayer,
   IntelSupplier,
   IntelSeries,
@@ -1192,6 +1194,36 @@ export const supabaseRepo: Repo = {
     const { data, error } = await sb().from("intel_suppliers").delete().eq("id", id).select("id");
     if (error) return fail(msg(error));
     return data && data.length ? ok(null) : fail("Pemasok tidak ditemukan.");
+  },
+  async listIntelTrade() {
+    const { data, error } = await sb().from("intel_trade").select("*").order("period");
+    if (error) throw error;
+    return (data as Row[]).map((r) => ({ ...(r as unknown as IntelTradeRow), partner_code: Number(r.partner_code), value_usd: Number(r.value_usd), net_kg: numOrNull(r.net_kg) }));
+  },
+  async upsertIntelTrade(rows) {
+    if (rows.length === 0) return 0;
+    const { error } = await sb().from("intel_trade").upsert(rows, { onConflict: "period,flow,hs,partner_code" });
+    if (error) throw error;
+    return rows.length;
+  },
+  async listIntelReferences() {
+    const { data, error } = await sb().from("intel_reference_prices").select("*").order("name");
+    if (error) throw error;
+    return (data as Row[]).map((r) => ({ ...(r as unknown as IntelReference), value: Number(r.value), valid_from: r.valid_from ? String(r.valid_from).slice(0, 10) : null }));
+  },
+  async saveIntelReference(r) {
+    const { id, ...rest } = r;
+    const q = id
+      ? sb().from("intel_reference_prices").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", id).select("*").maybeSingle()
+      : sb().from("intel_reference_prices").insert({ ...rest, id: newId("ref") }).select("*").maybeSingle();
+    const { data, error } = await q;
+    if (error) return fail(msg(error));
+    return data ? ok({ ...(data as unknown as IntelReference), value: Number((data as Row).value) }) : fail("Harga acuan tidak ditemukan.");
+  },
+  async deleteIntelReference(id) {
+    const { data, error } = await sb().from("intel_reference_prices").delete().eq("id", id).select("id");
+    if (error) return fail(msg(error));
+    return data && data.length ? ok(null) : fail("Harga acuan tidak ditemukan.");
   },
 
   async savePushSubscription(x) {

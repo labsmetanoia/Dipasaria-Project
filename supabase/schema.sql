@@ -977,6 +977,48 @@ create table if not exists intel_suppliers (
 );
 create unique index if not exists intel_suppliers_name_idx on intel_suppliers (lower(trim(name)));
 
+-- Market intelligence, phase 3 (migration 029): trade by HS code and reference prices.
+-- Trade of Indonesia in one HS code with one partner (0 = world) in one year.
+create table if not exists intel_trade (
+  period text not null check (period ~ '^[0-9]{4}$'),
+  flow text not null check (flow in ('X','M')),
+  hs text not null check (hs ~ '^[0-9]{2,6}$'),
+  partner_code int not null default 0,
+  partner text not null default '',
+  value_usd numeric not null check (value_usd >= 0),
+  net_kg numeric check (net_kg is null or net_kg >= 0),
+  fetched_at timestamptz not null default now(),
+  primary key (period, flow, hs, partner_code)
+);
+
+-- Prices set by regulation, compared with the market price of one outside series.
+create table if not exists intel_reference_prices (
+  id text primary key default new_id('ref'),
+  name text not null check (length(trim(name)) between 2 and 120),
+  kind text not null check (kind in ('floor','ceiling')),
+  value numeric not null check (value > 0),
+  unit text not null default 'Rp/kg',
+  source_id text not null,
+  commodity_key text not null,
+  level text not null,
+  regulation text not null default '',
+  source_url text not null default '',
+  valid_from date,
+  note text not null default '' check (length(note) <= 300),
+  updated_at timestamptz not null default now()
+);
+
+-- Peraturan Badan Pangan Nasional No. 6 Tahun 2024 (in force since 20 June 2024): reference prices for chicken and eggs. The live-bird
+-- producer price (Rp25,000/kg) is left out: no collected series measures live birds.
+-- Added only while the table is empty; the owner can change or remove them in the back-office.
+insert into intel_reference_prices (id, name, kind, value, source_id, commodity_key, level, regulation, source_url, valid_from, note)
+select * from (values
+  ('ref_telur_produsen', 'Telur ayam ras, harga acuan pembelian di produsen', 'floor', 26500, 'pihps', 'com_10', 'producer', 'Peraturan Badan Pangan Nasional No. 6 Tahun 2024', 'https://peraturan.bpk.go.id/Details/306587/peraturan-bapanas-no-6-tahun-2024', date '2024-06-20', ''),
+  ('ref_telur_konsumen', 'Telur ayam ras, harga acuan penjualan di konsumen', 'ceiling', 30000, 'pihps', 'com_10', 'retail_traditional', 'Peraturan Badan Pangan Nasional No. 6 Tahun 2024', 'https://peraturan.bpk.go.id/Details/306587/peraturan-bapanas-no-6-tahun-2024', date '2024-06-20', ''),
+  ('ref_ayam_konsumen', 'Daging ayam ras, harga acuan penjualan di konsumen', 'ceiling', 40000, 'pihps', 'com_7', 'retail_traditional', 'Peraturan Badan Pangan Nasional No. 6 Tahun 2024', 'https://peraturan.bpk.go.id/Details/306587/peraturan-bapanas-no-6-tahun-2024', date '2024-06-20', '')
+) as v
+where not exists (select 1 from intel_reference_prices);
+
 -- ---------- row level security ----------
 -- Everything is denied to anon. Authenticated users listed in admins may read and write
 -- through the Supabase client; the Next.js server uses the service role (bypasses RLS)
@@ -1027,7 +1069,7 @@ create index if not exists customer_sessions_expires_idx on customer_sessions(ex
 do $$
 declare t text;
 begin
-  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents','staff','staff_login_codes','staff_sessions','activity_log','push_subscriptions','gift_batches','account_specs','sourcing_requests','intel_series','intel_observations','intel_places','intel_product_links','intel_fetch_log','intel_layers','intel_suppliers']) loop
+  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents','staff','staff_login_codes','staff_sessions','activity_log','push_subscriptions','gift_batches','account_specs','sourcing_requests','intel_series','intel_observations','intel_places','intel_product_links','intel_fetch_log','intel_layers','intel_suppliers','intel_trade','intel_reference_prices']) loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists admin_all on %I', t);
     execute format('create policy admin_all on %I for all to authenticated using (is_admin()) with check (is_admin())', t);

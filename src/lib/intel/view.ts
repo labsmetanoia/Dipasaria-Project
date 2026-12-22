@@ -29,7 +29,7 @@ export interface IntelData {
 }
 
 /** Series that belong to a linked commodity (all levels and regions), plus the national landing volume and value. */
-export function seriesForLinks(all: IntelSeries[], links: IntelLink[]): IntelSeries[] {
+export function seriesForLinks(all: IntelSeries[], links: Array<Pick<IntelLink, "source_id" | "commodity_key">>): IntelSeries[] {
   const keys = new Set(links.map((l) => `${l.source_id}|${l.commodity_key}`));
   return all.filter((s) => keys.has(`${s.source_id}|${s.commodity_key}`) || s.level === "landing_volume" || s.level === "landing_value");
 }
@@ -41,12 +41,13 @@ export async function loadIntel(repo: Repo, opts: { withSignals?: boolean } = {}
   const active = products.filter((p) => p.is_active);
   const links = effectiveLinks(active, saved, species);
   const allLinks = [...links.values()].flatMap((x) => x.links);
-  const series = seriesForLinks(allSeries, allLinks);
+  const refKeys = opts.withSignals ? (await repo.listIntelReferences().catch(() => [])).map((r) => ({ source_id: r.source_id, commodity_key: r.commodity_key })) : [];
+  const series = seriesForLinks(allSeries, [...allLinks, ...refKeys]);
   const obs = await repo.listIntelObservations(series.map((s) => s.id), addDays(today, -HISTORY_DAYS));
   let signals: Signal[] = [], notes: string[] = [];
   if (opts.withSignals) {
-    const [purchases, demand] = await Promise.all([repo.listPurchases({ from: addDays(today, -28), to: today }), repo.productDemand(addDays(today, -56), today)]);
-    ({ signals, notes } = computeSignals({ today, products: active, links: new Map([...links].map(([k, v]) => [k, v.links])), series, obs, purchases, demand, transportPerKg: settings.intel_transport_per_kg ?? 2000 }));
+    const [purchases, demand, references] = await Promise.all([repo.listPurchases({ from: addDays(today, -28), to: today }), repo.productDemand(addDays(today, -56), today), repo.listIntelReferences().catch(() => [])]);
+    ({ signals, notes } = computeSignals({ today, products: active, links: new Map([...links].map(([k, v]) => [k, v.links])), series, obs, purchases, demand, transportPerKg: settings.intel_transport_per_kg ?? 2000, references }));
   }
   return { today, products, links, species, series, obs, places, fetches, signals, notes };
 }

@@ -8,7 +8,7 @@ import { logActivity } from "@/lib/activity";
 import { addDays, nowJakarta } from "@/lib/format";
 import { runIntel, type RunReport } from "@/lib/intel/run";
 import { intelSeriesId } from "@/lib/intel/sources";
-import type { IntelLink, IntelSupplier } from "@/lib/types";
+import type { IntelLevel, IntelLink, IntelReference, IntelSupplier } from "@/lib/types";
 import { cleanSupplier, type SupplierInput } from "@/lib/intel/suppliers";
 
 type ActionResult<T = void> = { ok: true; data: T } | { ok: false; error: string };
@@ -96,6 +96,43 @@ export async function deleteSupplierAction(id: string): Promise<ActionResult<nul
   const r = await repo.deleteIntelSupplier(id);
   if (!r.ok) return r;
   await logActivity(me, "intel.supplier_delete", cur?.name ?? id);
+  refresh();
+  return { ok: true, data: null };
+}
+
+const REF_TARGETS: Record<string, { source_id: string; commodity_key: string; level: IntelLevel }> = {
+  "pihps:com_7:producer": { source_id: "pihps", commodity_key: "com_7", level: "producer" },
+  "pihps:com_7:retail_traditional": { source_id: "pihps", commodity_key: "com_7", level: "retail_traditional" },
+  "pihps:com_10:producer": { source_id: "pihps", commodity_key: "com_10", level: "producer" },
+  "pihps:com_10:retail_traditional": { source_id: "pihps", commodity_key: "com_10", level: "retail_traditional" },
+  "sp2kp:30:consumer": { source_id: "sp2kp", commodity_key: "30", level: "consumer" },
+};
+
+/** Adds or changes a reference price (a price set by regulation) and the market series it is compared with. */
+export async function saveReferenceAction(input: { id?: string; name: string; kind: string; value: number | string; target: string; regulation?: string; source_url?: string; valid_from?: string; note?: string }): Promise<ActionResult<IntelReference>> {
+  const me = await owner();
+  const name = String(input.name ?? "").trim().slice(0, 120);
+  if (name.length < 2) return { ok: false, error: "Isi nama harga acuan." };
+  if (input.kind !== "floor" && input.kind !== "ceiling") return { ok: false, error: "Pilih jenis: batas bawah atau batas atas." };
+  const value = Math.round(Number(String(input.value).replace(/\D/g, "")));
+  if (!Number.isFinite(value) || value < 100 || value > 5_000_000) return { ok: false, error: "Isi harga acuan dalam rupiah per kg, misalnya 26500." };
+  const target = REF_TARGETS[input.target];
+  if (!target) return { ok: false, error: "Pilih harga pasar pembandingnya." };
+  const url = String(input.source_url ?? "").trim().slice(0, 300);
+  if (url && !/^https:\/\/[^\s]+$/.test(url)) return { ok: false, error: "Tautan peraturan harus diawali https://." };
+  const validFrom = input.valid_from && /^\d{4}-\d{2}-\d{2}$/.test(input.valid_from) ? input.valid_from : null;
+  const r = await (await getRepo()).saveIntelReference({ ...(input.id ? { id: input.id } : {}), name, kind: input.kind, value, unit: "Rp/kg", ...target, regulation: String(input.regulation ?? "").trim().slice(0, 160), source_url: url, valid_from: validFrom, note: String(input.note ?? "").trim().slice(0, 300) });
+  if (!r.ok) return r;
+  await logActivity(me, "intel.reference", r.data.name, { value });
+  refresh();
+  return { ok: true, data: r.data };
+}
+
+export async function deleteReferenceAction(id: string): Promise<ActionResult<null>> {
+  const me = await owner();
+  const r = await (await getRepo()).deleteIntelReference(id);
+  if (!r.ok) return r;
+  await logActivity(me, "intel.reference_delete", id);
   refresh();
   return { ok: true, data: null };
 }

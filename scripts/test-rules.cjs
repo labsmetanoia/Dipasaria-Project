@@ -642,6 +642,47 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
     const upd = await repo.saveIntelSupplier({ ...cs.data, id: s1.data.id, status: "trial" });
     check(s1.ok && !dup.ok && upd.ok && upd.data.status === "trial" && (await repo.listIntelSuppliers()).length === 1 && (await repo.deleteIntelSupplier(s1.data.id)).ok && (await repo.listIntelSuppliers()).length === 0, "directory: add, refuse a duplicate name, change, delete");
 
+    // phase 3: strategic foods, trade by HS code, reference prices, CSV
+    const food = H.parsePihpsFood(fx("pihps-food"), "2026-12-22", now);
+    const beras = food.series.find((x) => x.commodity_key === "cat_1");
+    const berasObs = food.obs.filter((o) => o.series_id === beras.id);
+    check(food.series.length === 10 && beras.name === "Beras" && beras.cadence === "monthly" && beras.level === "retail_traditional" && berasObs.length === 36 && berasObs.find((o) => o.as_of === "2026-11-01").value === 16500 && berasObs.find((o) => o.as_of === "2025-12-01").value === 15750, "PIHPS foods: ten strategic foods, 36 months each (rice Rp16,500 in November 2026)");
+    let foodBad = false; try { H.parsePihpsFood({ data: [{ level: 1, name: "Beras", "Nov 2026": "16,500" }] }, "2026-12-22", now); } catch (e) { foodBad = e instanceof IntelFetchError; }
+    check(foodBad, "PIHPS foods: an answer with most foods missing is refused, not half-saved");
+    const EC = await jiti.import("../src/lib/intel/economy.ts");
+    const ft = EC.foodTable(food.series, food.obs, "2026-12-22");
+    const fr = ft.rows.find((r) => r.key === "cat_1");
+    const at = (d) => berasObs.find((o) => o.as_of === d).value;
+    check(ft.month === "2026-11-01" && fr.value === 16500 && fr.running === 16600 && Math.abs(fr.mom - (16500 / at("2026-10-01") - 1)) < 1e-9 && Math.abs(fr.yoy - (16500 / at("2025-11-01") - 1)) < 1e-9 && ft.compared === 10 && ft.rose === ft.rows.filter((r) => r.yoy > 0).length && (() => { const y = ft.rows.map((r) => r.yoy).sort((a, b) => a - b); return Math.abs(ft.medianYoy - (y[4] + y[5]) / 2) < 1e-9 && ft.medianYoy < ft.rows.reduce((a, r) => a + r.yoy, 0) / 10; })(), "food table: the latest complete month, its change on the month and on the year, the running month kept apart, and a median that chillies do not dominate");
+    check(EC.foodTable(food.series.slice(0, 3), food.obs, "2026-12-22").medianYoy === null, "the median change is not shown for fewer than five foods");
+    const CT = await jiti.import("../src/lib/intel/comtrade.ts");
+    const tr = CT.parseTrade(fx("comtrade"), now);
+    const shrimp24 = tr.find((r) => r.period === "2024" && r.flow === "X" && r.hs === "0306");
+    check(tr.length === 48 && shrimp24.value_usd === 1367772722 && shrimp24.net_kg === 169478803 && shrimp24.partner === "Dunia" && tr.find((r) => r.period === "2024" && r.hs === "03" && r.flow === "X").net_kg === null, "Comtrade: 16 rows a year for three years; crustacean exports 2024 = US$1.37 billion, 169 thousand tonnes; a zero weight is kept as unknown");
+    check(CT.parseTrade({ data: [{ ...fx("comtrade").data[0], reporterCode: 458 }, { ...fx("comtrade").data[0], cmdCode: "9999" }, { ...fx("comtrade").data[0], primaryValue: null }] }, now).length === 0, "Comtrade: another country, an unknown code or a missing value is dropped");
+    let ctBad = false; try { CT.parseTrade({ statusCode: 429, message: "Rate limit is exceeded." }, now); } catch (e) { ctBad = e instanceof IntelFetchError; }
+    check(ctBad, "Comtrade: a rate-limit answer is an error, not an empty year");
+    const tt = EC.tradeTable(tr);
+    const tl = tt.find((l) => l.hs === "0306" && l.flow === "X");
+    check(tt.length === 16 && tl.years.map((y) => y.period).join() === "2023,2024,2025" && Math.abs(tl.yoy - (tl.years[2].value_usd / 1367772722 - 1)) < 1e-9 && tl.yoy > 0.1 && tl.yoy < 0.12 && Math.abs(tl.years[1].unit - 1367772722 / 169478803) < 1e-9 && tt.find((l) => l.hs === "03" && l.flow === "X").years[1].unit === null, "trade table: years in order, change of the latest year, US$ per kg only where a weight exists");
+    check(EC.tradeTable(tr.filter((r) => r.period !== "2024")).every((l) => l.yoy === null && l.years.length === 2), "no year-on-year change across a gap in the years");
+    const refs = await repo.listIntelReferences();
+    const eggFloor = refs.find((r) => r.id === "ref_telur_produsen");
+    check(refs.length === 3 && eggFloor.value === 26500 && eggFloor.kind === "floor" && refs.find((r) => r.id === "ref_ayam_konsumen").value === 40000 && refs.every((r) => r.regulation.includes("No. 6 Tahun 2024") && r.source_url.startsWith("https://")), "three reference prices from Perbadan 6/2024 come pre-filled, each with its regulation and link");
+    const rt = EC.referenceTable(refs, (r) => (r.id === "ref_telur_produsen" ? { value: 23850, as_of: "2026-12-22" } : r.id === "ref_ayam_konsumen" ? { value: 39850, as_of: "2026-12-22" } : null));
+    check(rt.find((x) => x.ref.id === "ref_telur_produsen").breach && Math.abs(rt.find((x) => x.ref.id === "ref_telur_produsen").gap + 0.1) < 1e-9 && !rt.find((x) => x.ref.id === "ref_ayam_konsumen").breach && rt.find((x) => x.ref.id === "ref_telur_konsumen").market === null && EC.referenceTable(refs, () => ({ value: 20000, as_of: "2026-12-01", stale: true })).every((x) => x.market === 20000 && x.stale && x.gap === null && !x.breach), "reference table: a producer price under its floor is a breach, a consumer price under its ceiling is not; no market price or an out-of-date one gets no verdict");
+    const eggSeries = S({ source_id: "pihps", commodity_key: "com_10", name: "Telur ayam ras", level: "producer" });
+    const refRun = (v, d = today) => G.computeSignals({ ...base, series: [eggSeries], obs: [{ series_id: eggSeries.id, as_of: d, value: v, fetched_at: now }], references: refs }).signals.filter((x) => x.kind === "reference");
+    const below = refRun(23850);
+    check(below.length === 1 && below[0].tone === "opportunity" && below[0].title.includes("di bawah harga acuan") && below[0].values.length === 2 && below[0].values[1].value === 26500 && below[0].values[1].url.startsWith("https://peraturan"), "eggs 10% under the producer reference price: a buying signal that shows both numbers and the regulation");
+    check(refRun(26000).length === 0 && refRun(27500).length === 0 && refRun(23850, addDays(today, -6)).length === 0, "within 3% of the reference, above a floor, or stale: no reference signal");
+    const eggRetail = S({ source_id: "pihps", commodity_key: "com_10", name: "Telur ayam ras", level: "retail_traditional" });
+    const above = G.computeSignals({ ...base, series: [eggRetail], obs: [{ series_id: eggRetail.id, as_of: today, value: 31500, fetched_at: now }], references: refs }).signals.filter((x) => x.kind === "reference");
+    check(above.length === 1 && above[0].tone === "warning" && above[0].title.includes("di atas harga acuan"), "eggs 5% over the consumer reference price: a warning");
+    const nr = await repo.saveIntelReference({ name: "Uji", kind: "ceiling", value: 50000, unit: "Rp/kg", source_id: "sp2kp", commodity_key: "30", level: "consumer", regulation: "", source_url: "", valid_from: null, note: "" });
+    check(nr.ok && (await repo.saveIntelReference({ ...nr.data, value: 52000 })).data.value === 52000 && (await repo.listIntelReferences()).length === 4 && (await repo.deleteIntelReference(nr.data.id)).ok && !(await repo.deleteIntelReference(nr.data.id)).ok && (await repo.listIntelReferences()).length === 3, "reference prices: add, change, delete");
+    check(EC.csvCell("=SUM(A1)") === "'=SUM(A1)" && EC.csvCell("+62812") === "'+62812" && EC.csvCell(-5) === "-5" && EC.csvCell('PT "Laut", Jaya') === '"PT ""Laut"", Jaya"' && EC.csvCell(null) === "" && EC.csv(["a", "b"], [[1, "x\ny"]]) === 'a,b\r\n1,"x\ny"\r\n', "CSV: text that a spreadsheet would run as a formula is made inert, quotes and line breaks are escaped, numbers stay numbers");
+
     // the runner, on the saved responses (no network)
     const RUN = await jiti.import("../src/lib/intel/run.ts");
     process.env.INTEL_FIXTURES_DIR = FIX;
@@ -649,9 +690,10 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
     check(r1.remaining === 0 && r1.done.length >= 14 && r1.done.every((d) => d.status === "ok"), `the daily collection runs every task on saved responses (${r1.done.length} tasks)`);
     const r2 = await RUN.runIntel(repo, { budgetMs: 60000 });
     check(r2.done.length === 0 && r2.remaining === 0, "a task that worked today is not repeated");
-    check((await RUN.runIntel(repo, { budgetMs: 60000, force: true })).done.length >= r1.done.length - 4, "force repeats today's tasks (the monthly history only on Mondays)");
+    check((await RUN.runIntel(repo, { budgetMs: 60000, force: true })).done.length >= r1.done.length - 8, "force repeats today's tasks (the monthly history and trade only on Mondays)");
+    check((await repo.listIntelTrade()).length === 48 && (await repo.listIntelSeries({ source_id: "pihps", commodity_keys: ["cat_1", "cat_10"] })).length === 2 && r1.done.some((d) => d.task === "pihps:food:monthly") && r1.done.filter((d) => d.task.startsWith("comtrade:")).length === 3, "the collection also stores trade by HS code and the ten strategic foods");
     const vol2 = await RUN.ingestVolume(repo, fx("pipp-volume"));
-    check((await repo.listIntelSeries({ source_id: "pihps" })).filter((x) => x.cadence === "monthly").length === 8, "the monthly history is collected for all four market levels, not only the first");
+    check((await repo.listIntelSeries({ source_id: "pihps" })).filter((x) => x.cadence === "monthly" && x.commodity_key.startsWith("com_")).length === 8, "the monthly history is collected for all four market levels, not only the first");
     check((await repo.getIntelLayer("sst")).data.points.length > 150 && (await repo.listIntelSeries({ source_id: "pipp" })).some((x) => x.level === "vessel_arrivals") && (await repo.listIntelSeries({ source_id: "pihps" })).some((x) => x.cadence === "monthly"), "the collection also stores the sea temperature layer, vessel arrivals and the monthly history");
     check(vol2.done[0].status === "ok" && vol2.done[0].rows > 20, "the slow monthly volume feed is accepted when handed over by the scheduled function");
     process.env.INTEL_FIXTURES_DIR = path.join(__dirname, "fixtures/does-not-exist");

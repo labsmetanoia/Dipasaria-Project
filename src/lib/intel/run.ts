@@ -8,7 +8,8 @@ import { IntelFetchError } from "./http";
 import { effectiveLinks } from "./links";
 import { pippSpecies } from "./view";
 import { fetchSst, parseSst } from "./oisst";
-import { fetchPihps, fetchPihpsMonthly, parsePihps, parsePihpsMonthly, PIHPS_COMMODITIES, PIHPS_LEVELS } from "./pihps";
+import { fetchTrade, parseTrade } from "./comtrade";
+import { fetchPihps, fetchPihpsFood, fetchPihpsMonthly, parsePihps, parsePihpsFood, parsePihpsMonthly, PIHPS_COMMODITIES, PIHPS_FOODS, PIHPS_LEVELS } from "./pihps";
 import { parseArrivals, parseNational, parsePortPlaces, parsePorts, parseVolume, pipp } from "./pipp";
 import { fetchSp2kp, parseSp2kp, SP2KP_VARIANTS } from "./sp2kp";
 
@@ -67,6 +68,21 @@ export async function intelTasks(repo: Repo, today: string): Promise<IntelTask[]
   const monday = new Date(`${today}T00:00:00Z`).getUTCDay() === 1;
   {
     for (const l of PIHPS_LEVELS) if (monday || !monthlyHave.has(l.level)) tasks.push({ key: `pihps:monthly:${l.level}`, source_id: "pihps", timeoutMs: 8500, run: async () => save(repo, parsePihpsMonthly(await fetchPihpsMonthly(l.id, MONTHLY_SINCE, today), l.level, today, now())) });
+  }
+  // The ten strategic foods (monthly, traditional markets): a food-price view while the official CPI needs a BPS key.
+  const foodHave = (await repo.listIntelSeries({ source_id: "pihps", commodity_keys: PIHPS_FOODS.map((f) => f.key) })).length;
+  if (monday || foodHave < PIHPS_FOODS.length) tasks.push({ key: "pihps:food:monthly", source_id: "pihps", timeoutMs: 8500, run: async () => save(repo, parsePihpsFood(await fetchPihpsFood(MONTHLY_SINCE, today), today, now())) });
+  // Trade by HS code for the last three complete years. An older year is asked for while it is missing. Last year is
+  // published late and revised, so it is asked for during the first fill (while the year before it is missing) and
+  // then on Mondays only: the keyless endpoint allows about three calls before a 20-minute pause, and an unpublished
+  // year would otherwise come back empty three times a day. Skipped (not an error) until migration 029 has run.
+  const trade = await repo.listIntelTrade().catch(() => null);
+  if (trade) {
+    const y = Number(today.slice(0, 4));
+    const has = (year: number) => trade.some((t) => t.period === String(year));
+    for (const year of [y - 1, y - 2, y - 3]) {
+      if (year === y - 1 ? monday || !has(y - 2) : !has(year)) tasks.push({ key: `comtrade:${year}`, source_id: "comtrade", timeoutMs: 8500, run: async () => repo.upsertIntelTrade(parseTrade(await fetchTrade(String(year)), now())) });
+    }
   }
   for (const v of SP2KP_VARIANTS) {
     tasks.push({ key: `sp2kp:${v.key}`, source_id: "sp2kp", run: async () => save(repo, parseSp2kp(await fetchSp2kp(v.key, await windowStart(repo, "sp2kp", v.key, "consumer", today), today), v, now())) });

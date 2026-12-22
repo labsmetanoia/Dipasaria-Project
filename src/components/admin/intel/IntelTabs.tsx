@@ -8,6 +8,8 @@ const TABS = [
   { href: "/admin/intel/musim", label: "Musim" },
   { href: "/admin/intel/peta", label: "Peta" },
   { href: "/admin/intel/pemasok", label: "Pemasok" },
+  { href: "/admin/intel/ekonomi", label: "Ekonomi" },
+  { href: "/admin/intel/data", label: "Data" },
   { href: "/admin/intel/sumber", label: "Sumber data" },
 ];
 

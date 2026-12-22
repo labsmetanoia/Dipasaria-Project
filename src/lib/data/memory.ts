@@ -2,6 +2,8 @@
 // It applies the same business rules as the SQL functions, via src/lib/pricing.ts.
 
 import type {
+  IntelTradeRow,
+  IntelReference,
   IntelLayer,
   IntelSupplier,
   IntelSeries,
@@ -306,10 +308,17 @@ declare global {
   var __dipasariaStore: Store | undefined;
 }
 
-type IntelStore = { series: Map<string, IntelSeries>; obs: Map<string, IntelObservation>; places: Map<string, IntelPlace>; links: IntelLink[]; fetches: Map<string, IntelFetch>; layers: Map<string, IntelLayer>; suppliers: IntelSupplier[] };
+const BAPANAS_6_2024 = { regulation: "Peraturan Badan Pangan Nasional No. 6 Tahun 2024", source_url: "https://peraturan.bpk.go.id/Details/306587/peraturan-bapanas-no-6-tahun-2024", valid_from: "2024-06-20", unit: "Rp/kg", source_id: "pihps", updated_at: "2026-12-23T00:00:00.000Z" };
+/** The same three rows migration 029 adds. */
+const seedReferences = (): IntelReference[] => [
+  { ...BAPANAS_6_2024, id: "ref_telur_produsen", name: "Telur ayam ras, harga acuan pembelian di produsen", kind: "floor", value: 26500, commodity_key: "com_10", level: "producer", note: "" },
+  { ...BAPANAS_6_2024, id: "ref_telur_konsumen", name: "Telur ayam ras, harga acuan penjualan di konsumen", kind: "ceiling", value: 30000, commodity_key: "com_10", level: "retail_traditional", note: "" },
+  { ...BAPANAS_6_2024, id: "ref_ayam_konsumen", name: "Daging ayam ras, harga acuan penjualan di konsumen", kind: "ceiling", value: 40000, commodity_key: "com_7", level: "retail_traditional", note: "" },
+];
+type IntelStore = { series: Map<string, IntelSeries>; obs: Map<string, IntelObservation>; places: Map<string, IntelPlace>; links: IntelLink[]; fetches: Map<string, IntelFetch>; layers: Map<string, IntelLayer>; suppliers: IntelSupplier[]; trade: Map<string, IntelTradeRow>; refs: IntelReference[] };
 function intel(): IntelStore {
   const g2 = globalThis as typeof globalThis & { __dpIntel?: IntelStore };
-  g2.__dpIntel ??= { series: new Map(), obs: new Map(), places: new Map(), links: [], fetches: new Map(), layers: new Map(), suppliers: [] };
+  g2.__dpIntel ??= { series: new Map(), obs: new Map(), places: new Map(), links: [], fetches: new Map(), layers: new Map(), suppliers: [], trade: new Map(), refs: seedReferences() };
   return g2.__dpIntel;
 }
 
@@ -1514,6 +1523,35 @@ export const memoryRepo: Repo = {
     const n = st.suppliers.length;
     st.suppliers = st.suppliers.filter((x) => x.id !== id);
     return st.suppliers.length < n ? ok(null) : fail("Pemasok tidak ditemukan.");
+  },
+  async listIntelTrade() {
+    return clone([...intel().trade.values()]);
+  },
+  async upsertIntelTrade(rows) {
+    for (const r of rows) intel().trade.set(`${r.period}|${r.flow}|${r.hs}|${r.partner_code}`, clone(r));
+    return rows.length;
+  },
+  async listIntelReferences() {
+    return clone(intel().refs).sort((a, b) => a.name.localeCompare(b.name, "id"));
+  },
+  async saveIntelReference(r) {
+    const st = intel();
+    const now = new Date().toISOString();
+    if (r.id) {
+      const cur = st.refs.find((x) => x.id === r.id);
+      if (!cur) return fail("Harga acuan tidak ditemukan.");
+      Object.assign(cur, r, { updated_at: now });
+      return ok(clone(cur));
+    }
+    const row: IntelReference = { ...r, id: newId("ref"), updated_at: now };
+    st.refs.push(row);
+    return ok(clone(row));
+  },
+  async deleteIntelReference(id) {
+    const st = intel();
+    const n = st.refs.length;
+    st.refs = st.refs.filter((x) => x.id !== id);
+    return st.refs.length < n ? ok(null) : fail("Harga acuan tidak ditemukan.");
   },
   async listOrdersAutoCancelled(hours) {
     const now = Date.now(), since = now - hours * 3600_000;

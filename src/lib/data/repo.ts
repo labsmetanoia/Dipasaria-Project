@@ -1,4 +1,6 @@
 import type {
+  IntelTradeRow,
+  IntelReference,
   IntelLayer,
   IntelSupplier,
   IntelSeries,
@@ -295,6 +297,11 @@ export interface Repo {
   /** Adds (no id) or changes a supplier; names are unique regardless of case. */
   saveIntelSupplier(s: Omit<IntelSupplier, "id" | "created_at" | "updated_at"> & { id?: string }): Promise<Result<IntelSupplier>>;
   deleteIntelSupplier(id: string): Promise<Result<null>>;
+  listIntelTrade(): Promise<IntelTradeRow[]>;
+  upsertIntelTrade(rows: IntelTradeRow[]): Promise<number>;
+  listIntelReferences(): Promise<IntelReference[]>;
+  saveIntelReference(r: Omit<IntelReference, "id" | "updated_at"> & { id?: string }): Promise<Result<IntelReference>>;
+  deleteIntelReference(id: string): Promise<Result<null>>;
 
   // Restaurant receivables (rules in SQL; summaries computed by src/lib/receivables.ts)
   /** Tempo orders that are not cancelled (no items), payments and their allocations, for one account or all. */

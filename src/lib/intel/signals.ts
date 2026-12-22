@@ -1,7 +1,7 @@
 // Turns collected prices and Dipasaria's own records into signals. Pure functions: same input, same signals.
 // Every signal lists the values behind it (each with source, date and kind), says why it fired, and how much to trust
 // it. Stale values (older than twice their rhythm) are never used. Thresholds are deliberately plain and listed here.
-import type { IntelDataClass, IntelLink, IntelObservation, IntelSeries, Purchase } from "@/lib/types";
+import type { IntelDataClass, IntelLink, IntelObservation, IntelReference, IntelSeries, Purchase } from "@/lib/types";
 import type { DemandRow } from "@/lib/data/repo";
 import { addDays } from "@/lib/format";
 import { LEVEL_LABEL, sourceInfo, STALE_AFTER_DAYS } from "./sources";
@@ -10,7 +10,7 @@ export type Confidence = "high" | "medium" | "low";
 export interface SignalValue { label: string; value: number | null; unit: string; source: string; url: string; as_of: string | null; data_class: IntelDataClass }
 export interface Signal {
   id: string;
-  kind: "price_move" | "own_cost" | "spread" | "demand";
+  kind: "price_move" | "own_cost" | "spread" | "demand" | "reference";
   product_id: string | null;
   title: string;
   body: string;
@@ -28,6 +28,8 @@ export interface SignalInput {
   demand: DemandRow[];
   /** assumed cost of moving 1 kg from a nearby province to Jakarta (Rp), shown as an estimate */
   transportPerKg: number;
+  /** prices set by regulation, compared with the national market price of their series */
+  references?: IntelReference[];
 }
 
 /** A price move counts when it is at least this far from the 4-week median: landings swing more than shop prices. */
@@ -35,6 +37,8 @@ export const MOVE_THRESHOLD: Partial<Record<IntelSeries["level"], number>> = { l
 export const MIN_BASELINE_POINTS = 8;
 export const DEMAND_MIN_ORDERS = 5;
 export const DEMAND_CHANGE = 0.25;
+/** A market price this far past a reference price (below a floor, above a ceiling) makes a signal. */
+export const REFERENCE_GAP = 0.03;
 /** Provinces a truck reaches from Jakarta within a day, for the chicken and egg spread. */
 /** A port in Java counts as within a day's drive of Jakarta; its monthly average must be this far below the Java median. */
 export const PORT_DISCOUNT = 0.25;
@@ -189,6 +193,26 @@ export function computeSignals(inp: SignalInput): { signals: Signal[]; notes: st
   }
   // the deepest discounts first, at most five, so the page stays readable
   signals.push(...portSignals.sort((a, b) => (a.values[0].value ?? 0) / (a.values[1].value ?? 1) - (b.values[0].value ?? 0) / (b.values[1].value ?? 1)).slice(0, 3));
+
+  // 3c. Market price against a reference price set by regulation
+  for (const ref of inp.references ?? []) {
+    const s = find({ source_id: ref.source_id, commodity_key: ref.commodity_key, level: ref.level, region_kind: "national", cadence: "daily" })[0];
+    const now = s ? latest(s) : null;
+    if (!s || !now) continue;
+    const gap = now.value / ref.value - 1;
+    const below = ref.kind === "floor" && gap <= -REFERENCE_GAP, above = ref.kind === "ceiling" && gap >= REFERENCE_GAP;
+    if (!below && !above) continue;
+    const pid = [...inp.links].find(([, ls]) => ls.some((l) => l.source_id === ref.source_id && l.commodity_key === ref.commodity_key))?.[0] ?? null;
+    signals.push({
+      id: `ref:${ref.id}`, kind: "reference", product_id: pid,
+      title: `${s.name}: harga ${LEVEL_LABEL[s.level].toLowerCase()} ${rp(now.value)}/kg, ${pct(Math.abs(gap))} ${below ? "di bawah" : "di atas"} harga acuan ${rp(ref.value)}`,
+      body: below
+        ? `Harga di tingkat produsen di bawah harga acuan pemerintah biasanya menandakan pasokan longgar. Saat yang baik untuk menegosiasikan harga beli atau kontrak pasokan; harga bisa naik lagi bila pemerintah menyerap pasokan.${ref.note ? ` ${ref.note}` : ""}`
+        : `Harga konsumen di atas harga acuan pemerintah menandakan pasokan ketat. Periksa harga jual dan margin Anda, dan amankan pasokan lebih awal.${ref.note ? ` ${ref.note}` : ""}`,
+      tone: below ? "opportunity" : "warning", confidence: "medium",
+      values: [value(s, now), { label: ref.name, value: ref.value, unit: ref.unit, source: ref.regulation || "Harga acuan", url: ref.source_url, as_of: ref.valid_from, data_class: "official" }],
+    });
+  }
 
   // 4. Own demand: last 4 weeks against the 4 weeks before
   const cut = addDays(inp.today, -28), prevCut = addDays(inp.today, -56);
