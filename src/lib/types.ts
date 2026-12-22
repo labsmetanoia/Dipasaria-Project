@@ -805,7 +805,7 @@ export interface SourcingRequest {
 export type IntelDataClass = "internal" | "official" | "observation" | "estimate" | "projection";
 export type IntelCadence = "daily" | "weekly" | "monthly";
 /** landing/auction: at the port; producer: farm gate; wholesale: pedagang besar; retail_*: market type; consumer: survey price paid by households */
-export type IntelLevel = "landing" | "auction" | "producer" | "wholesale" | "retail_modern" | "retail_traditional" | "consumer" | "landing_volume" | "landing_value";
+export type IntelLevel = "landing" | "auction" | "producer" | "wholesale" | "retail_modern" | "retail_traditional" | "consumer" | "landing_volume" | "landing_value" | "vessel_arrivals";
 
 export interface IntelSeries {
   /** deterministic: intelSeriesId(source_id, commodity_key, level, region_kind, region_code, cadence) */
@@ -868,4 +868,43 @@ export interface IntelFetch {
   at: string;
   /** tries today; a failed task is retried up to MAX_ATTEMPTS times a day */
   attempts?: number;
+}
+
+/** A map layer kept whole (not as series): the latest sea-surface-temperature grid. */
+export interface IntelLayer<T = unknown> {
+  id: string;
+  source_id: string;
+  as_of: string;
+  fetched_at: string;
+  data: T;
+}
+export interface SstPoint { lat: number; lng: number; sst: number; anom: number | null }
+
+export type SupplierKind = "pelabuhan" | "nelayan" | "tambak" | "pengolah" | "ayam" | "telur" | "distributor" | "lainnya";
+export type SupplierStatus = "prospect" | "contacted" | "trial" | "active" | "dropped";
+/** The supplier directory: current suppliers and prospects, entered by the owner (there is no public national list). */
+export interface IntelSupplier {
+  id: string;
+  name: string;
+  kind: SupplierKind;
+  status: SupplierStatus;
+  /** what they can supply, free text: "kakap merah 1-2 kg, kerapu" */
+  products: string;
+  province: string;
+  regency: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  contact_name: string;
+  phone: string;
+  website: string;
+  /** capacity, sizes, delivery days, minimum order */
+  capacity: string;
+  /** halal, NKV, SKP, HACCP numbers as stated by the supplier; the documents themselves live in Dokumen pemasok */
+  certifications: string;
+  notes: string;
+  /** where the entry came from: "manual", "belanja" (own purchases), "pipp" (a fishing port) */
+  origin: "manual" | "belanja" | "pipp";
+  created_at: string;
+  updated_at: string;
 }

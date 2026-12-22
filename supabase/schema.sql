@@ -877,7 +877,7 @@ create table if not exists intel_series (
   commodity_key text not null check (length(commodity_key) between 1 and 80),
   name text not null check (length(name) between 1 and 160),
   latin_name text,
-  level text not null check (level in ('landing','auction','producer','wholesale','retail_modern','retail_traditional','consumer','landing_volume','landing_value')),
+  level text not null check (level in ('landing','auction','producer','wholesale','retail_modern','retail_traditional','consumer','landing_volume','landing_value','vessel_arrivals')),
   region_kind text not null check (region_kind in ('national','province','port')),
   region_code text not null default '',
   region_name text not null default '',
@@ -939,6 +939,44 @@ create table if not exists intel_fetch_log (
   primary key (task, run_date)
 );
 
+-- Market intelligence, phase 2 (migration 028): supplier directory, map layers, vessel arrivals.
+-- Vessel arrivals at the fishing ports (PIPP, monthly) join the levels a series can have.
+alter table intel_series drop constraint if exists intel_series_level_check;
+alter table intel_series add constraint intel_series_level_check check (level in ('landing','auction','producer','wholesale','retail_modern','retail_traditional','consumer','landing_volume','landing_value','vessel_arrivals'));
+
+-- A map layer kept whole: one row per layer, replaced on each collection.
+create table if not exists intel_layers (
+  id text primary key,
+  source_id text not null,
+  as_of date not null,
+  fetched_at timestamptz not null default now(),
+  data jsonb not null
+);
+
+-- Supplier directory: current suppliers and prospects with what they supply, where they are and how to reach them.
+create table if not exists intel_suppliers (
+  id text primary key default new_id('sup'),
+  name text not null check (length(trim(name)) between 2 and 80),
+  kind text not null default 'lainnya' check (kind in ('pelabuhan','nelayan','tambak','pengolah','ayam','telur','distributor','lainnya')),
+  status text not null default 'prospect' check (status in ('prospect','contacted','trial','active','dropped')),
+  products text not null default '' check (length(products) <= 300),
+  province text not null default '',
+  regency text not null default '',
+  address text not null default '' check (length(address) <= 300),
+  lat numeric check (lat is null or lat between -15 and 10),
+  lng numeric check (lng is null or lng between 90 and 145),
+  contact_name text not null default '',
+  phone text not null default '',
+  website text not null default '',
+  capacity text not null default '' check (length(capacity) <= 300),
+  certifications text not null default '' check (length(certifications) <= 300),
+  notes text not null default '' check (length(notes) <= 1000),
+  origin text not null default 'manual' check (origin in ('manual','belanja','pipp')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists intel_suppliers_name_idx on intel_suppliers (lower(trim(name)));
+
 -- ---------- row level security ----------
 -- Everything is denied to anon. Authenticated users listed in admins may read and write
 -- through the Supabase client; the Next.js server uses the service role (bypasses RLS)
@@ -989,7 +1027,7 @@ create index if not exists customer_sessions_expires_idx on customer_sessions(ex
 do $$
 declare t text;
 begin
-  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents','staff','staff_login_codes','staff_sessions','activity_log','push_subscriptions','gift_batches','account_specs','sourcing_requests','intel_series','intel_observations','intel_places','intel_product_links','intel_fetch_log']) loop
+  for t in select unnest(array['settings','categories','products','variants','prep_options','delivery_areas','delivery_slots','promos','business_accounts','business_sessions','orders','order_items','admins','standing_orders','standing_order_runs','login_attempts','rate_hits','error_events','job_runs','payments','wa_messages','customers','customer_addresses','customer_sessions','login_codes','claims','stock_alerts','purchases','account_payments','payment_allocations','contract_prices','funnel_daily','ratings','rating_items','campaigns','refunds','quotes','supplier_documents','staff','staff_login_codes','staff_sessions','activity_log','push_subscriptions','gift_batches','account_specs','sourcing_requests','intel_series','intel_observations','intel_places','intel_product_links','intel_fetch_log','intel_layers','intel_suppliers']) loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists admin_all on %I', t);
     execute format('create policy admin_all on %I for all to authenticated using (is_admin()) with check (is_admin())', t);

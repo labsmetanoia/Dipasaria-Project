@@ -16,7 +16,7 @@ function niceTicks(lo: number, hi: number, n = 4): number[] {
   const step0 = span / n, mag = 10 ** Math.floor(Math.log10(step0));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= step0) ?? step0;
   const out: number[] = [];
-  for (let v = Math.floor(lo / step) * step; v <= hi + step / 2; v += step) out.push(v);
+  for (let v = Math.floor(lo / step) * step; ; v += step) { out.push(v); if (v >= hi || out.length > 12) break; }
   return out;
 }
 

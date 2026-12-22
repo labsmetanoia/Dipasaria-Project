@@ -3,6 +3,8 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
+  IntelLayer,
+  IntelSupplier,
   IntelSeries,
   IntelObservation,
   IntelPlace,
@@ -78,6 +80,7 @@ const num = (v: unknown): number => (v === null || v === undefined ? 0 : Number(
 const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 type Row = Record<string, unknown>;
+const mapIntelSupplier = (r: Row): IntelSupplier => ({ ...(r as unknown as IntelSupplier), lat: r.lat === null || r.lat === undefined ? null : Number(r.lat), lng: r.lng === null || r.lng === undefined ? null : Number(r.lng) });
 const mapIntelSeries = (r: Row): IntelSeries => { const { updated_at: _u, ...rest } = r; void _u; return rest as unknown as IntelSeries; };
 
 function mapVariant(r: Row): Variant {
@@ -1161,6 +1164,34 @@ export const supabaseRepo: Repo = {
     const { data, error } = await sb().from("intel_fetch_log").select("*").gte("run_date", fromDate).order("at", { ascending: false });
     if (error) throw error;
     return (data as Row[]).map((r) => ({ ...(r as unknown as IntelFetch), rows: Number(r.rows), attempts: Number(r.attempts ?? 1) }));
+  },
+  async getIntelLayer(id) {
+    const { data, error } = await sb().from("intel_layers").select("*").eq("id", id).maybeSingle();
+    if (error) throw error;
+    return data ? { ...(data as unknown as IntelLayer), as_of: String((data as Row).as_of).slice(0, 10) } : null;
+  },
+  async putIntelLayer(layer) {
+    const { error } = await sb().from("intel_layers").upsert(layer, { onConflict: "id" });
+    if (error) throw error;
+  },
+  async listIntelSuppliers() {
+    const { data, error } = await sb().from("intel_suppliers").select("*").order("name");
+    if (error) throw error;
+    return (data as Row[]).map(mapIntelSupplier);
+  },
+  async saveIntelSupplier(s) {
+    const { id, ...rest } = s;
+    const q = id
+      ? sb().from("intel_suppliers").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", id).select("*").maybeSingle()
+      : sb().from("intel_suppliers").insert({ ...rest, id: newId("sup") }).select("*").maybeSingle();
+    const { data, error } = await q;
+    if (error) return fail(error.code === "23505" ? "Pemasok dengan nama itu sudah ada di direktori." : msg(error));
+    return data ? ok(mapIntelSupplier(data as Row)) : fail("Pemasok tidak ditemukan.");
+  },
+  async deleteIntelSupplier(id) {
+    const { data, error } = await sb().from("intel_suppliers").delete().eq("id", id).select("id");
+    if (error) return fail(msg(error));
+    return data && data.length ? ok(null) : fail("Pemasok tidak ditemukan.");
   },
 
   async savePushSubscription(x) {

@@ -220,7 +220,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     check(run1.ok() && rep.remaining === 0 && rep.done.length >= 14 && rep.done.every((d) => d.status === "ok"), `intel collection job runs every task (${rep.done && rep.done.length} tasks)`);
     check((await a.request.get(BASE + "/api/cron/intel")).status() === 401, "intel collection job refuses calls without the secret");
     await a.goto(BASE + "/admin/intel", { waitUntil: "networkidle" });
-    check((await a.locator("[data-source]").count()) === 3 && (await a.getByText("Berjalan").count()) === 3, "intel: three official sources shown as running");
+    check((await a.locator("[data-source]").count()) === 4 && (await a.getByText("Berjalan").count()) === 4, "intel: four official sources shown as running");
     check((await a.getByText(/Sinyal hari ini \(\d+\)/).count()) === 1 && (await a.getByText("Kenapa beberapa sinyal belum muncul").count()) === 1, "intel: signals listed, and the page says which ones still wait for history");
     await a.goto(BASE + "/admin/intel/harga?produk=p_ayam_segar", { waitUntil: "networkidle" });
     check((await a.locator('svg[aria-label="Grafik harga per tingkat pasar"] polyline').count()) >= 3 && (await a.getByText("Statistik resmi").count()) >= 3, "intel prices: chicken has several price levels on the chart, each labelled an official statistic");
@@ -237,11 +237,47 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     await a.goto(BASE + "/admin/intel/peta", { waitUntil: "networkidle" });
     check((await a.locator(".leaflet-container").count()) === 1 && (await a.locator("[data-port-prices] li").count()) >= 3, "intel map: ports on the map and the port price list for the chosen species");
     await a.goto(BASE + "/admin/intel/sumber", { waitUntil: "networkidle" });
-    check((await a.locator("[data-fetch-log] tbody tr").count()) >= 14 && (await a.locator("[data-source-row]").count()) === 4, "intel sources: four sources and today's collection log");
+    check((await a.locator("[data-fetch-log] tbody tr").count()) >= 14 && (await a.locator("[data-source-row]").count()) === 5, "intel sources: five sources and today's collection log");
     const row = a.locator('[data-link-row="p_kakap"]');
     const suggested = await row.getByText("Saran otomatis").count();
     if (suggested) { await row.getByRole("button", { name: "Simpan saran" }).click(); await a.waitForTimeout(1000); await a.reload({ waitUntil: "networkidle" }); }
     check((await a.locator('[data-link-row="p_kakap"]').getByText("Saran otomatis").count()) === 0 && (await a.locator('[data-link-row="p_kakap"]').getByText(/PIPP:/).count()) >= 1, "a suggested product link can be confirmed and stays saved");
+    // phase 2: seasonal view, sea temperature layer, supplier directory
+    const volIn = await a.request.post(BASE + "/api/cron/intel?task=pipp:volume", { headers: { authorization: "Bearer cron-test", "content-type": "application/json" }, data: require("node:fs").readFileSync(require("node:path").join(__dirname, "fixtures/intel/pipp-volume.json"), "utf8") });
+    check(volIn.ok() && (await volIn.json()).done[0].status === "ok", "the monthly landing volume handed over by the scheduled workflow is saved");
+    await a.goto(BASE + "/admin/intel/musim", { waitUntil: "networkidle" });
+    check((await a.locator("[data-season-panel]").count()) === 8 && (await a.locator("[data-season-panel] svg polyline").count()) >= 10 && (await a.getByText(/terendah .* tertinggi/).count()) >= 6, "intel season: a panel per measure with a line per year and each year's lowest and highest month");
+    await a.goto(BASE + "/admin/intel/peta", { waitUntil: "networkidle" });
+    await a.getByLabel(/Tampilkan suhu permukaan laut/).check();
+    await a.waitForTimeout(600);
+    check((await a.locator(".leaflet-sst-pane path").count()) > 150 && (await a.locator(".leaflet-overlay-pane path").count()) >= 8, "intel map: the sea temperature layer can be switched on, under the port markers");
+    await a.locator("[data-port-prices] a", { hasText: "Jadikan prospek" }).first().click();
+    await a.waitForURL(/\/admin\/intel\/pemasok\?/);
+    const portName = await a.getByLabel("Nama pemasok").inputValue();
+    check(portName.length > 3 && (await a.getByLabel("Lintang (opsional)").inputValue()) !== "", "a port on the map opens the supplier form with its name and coordinates filled in");
+    await a.getByLabel("Produk yang dipasok").fill("Kakap merah, kerapu");
+    await a.getByRole("button", { name: "Simpan", exact: true }).click();
+    await a.locator(`[data-supplier="${portName}"]`).waitFor({ timeout: 10000 });
+    await a.getByRole("button", { name: /Tambah pemasok/ }).click();
+    await a.getByLabel("Nama pemasok").fill(portName.toLowerCase());
+    await a.getByRole("button", { name: "Simpan", exact: true }).click();
+    await a.getByText("Pemasok dengan nama itu sudah ada di direktori.").waitFor({ timeout: 10000 });
+    await a.getByLabel("Nama pemasok").fill("UD Uji Pemasok");
+    await a.getByLabel("Telepon atau WhatsApp").fill("abc");
+    await a.getByRole("button", { name: "Simpan", exact: true }).click();
+    await a.getByText(/Nomor telepon hanya boleh/).waitFor({ timeout: 10000 });
+    await a.getByLabel("Telepon atau WhatsApp").fill("0812 7777 0123");
+    await a.getByRole("button", { name: "Simpan", exact: true }).click();
+    await a.locator('[data-supplier="UD Uji Pemasok"]').waitFor({ timeout: 10000 });
+    await a.getByLabel("Cari").fill("uji pemasok");
+    check((await a.locator("[data-supplier]").count()) === 1 && (await a.getByText("1 dari 2 pemasok").count()) === 1, "supplier directory: add from a port and by hand, refuse a duplicate and a bad phone, and search");
+    await a.locator('[data-supplier="UD Uji Pemasok"] button[aria-expanded]').click();
+    a.once("dialog", (dl) => dl.accept());
+    await a.locator('[data-supplier="UD Uji Pemasok"]').getByRole("button", { name: "Hapus" }).click();
+    await a.locator('[data-supplier="UD Uji Pemasok"]').waitFor({ state: "detached", timeout: 10000 });
+    await a.goto(BASE + "/admin/intel/peta", { waitUntil: "networkidle" });
+    check((await a.getByText("Titik biru: pemasok di direktori Anda.").count()) === 1 && (await a.locator("[data-port-prices]").getByText("di direktori").count()) === 1, "a supplier with coordinates appears on the map, and its port is marked as in the directory");
+    await a.goto(BASE + "/admin/intel/sumber", { waitUntil: "networkidle" });
     await a.screenshot({ path: `${OUT}/60-admin-intel-sources-desktop.png`, fullPage: false });
   }
   await a.goto(BASE + "/admin/laporan", { waitUntil: "networkidle" });

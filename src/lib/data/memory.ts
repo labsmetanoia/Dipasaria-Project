@@ -2,6 +2,8 @@
 // It applies the same business rules as the SQL functions, via src/lib/pricing.ts.
 
 import type {
+  IntelLayer,
+  IntelSupplier,
   IntelSeries,
   IntelObservation,
   IntelPlace,
@@ -304,10 +306,10 @@ declare global {
   var __dipasariaStore: Store | undefined;
 }
 
-type IntelStore = { series: Map<string, IntelSeries>; obs: Map<string, IntelObservation>; places: Map<string, IntelPlace>; links: IntelLink[]; fetches: Map<string, IntelFetch> };
+type IntelStore = { series: Map<string, IntelSeries>; obs: Map<string, IntelObservation>; places: Map<string, IntelPlace>; links: IntelLink[]; fetches: Map<string, IntelFetch>; layers: Map<string, IntelLayer>; suppliers: IntelSupplier[] };
 function intel(): IntelStore {
   const g2 = globalThis as typeof globalThis & { __dpIntel?: IntelStore };
-  g2.__dpIntel ??= { series: new Map(), obs: new Map(), places: new Map(), links: [], fetches: new Map() };
+  g2.__dpIntel ??= { series: new Map(), obs: new Map(), places: new Map(), links: [], fetches: new Map(), layers: new Map(), suppliers: [] };
   return g2.__dpIntel;
 }
 
@@ -1481,6 +1483,37 @@ export const memoryRepo: Repo = {
   },
   async listIntelFetches(fromDate) {
     return clone([...intel().fetches.values()].filter((f) => f.run_date >= fromDate).sort((a, b) => b.at.localeCompare(a.at)));
+  },
+  async getIntelLayer(id) {
+    const l = intel().layers.get(id);
+    return l ? clone(l) : null;
+  },
+  async putIntelLayer(layer) {
+    intel().layers.set(layer.id, clone(layer));
+  },
+  async listIntelSuppliers() {
+    return clone(intel().suppliers).sort((a, b) => a.name.localeCompare(b.name, "id"));
+  },
+  async saveIntelSupplier(s) {
+    const st = intel();
+    const key = s.name.trim().toLowerCase();
+    if (st.suppliers.some((x) => x.name.trim().toLowerCase() === key && x.id !== s.id)) return fail("Pemasok dengan nama itu sudah ada di direktori.");
+    const now = new Date().toISOString();
+    if (s.id) {
+      const cur = st.suppliers.find((x) => x.id === s.id);
+      if (!cur) return fail("Pemasok tidak ditemukan.");
+      Object.assign(cur, s, { updated_at: now });
+      return ok(clone(cur));
+    }
+    const row: IntelSupplier = { ...s, id: newId("sup"), created_at: now, updated_at: now };
+    st.suppliers.push(row);
+    return ok(clone(row));
+  },
+  async deleteIntelSupplier(id) {
+    const st = intel();
+    const n = st.suppliers.length;
+    st.suppliers = st.suppliers.filter((x) => x.id !== id);
+    return st.suppliers.length < n ? ok(null) : fail("Pemasok tidak ditemukan.");
   },
   async listOrdersAutoCancelled(hours) {
     const now = Date.now(), since = now - hours * 3600_000;

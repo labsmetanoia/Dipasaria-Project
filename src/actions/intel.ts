@@ -8,7 +8,8 @@ import { logActivity } from "@/lib/activity";
 import { addDays, nowJakarta } from "@/lib/format";
 import { runIntel, type RunReport } from "@/lib/intel/run";
 import { intelSeriesId } from "@/lib/intel/sources";
-import type { IntelLink } from "@/lib/types";
+import type { IntelLink, IntelSupplier } from "@/lib/types";
+import { cleanSupplier, type SupplierInput } from "@/lib/intel/suppliers";
 
 type ActionResult<T = void> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -73,6 +74,28 @@ export async function deleteAuctionPriceAction(seriesId: string, asOf: string): 
   const r = await (await getRepo()).deleteIntelObservation(seriesId, asOf);
   if (!r.ok) return r;
   await logActivity(me, "intel.auction_delete", seriesId, { date: asOf });
+  refresh();
+  return { ok: true, data: null };
+}
+
+export async function saveSupplierAction(input: SupplierInput): Promise<ActionResult<IntelSupplier>> {
+  const me = await owner();
+  const c = cleanSupplier(input);
+  if (!c.ok) return c;
+  const r = await (await getRepo()).saveIntelSupplier(c.data);
+  if (!r.ok) return r;
+  await logActivity(me, input.id ? "intel.supplier_update" : "intel.supplier_add", r.data.name, { kind: r.data.kind, status: r.data.status });
+  refresh();
+  return { ok: true, data: r.data };
+}
+
+export async function deleteSupplierAction(id: string): Promise<ActionResult<null>> {
+  const me = await owner();
+  const repo = await getRepo();
+  const cur = (await repo.listIntelSuppliers()).find((s) => s.id === id);
+  const r = await repo.deleteIntelSupplier(id);
+  if (!r.ok) return r;
+  await logActivity(me, "intel.supplier_delete", cur?.name ?? id);
   refresh();
   return { ok: true, data: null };
 }

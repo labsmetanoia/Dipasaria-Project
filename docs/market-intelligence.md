@@ -1,7 +1,7 @@
 # Market intelligence (Intelijen pasar)
 
 Back-office → **Intelijen pasar** (owner only) puts outside prices next to Dipasaria's own costs and sales and turns
-the gaps into signals. Phase 1 of the plan in the shared doc "Dipasaria market intelligence platform" (22 December 2026).
+the gaps into signals. Phases 1 and 2 of the plan in the shared doc "Dipasaria market intelligence platform" (22 December 2026).
 
 ## Screens
 
@@ -9,21 +9,24 @@ the gaps into signals. Phase 1 of the plan in the shared doc "Dipasaria market i
 | --- | --- |
 | **Sinyal** | Signals of the day, each with its numbers, their source, date and kind, the reasoning and a confidence level; the freshness of each source; why some signals are still waiting for data |
 | **Harga** | One product: every price level on one chart (landing, producer, wholesale, market, consumer, the buyer's auction notes, Dipasaria's own buying cost), the latest values with source and date, prices per province and per port, and a form to log the Muara Baru auction price |
-| **Peta pelabuhan** | Fishing ports on an OpenStreetMap base, coloured by this month's landing price of a chosen species; chicken and egg producer prices by province |
+| **Musim** (phase 2) | Each measure by calendar month, one line per year, with each year's lowest and highest month: fish landed (tonnes), implied landing price (value ÷ volume, an estimate), vessel arrivals, kembung consumer price, chicken and egg prices at producer and traditional-market level |
+| **Peta** | Fishing ports on an OpenStreetMap base, coloured by this month's landing price of a chosen species; optional sea-surface-temperature layer (phase 2); suppliers from the directory that have coordinates; a "Jadikan prospek" link per port; chicken and egg producer prices by province |
+| **Pemasok** (phase 2) | The supplier directory: current suppliers and prospects with products, place, contact, capacity, certificates as stated, status and notes; search and filters; what Dipasaria's own records say about each (purchases in 180 days, average cost per kg, certificate validity); names used in Belanja subuh that are missing from the directory |
 | **Sumber data** | The sources, the collection log of the last 14 days, a "collect now" button, the transport-cost assumption, and which outside commodity each product is compared with |
 
 ## Sources (all checked live on 22 December 2026)
 
 | Source | Data | Feed used |
 | --- | --- | --- |
-| KKP PIPP, pipp.kkp.go.id | Landing price per species (≈200 daily, ≈470 monthly), nationally and per port; monthly landing volume (kg) and value (Rp); ports with coordinates | The site's own JSON feeds under `/beranda/` (no key) |
-| Bank Indonesia PIHPS, www.bi.go.id/hargapangan | Broiler meat (`com_7`) and eggs (`com_10`) at producer, wholesale, modern and traditional market level, national and by province, daily | `WebSite/TabelHarga/GetGridDataKomoditas` (no key) |
+| KKP PIPP, pipp.kkp.go.id | Landing price per species (≈200 daily, ≈470 monthly), nationally and per port; monthly landing volume (kg), value (Rp) and vessel arrivals for the last two years; ports with coordinates | The site's own JSON feeds under `/beranda/` (no key) |
+| Bank Indonesia PIHPS, www.bi.go.id/hargapangan | Broiler meat (`com_7`) and eggs (`com_10`) at producer, wholesale, modern and traditional market level, national and by province, daily; national monthly averages since 2024 (`GetGridDataDaerah`, collected on first run and on Mondays) | `WebSite/TabelHarga/GetGridDataKomoditas` (no key) |
 | Kemendag SP2KP | National daily consumer price. Only kembung (variant 30) is used: its name was confirmed against KKP's dashboard, which republishes SP2KP. Other fish variants (bandeng 39?, tongkol, teri, udang) are **not** used until their names are confirmed | `api-sp2kp.kemendag.go.id/report/api/hnt/history-series` (no key) |
+| NOAA OISST via CoastWatch ERDDAP | Daily sea-surface temperature and its anomaly, every eighth 0.25° cell (2°) over Indonesian waters (~190 sea cells), kept as one map layer. Public domain | `griddap/ncdcOisst21NrtAgg_LonPM180.json` (no key) |
 | Dipasaria | Buying cost per kg (Belanja subuh), demand per product (orders), auction prices logged by the buyer | The shop's own database |
 
 None of the three publishes API terms. Values are only shown inside the back-office, always with the source's name and
 link. Not used: Bapanas (does not answer outside Indonesia), Global Fishing Watch (non-commercial licence),
-Open-Meteo marine (free tier is non-commercial), KKP Market Intelligence (its data stopped on 9 June 2026).
+Open-Meteo marine (free tier is non-commercial), KKP Market Intelligence (its data stopped on 9 June 2026), BMKG wave forecasts (www.bmkg.go.id refuses requests from cloud servers and its marine site has no open data feed; the map links to BMKG's forecast page instead). There is no public national list of fish suppliers, processing plants or NKV units with contacts, so the supplier directory is filled by the owner.
 
 ## Labels
 
@@ -37,9 +40,9 @@ rhythm (daily: 4 days, monthly: 62 days) is shown as **Basi** (stale) and never 
 failed (free for a public repository; it replaced a Netlify scheduled function, whose waiting cost server time on the
 free plan). It calls `/api/cron/intel` (bearer `CRON_SECRET`) until nothing is left. Each call runs small tasks (one
 outside request each) within about 9 seconds and reports what is left. A task that worked today is skipped; one that
-failed is retried up to 3 times a day, failures last, so one broken source cannot block the others. The workflow also
+failed is retried up to 3 times a day, failures last, so one broken source cannot block the others (an empty answer counts as a failure: a source asked before it has today's figures answers with nothing). The workflow also
 fetches PIPP's volume feed, which takes ~17 seconds, and posts it to `/api/cron/intel?task=pipp:volume`. PIHPS and SP2KP
-series are backfilled 120 days the first time; PIPP only offers today's figures, so its history builds up daily.
+series are backfilled the first time (PIHPS 120 days, SP2KP two years); PIPP only offers today's figures, so its history builds up daily.
 Every parser checks the response shape and stops with a readable error (shown under Sumber data) rather than saving
 numbers it does not understand.
 
@@ -55,7 +58,7 @@ numbers it does not understand.
 
 ## Setting up
 
-1. Run `supabase/upgrade-2026-12-intel.sql` once in the Supabase SQL Editor (see `docs/supabase-setup.md`).
+1. Run `supabase/upgrade-2026-12-intel.sql` once in the Supabase SQL Editor, then `supabase/upgrade-2026-12-intel-2.sql` for phase 2 (see `docs/supabase-setup.md`). Until the second file has run, Pemasok shows a notice and the map has no temperature layer; everything else works.
 2. Open Intelijen pasar → Sumber data and press **Ambil data sekarang** until nothing is left, or wait for the evening run.
 3. Check the suggested product links under Sumber data and save them (or change them).
 

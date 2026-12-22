@@ -1,4 +1,6 @@
 import type {
+  IntelLayer,
+  IntelSupplier,
   IntelSeries,
   IntelObservation,
   IntelPlace,
@@ -286,6 +288,13 @@ export interface Repo {
   setIntelLinks(productId: string, links: IntelLink[]): Promise<Result<IntelLink[]>>;
   logIntelFetch(e: IntelFetch): Promise<void>;
   listIntelFetches(fromDate: string): Promise<IntelFetch[]>;
+  /** A whole map layer (e.g. "sst"); null when it was never collected. */
+  getIntelLayer(id: string): Promise<IntelLayer | null>;
+  putIntelLayer(layer: IntelLayer): Promise<void>;
+  listIntelSuppliers(): Promise<IntelSupplier[]>;
+  /** Adds (no id) or changes a supplier; names are unique regardless of case. */
+  saveIntelSupplier(s: Omit<IntelSupplier, "id" | "created_at" | "updated_at"> & { id?: string }): Promise<Result<IntelSupplier>>;
+  deleteIntelSupplier(id: string): Promise<Result<null>>;
 
   // Restaurant receivables (rules in SQL; summaries computed by src/lib/receivables.ts)
   /** Tempo orders that are not cancelled (no items), payments and their allocations, for one account or all. */
