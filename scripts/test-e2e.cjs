@@ -315,6 +315,44 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     const anonDl = await anon.request.get(BASE + "/admin/intel/data/unduh?jenis=pemasok", { maxRedirects: 0 });
     check(anonDl.status() === 401 || anonDl.status() === 307 || anonDl.status() === 302, `intel data: downloads are refused without a login (${anonDl.status()})`);
     await anon.close();
+    // phase 4: projections, price alerts on a fresh value (an auction note of today), weekly summary
+    check(rep.alerts && rep.alerts.checked === 0 && rep.alerts.fired === 0, "intel collection job checks the price alerts once nothing is left to collect");
+    await a.goto(BASE + "/admin/intel/proyeksi", { waitUntil: "networkidle" });
+    const projCards = await a.locator("[data-projection]").count(), projWaiting = await a.locator("[data-projection-waiting] li").count();
+    // the saved kembung prices end on 22 Dec 2026: fresh, they give a projection card; out of date, a line saying why not
+    check((await a.getByText("Proyeksi adalah petunjuk untuk diperiksa, bukan kepastian.").count()) === 1 && projCards + projWaiting >= 3 && (projCards === 0 || ((await a.locator("[data-projection] svg").count()) === projCards && (await a.locator("[data-projection]").first().getByText(/Diuji pada \d+ hari/).count()) === 1)) && (projCards > 0 || (await a.locator("[data-projection-waiting]").getByText(/basi|belum cukup/).count()) >= 1), `intel projections: each followed price has a projection with its back-test, or a reason why not (${projCards} projected, ${projWaiting} waiting)`);
+    check((await a.locator("[data-month-record] tbody tr").count()) >= 10 && (await a.locator("[data-month-record]").getByText("Ini catatan, bukan proyeksi", { exact: false }).count()) === 1, "intel projections: the month-to-month record of earlier years, labelled as a record");
+    await a.goto(BASE + "/admin/intel/harga?produk=p_kakap", { waitUntil: "networkidle" });
+    await a.getByLabel("Harga lelang (Rp/kg)").fill("85000");
+    await a.getByRole("button", { name: "Simpan", exact: true }).click();
+    await a.getByText("Harga lelang tersimpan.").waitFor({ timeout: 10000 });
+    await a.goto(BASE + "/admin/intel/peringatan", { waitUntil: "networkidle" });
+    const watch = a.getByLabel("Harga yang diawasi");
+    await watch.selectOption(await watch.locator("option", { hasText: "Muara Baru" }).first().getAttribute("value"));
+    check((await a.locator("[data-alert-last]").getByText(/Harga terakhir Rp85\.000\/kg/).count()) === 1, "intel alerts: choosing a price shows its latest value and date");
+    await a.getByLabel("Batas atas (Rp/kg)").fill("abc");
+    await a.getByRole("button", { name: "Tambah peringatan" }).click();
+    await a.getByText("Isi batas harga dalam rupiah per kg", { exact: false }).waitFor();
+    await a.getByLabel("Batas atas (Rp/kg)").fill("80000");
+    await a.getByRole("button", { name: "Tambah peringatan" }).click();
+    await a.locator('[data-alert-rule="above"]').waitFor();
+    check((await a.locator('[data-alert-rule="above"]').getByText("mencapai Rp80.000 atau lebih").count()) === 1 && (await a.locator("[data-alert-rule]").getByText("Aktif", { exact: true }).count()) === 1, "intel alerts: a rule is saved and listed in words");
+    await a.getByRole("button", { name: "Periksa sekarang" }).click();
+    await a.getByText("1 peringatan baru muncul.").waitFor({ timeout: 10000 });
+    await a.locator("[data-alert-event]").first().waitFor();
+    check((await a.locator("[data-alert-event]").count()) === 1 && (await a.locator("[data-alert-event]").getByText(/Rp85\.000, sudah mencapai batas atas Rp80\.000/).count()) === 1 && (await a.locator("[data-alert-event]").getByText("Hanya di panel ini").count()) === 1 && (await a.locator("[data-alert-rule]").getByText("Sudah muncul, menunggu harga kembali").count()) === 1, "intel alerts: the alert fires on today's value, names the value and limit, and says where it was sent");
+    await a.getByRole("button", { name: "Periksa sekarang" }).click();
+    await a.getByText(/1 peringatan diperiksa, tidak ada yang baru/).waitFor({ timeout: 10000 });
+    check((await a.locator("[data-alert-event]").count()) === 1, "intel alerts: a second check does not repeat the alert");
+    await a.getByRole("button", { name: "Matikan" }).click();
+    await a.locator("[data-alert-rule]").getByText("Nonaktif").waitFor();
+    a.once("dialog", (d) => d.accept());
+    await a.getByRole("button", { name: /Hapus peringatan/ }).click();
+    await a.locator("[data-alert-rule]").waitFor({ state: "detached" });
+    check((await a.locator("[data-alert-event]").count()) === 1 && (await a.locator("[data-alert-channel]").getByText("Belum diatur").count()) === 1 && (await a.locator("[data-weekly] pre").getByText("Ringkasan pasar mingguan", { exact: false }).count()) === 1, "intel alerts: removing a rule keeps its history; the page says the chat channel is not set and shows the weekly summary");
+    await a.goto(BASE + "/admin/intel/harga?produk=p_kakap", { waitUntil: "networkidle" });
+    await a.getByRole("button", { name: /Hapus catatan/ }).first().click();
+    await a.waitForTimeout(800);
     await a.goto(BASE + "/admin/intel/sumber", { waitUntil: "networkidle" });
     await a.screenshot({ path: `${OUT}/60-admin-intel-sources-desktop.png`, fullPage: false });
   }

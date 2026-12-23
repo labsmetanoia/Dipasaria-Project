@@ -683,6 +683,68 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
     check(nr.ok && (await repo.saveIntelReference({ ...nr.data, value: 52000 })).data.value === 52000 && (await repo.listIntelReferences()).length === 4 && (await repo.deleteIntelReference(nr.data.id)).ok && !(await repo.deleteIntelReference(nr.data.id)).ok && (await repo.listIntelReferences()).length === 3, "reference prices: add, change, delete");
     check(EC.csvCell("=SUM(A1)") === "'=SUM(A1)" && EC.csvCell("+62812") === "'+62812" && EC.csvCell(-5) === "-5" && EC.csvCell('PT "Laut", Jaya') === '"PT ""Laut"", Jaya"' && EC.csvCell(null) === "" && EC.csv(["a", "b"], [[1, "x\ny"]]) === 'a,b\r\n1,"x\ny"\r\n', "CSV: text that a spreadsheet would run as a formula is made inert, quotes and line breaks are escaped, numbers stay numbers");
 
+    // phase 4: projections scored on real history, alert rules, weekly summary
+    {
+    const FC = await jiti.import("../src/lib/intel/forecast.ts");
+    const AL = await jiti.import("../src/lib/intel/alerts.ts");
+    const D = { cadence: "daily" };
+    const kem = K.parseSp2kp(fx("sp2kp-30"), K.SP2KP_VARIANTS[0], now).obs;
+    const pk = FC.project(D, kem, "2026-12-22");
+    check(kem.length === 480 && pk.ok && pk.p.last.v === 45118 && pk.p.target === "2026-12-29" && pk.p.tests > 200 && pk.p.low < 45118 && pk.p.high > 45118 && pk.p.error < 0.02 && pk.p.direction === "flat", `projection on two years of real kembung prices: a range around today's price from ${pk.ok && pk.p.tests} held-out trials, and no direction claimed`);
+    check(pk.ok && (pk.p.method === "naive" ? pk.p.skill === 0 && pk.p.value === 45118 : pk.p.skill >= FC.MIN_SKILL), "a method replaces 'the price stays the same' only when it beat it on days it was not chosen on");
+    const yearRows = fx("pihps-year-national");
+    const toObs = (row) => Object.entries(row).filter(([k]) => /^\d\d\/\d\d\/\d{4}$/.test(k)).map(([k, v]) => ({ as_of: `${k.slice(6)}-${k.slice(3, 5)}-${k.slice(0, 2)}`, value: rupiahNumber(v) })).filter((o) => o.value).sort((a, b) => a.as_of.localeCompare(b.as_of));
+    let inside = 0, tried = 0, wrongDir = 0;
+    for (const row of Object.values(yearRows)) {
+      const o = toObs(row);
+      for (let cut = o.length - 60; cut < o.length - 5; cut++) { const r = FC.project(D, o.slice(0, cut + 1), o[cut].as_of); if (!r.ok) continue; tried++; const actual = o[cut + 5].value; if (actual >= r.p.low && actual <= r.p.high) inside++; if (r.p.direction !== "flat" && (r.p.direction === "up") !== (actual > r.p.last.v)) wrongDir++; }
+    }
+    check(tried === 220 && inside / tried >= 0.7 && inside / tried <= 0.95 && wrongDir <= 5, `on a year of real chicken and egg prices the 8-in-10 range held ${inside} of ${tried} times, and a wrong direction was called ${wrongDir} times`);
+    const rnd = (seed) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const synth = (n, step, noise, seed) => { const r = rnd(seed); let v = 40000; return Array.from({ length: n }, (_, i) => { v = v * (1 + step + (r() - 0.5) * noise); return { as_of: addDays("2026-12-22", -(n - 1 - i)), value: Math.round(v) }; }); };
+    const rising = FC.project(D, synth(200, 0.004, 0.002, 7), "2026-12-22");
+    check(rising.ok && rising.p.method !== "naive" && rising.p.skill > 0.5 && rising.p.direction === "up" && rising.p.directionHits / rising.p.directionCalls > 0.9 && rising.p.low > rising.p.last.v, "a price that climbs steadily is projected up, by a method that proved itself on held-out days");
+    const thin = FC.project(D, synth(110, 0.004, 0.002, 7), "2026-12-22");
+    check(thin.ok && thin.p.method !== "naive" && thin.p.low > thin.p.last.v && thin.p.tests < FC.MIN_DIRECTION_TESTS && thin.p.direction === "flat", `the same climb with only ${thin.ok && thin.p.tests} held-out days gets a projection but no direction: too few trials to tell a pattern from one rising stretch`);
+    check([pk, rising, thin, ...Object.values(yearRows).map((row) => FC.project(D, toObs(row), "2026-12-23"))].every((r) => r.ok && r.p.low <= r.p.value && r.p.value <= r.p.high), "a projected value always lies inside its own range");
+    const walks = [11, 12, 13, 14, 15, 16].map((seed) => FC.project(D, synth(200, 0, 0.03, seed), "2026-12-22"));
+    check(walks.every((w) => w.ok) && walks.filter((w) => w.p.direction !== "flat").length === 0, "a price that wanders with no pattern gets a range but never a direction");
+    check(FC.project(D, kem.slice(-40), "2026-12-22").reason === "short" && FC.project(D, kem, "2026-12-30").reason === "stale" && FC.project(D, kem.filter((_, i) => (kem.length - 1 - i) % 5 === 0), "2026-12-22").reason === "gappy" && FC.project({ cadence: "monthly" }, kem, "2026-12-22").reason === "short", "no projection from too little, out-of-date or sparse history");
+    const lbk = FC.lookBack(D, kem, "2026-12-22");
+    check(lbk && lbk.actual === 45118 && lbk.madeOn === "2026-12-15" && lbk.inside === (45118 >= lbk.low * 0.995 && 45118 <= lbk.high * 1.005) && FC.lookBack(D, kem, "2026-12-30") === null && FC.lookBack(D, [...kem.slice(0, -1), { as_of: "2026-12-22", value: Math.round(lbk.high * 1.003) }], "2026-12-22").inside && !FC.lookBack(D, [...kem.slice(0, -1), { as_of: "2026-12-22", value: Math.round(lbk.high * 1.02) }], "2026-12-22").inside, "last week's range is compared with what the price did; a few rupiah past the edge is not called unusual");
+    const rec = FC.nextMonthRecord(berasObs, "2026-12-22");
+    check(rec.steps.length === 2 && rec.steps[0].from === "2024-12" && rec.steps[1].to === "2026-01" && Math.abs(rec.steps[1].change - (at("2026-01-01") / at("2025-12-01") - 1)) < 1e-9 && rec.up + rec.down <= 2, "the month-to-month record lists each earlier year, and nothing for the year still running");
+    const kemSeries = S({ source_id: "sp2kp", commodity_key: "30", name: "Ikan kembung", level: "consumer" });
+    const ck = (rule, o = kem, t = "2026-12-22") => AL.checkRule(rule, kemSeries, o, t);
+    check(ck({ kind: "above", threshold: 45000, window_days: 7 }).condition && !ck({ kind: "above", threshold: 46000, window_days: 7 }).condition && ck({ kind: "below", threshold: 45118, window_days: 7 }).condition && !ck({ kind: "below", threshold: 45000, window_days: 7 }).condition, "alert: a price at or past its limit, on the latest value");
+    const jump = [...kem.slice(0, -1), { as_of: "2026-12-22", value: 49000 }];
+    const mv = ck({ kind: "move", threshold: 5, window_days: 7 }, jump);
+    check(mv.condition && mv.title.includes("naik") && mv.body.includes("15 Des") && !ck({ kind: "move", threshold: 5, window_days: 7 }).condition && ck({ kind: "move", threshold: 5, window_days: 7 }, jump.slice(-3)) === null, "alert: a move of 5% in 7 days, measured from the value a week earlier; no verdict without that value");
+    const ex = ck({ kind: "extreme", threshold: null, window_days: 90 }, jump);
+    check(ex.condition && ex.title.includes("tertinggi dalam 90 hari") && !ck({ kind: "extreme", threshold: null, window_days: 90 }, [...kem.slice(0, -1), { as_of: "2026-12-22", value: Math.max(...kem.slice(-60).map((o) => o.value)) }]).condition, "alert: a new high in 90 days (a tie is not a new high)");
+    const un = ck({ kind: "unusual", threshold: null, window_days: 7 }, jump);
+    check(un.condition && un.title.includes("di luar rentang") && ck({ kind: "unusual", threshold: null, window_days: 7 }).condition === !lbk.inside, "alert: a move outside the range projected a week earlier");
+    check(ck({ kind: "above", threshold: 1000, window_days: 7 }, kem, "2026-12-30") === null, "alert: an out-of-date price gives no verdict");
+    await repo.upsertIntelSeries([kemSeries]);
+    await repo.upsertIntelObservations(kem.map((o) => ({ ...o, series_id: kemSeries.id })));
+    const rule1 = (await repo.saveIntelAlertRule({ series_id: kemSeries.id, kind: "above", threshold: 45000, window_days: 7 })).data;
+    const off = (await repo.saveIntelAlertRule({ series_id: kemSeries.id, kind: "below", threshold: 99999, window_days: 7 })).data;
+    await repo.updateIntelAlertRule(off.id, { active: false });
+    const a1 = await AL.runAlerts(repo, "2026-12-22"), a2 = await AL.runAlerts(repo, "2026-12-22");
+    check(a1.fired.length === 1 && a1.checked === 1 && a1.fired[0].title.includes("Rp45.118") && a1.fired[0].sent === false && a2.fired.length === 0 && (await repo.listIntelAlertRules()).find((r) => r.id === rule1.id).armed === false, "an alert fires once when its condition becomes true, not again on the next check, and a switched-off rule is not checked");
+    await repo.upsertIntelObservations([{ series_id: kemSeries.id, as_of: "2026-12-23", value: 44000, fetched_at: now }]);
+    const a3 = await AL.runAlerts(repo, "2026-12-23");
+    await repo.upsertIntelObservations([{ series_id: kemSeries.id, as_of: "2026-12-24", value: 46000, fetched_at: now }]);
+    const a4 = await AL.runAlerts(repo, "2026-12-24");
+    check(a3.fired.length === 0 && a4.fired.length === 1 && (await repo.listIntelAlertEvents("2026-12-01")).length === 2 && (await repo.listIntelAlertEvents("2026-12-24")).length === 1, "the alert is armed again once the price drops back, and fires on the next crossing");
+    check((await repo.addIntelAlertEvents([{ rule_id: rule1.id, series_id: kemSeries.id, fired_on: "2026-12-24", title: "x", body: "", value: 1, as_of: "2026-12-24", sent: false }])).length === 0 && !(await repo.saveIntelAlertRule({ series_id: "nope", kind: "above", threshold: 1, window_days: 7 })).ok && (await repo.deleteIntelAlertRule(rule1.id)).ok && (await repo.listIntelAlertEvents("2026-12-01")).every((e) => e.rule_id === null) && (await repo.deleteIntelAlertRule(off.id)).ok, "one event per rule per day; a rule needs a known price; removing a rule keeps its history");
+    const wk = AL.weeklySummary({ today: "2026-12-22", series: [kemSeries], obs: jump.map((o) => ({ ...o, series_id: kemSeries.id })), events: [{ title: "Uji peringatan", fired_on: "2026-12-20" }, { title: "Lama", fired_on: "2026-12-01" }] });
+    check(wk.moves.length === 1 && wk.text.includes("Ikan kembung") && wk.text.includes("naik") && wk.text.includes("Uji peringatan") && !wk.text.includes("Lama") && AL.weeklySummary({ today: "2026-12-22", series: [kemSeries], obs: kem.map((o) => ({ ...o, series_id: kemSeries.id })), events: [] }).text.includes("Harga tenang"), "weekly summary: the largest move, this week's alerts only, and a plain line for a quiet week");
+    const projSig = (o) => G.computeSignals({ ...base, today: "2026-12-22", products: [{ id: "p_kem", name: "Kembung", category_id: "c_ikan" }], links: new Map([["p_kem", [{ product_id: "p_kem", source_id: "sp2kp", commodity_key: "30", label: "" }]]]), series: [kemSeries], obs: o.map((x) => ({ ...x, series_id: kemSeries.id, fetched_at: now })) }).signals.filter((x) => x.kind === "projection");
+    const ps = projSig(synth(200, 0.004, 0.002, 7));
+    check(ps.length === 1 && ps[0].confidence === "low" && ps[0].tone === "warning" && ps[0].values[1].data_class === "projection" && ps[0].body.includes("bukan kepastian") && projSig(kem).length === 0 && projSig(synth(200, 0, 0.03, 11)).length === 0, "a projection becomes a signal only when it calls a direction; it is marked low confidence and labelled a projection");
+    }
+
     // the runner, on the saved responses (no network)
     const RUN = await jiti.import("../src/lib/intel/run.ts");
     process.env.INTEL_FIXTURES_DIR = FIX;

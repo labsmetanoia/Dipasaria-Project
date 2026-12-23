@@ -5,12 +5,13 @@ import type { IntelDataClass, IntelLink, IntelObservation, IntelReference, Intel
 import type { DemandRow } from "@/lib/data/repo";
 import { addDays } from "@/lib/format";
 import { LEVEL_LABEL, sourceInfo, STALE_AFTER_DAYS } from "./sources";
+import { project } from "./forecast";
 
 export type Confidence = "high" | "medium" | "low";
 export interface SignalValue { label: string; value: number | null; unit: string; source: string; url: string; as_of: string | null; data_class: IntelDataClass }
 export interface Signal {
   id: string;
-  kind: "price_move" | "own_cost" | "spread" | "demand" | "reference";
+  kind: "price_move" | "own_cost" | "spread" | "demand" | "reference" | "projection";
   product_id: string | null;
   title: string;
   body: string;
@@ -211,6 +212,23 @@ export function computeSignals(inp: SignalInput): { signals: Signal[]; notes: st
         : `Harga konsumen di atas harga acuan pemerintah menandakan pasokan ketat. Periksa harga jual dan margin Anda, dan amankan pasokan lebih awal.${ref.note ? ` ${ref.note}` : ""}`,
       tone: below ? "opportunity" : "warning", confidence: "medium",
       values: [value(s, now), { label: ref.name, value: ref.value, unit: ref.unit, source: ref.regulation || "Harga acuan", url: ref.source_url, as_of: ref.valid_from, data_class: "official" }],
+    });
+  }
+
+  // 3d. A 7-day projection that calls a direction. Rare by design: the whole projected range must lie on one side of
+  // today's price, and the method's past calls must have been right at least 6 times in 10 (see forecast.ts).
+  for (const sid of seenMove) {
+    const s = inp.series.find((x) => x.id === sid);
+    const r = s ? project(s, points.get(sid) ?? [], inp.today) : null;
+    if (!s || !r?.ok || r.p.direction === "flat") continue;
+    const p = r.p, up = p.direction === "up";
+    const pid = [...inp.links].find(([, ls]) => ls.some((l) => l.source_id === s.source_id && l.commodity_key === s.commodity_key))?.[0] ?? null;
+    signals.push({
+      id: `proj:${s.id}`, kind: "projection", product_id: pid,
+      title: `${s.name}: proyeksi harga ${LEVEL_LABEL[s.level].toLowerCase()} ${up ? "naik" : "turun"} ke sekitar ${rp(p.value)} dalam 7 hari (${rp(p.low)} sampai ${rp(p.high)})`,
+      body: `${up ? "Bila stok dan mutu memungkinkan, pertimbangkan membeli atau mengunci harga lebih awal." : "Bila stok cukup, pembelian besar bisa ditunda beberapa hari."} Ini proyeksi, bukan kepastian: metode "${p.methodLabel}" diuji pada ${p.tests} hari yang tidak dipakai untuk memilihnya, galat rata-rata ${(p.error * 100).toFixed(1)}%, dan arah yang disebutnya benar ${p.directionHits} dari ${p.directionCalls} kali.`,
+      tone: up ? "warning" : "opportunity", confidence: "low",
+      values: [value(s, { series_id: s.id, as_of: p.last.d, value: p.last.v, fetched_at: "" }), { label: `Proyeksi ${p.horizonDays} hari`, value: p.value, unit: s.unit, source: "Dipasaria, dihitung dari riwayat harga di atas", url: "", as_of: p.target, data_class: "projection" }],
     });
   }
 

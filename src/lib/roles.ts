@@ -124,6 +124,8 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   "intel.supplier_delete": "Pemasok dihapus dari direktori",
   "intel.reference": "Harga acuan",
   "intel.reference_delete": "Harga acuan dihapus",
+  "intel.alert": "Peringatan harga dibuat",
+  "intel.alert_delete": "Peringatan harga dihapus",
   "account.update": "Akun bisnis",
   "account.code": "Kode akses akun bisnis",
   "account.credit": "Batas kredit dan tempo",

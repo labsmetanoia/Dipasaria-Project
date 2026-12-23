@@ -939,3 +939,36 @@ export interface IntelReference {
   note: string;
   updated_at: string;
 }
+
+export type IntelAlertKind = "above" | "below" | "move" | "extreme" | "unusual";
+
+/** A price alert the owner set on one series. It fires once when its condition becomes true and is armed again when
+ * the condition stops being true, so a price that stays high does not repeat the alert every day. */
+export interface IntelAlertRule {
+  id: string;
+  series_id: string;
+  kind: IntelAlertKind;
+  /** Rp for above/below, percent for move; unused for extreme and unusual */
+  threshold: number | null;
+  /** days looked back for move (7, 14, 28) and extreme (28, 90, 365) */
+  window_days: number;
+  active: boolean;
+  armed: boolean;
+  last_fired_on: string | null;
+  created_at: string;
+}
+
+export interface IntelAlertEvent {
+  id: string;
+  rule_id: string | null;
+  series_id: string;
+  /** Jakarta date on which it fired; one event per rule per day */
+  fired_on: string;
+  title: string;
+  body: string;
+  value: number;
+  as_of: string;
+  /** whether a chat channel (ALERT_WEBHOOK_URL) was set when it fired */
+  sent: boolean;
+  created_at: string;
+}

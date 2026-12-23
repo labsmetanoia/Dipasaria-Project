@@ -1,7 +1,7 @@
 # Market intelligence (Intelijen pasar)
 
 Back-office → **Intelijen pasar** (owner only) puts outside prices next to Dipasaria's own costs and sales and turns
-the gaps into signals. Phases 1 to 3 of the plan in the shared doc "Dipasaria market intelligence platform" (22 December 2026).
+the gaps into signals. Phases 1 to 4 of the plan in the shared doc "Dipasaria market intelligence platform" (22 December 2026).
 
 ## Screens
 
@@ -14,6 +14,8 @@ the gaps into signals. Phases 1 to 3 of the plan in the shared doc "Dipasaria ma
 | **Pemasok** (phase 2) | The supplier directory: current suppliers and prospects with products, place, contact, capacity, certificates as stated, status and notes; search and filters; what Dipasaria's own records say about each (purchases in 180 days, average cost per kg, certificate validity); names used in Belanja subuh that are missing from the directory |
 | **Ekonomi** (phase 3) | Ten strategic foods (monthly national average, traditional markets) with the change on the month and on the year, and the median change labelled an estimate; reference prices set by regulation next to the latest national market price (three from Peraturan Badan Pangan Nasional 6/2024 come pre-filled; the owner adds, changes and removes them); Indonesia's exports and imports per year for fish (HS 03 and its main headings), poultry meat (0207) and eggs (0407) with US$ per kg |
 | **Data** (phase 3) | Every series held for one source and commodity, with a chart and the latest value, date and data class per series; CSV downloads of the values (with source and link on every row), the supplier directory and the trade table. Text cells are made inert so a spreadsheet does not run them as formulas |
+| **Proyeksi** (phase 4) | For each followed national daily price: where it is likely to be in 7 days, the range where about 8 in 10 past outcomes fell, the method used and its back-test, and whether last week's range held. Series with too little history are listed with the reason. Below, the record of what happened between this calendar month and the next in earlier years (a record, not a projection) |
+| **Peringatan** (phase 4) | Price alerts the owner sets on one daily price (a national series or an own auction note): at or past an upper or lower limit, a move of N% in 7, 14 or 28 days, a new high or low in 28, 90 or 365 days, or a move outside the range projected a week earlier. What fired in the last 30 days, where alerts are sent, and the weekly summary |
 | **Sumber data** | The sources, the collection log of the last 14 days, a "collect now" button, the transport-cost assumption, and which outside commodity each product is compared with |
 
 ## Sources (all checked live on 22 December 2026)
@@ -62,7 +64,7 @@ numbers it does not understand.
 
 ## Setting up
 
-1. Run `supabase/upgrade-2026-12-intel.sql` once in the Supabase SQL Editor, then `supabase/upgrade-2026-12-intel-2.sql` for phase 2 (see `docs/supabase-setup.md`). Until the second file has run, Pemasok shows a notice and the map has no temperature layer; everything else works. Then `supabase/upgrade-2026-12-intel-3.sql` for phase 3. Until the third file has run, the reference-price and trade panels on Ekonomi show a notice; the food table and the Data screen work without it.
+1. Run `supabase/upgrade-2026-12-intel.sql` once in the Supabase SQL Editor, then `supabase/upgrade-2026-12-intel-2.sql` for phase 2 (see `docs/supabase-setup.md`). Until the second file has run, Pemasok shows a notice and the map has no temperature layer; everything else works. Then `supabase/upgrade-2026-12-intel-3.sql` for phase 3, and `supabase/upgrade-2026-12-intel-4.sql` for phase 4 (until it has run, Peringatan shows a notice; Proyeksi needs no table). Until the third file has run, the reference-price and trade panels on Ekonomi show a notice; the food table and the Data screen work without it.
 2. Open Intelijen pasar → Sumber data and press **Ambil data sekarang** until nothing is left, or wait for the evening run.
 3. Check the suggested product links under Sumber data and save them (or change them).
 
@@ -78,3 +80,15 @@ link suggestions, every signal rule and the runner. The browser suite runs the w
 - **Left out on purpose:** the live-bird producer reference price of Perbadan 6/2024 (Rp25,000/kg), because no collected series measures live birds (PIHPS's producer price is for meat); KKP's fish benchmark prices, which differ per port.
 - **Not available without a key:** the official CPI and production statistics (BPS Web API, free key from webapi.bps.go.id/developer); Comtrade partner countries and monthly data. Not reachable from servers at all: Bank Indonesia's exchange-rate and policy-rate pages.
 - **Trade schedule:** a missing older year is asked for daily until it arrives; last year's figures during the first fill and then on Mondays, because they are published late and revised.
+
+## Phase 4 notes
+
+**Projections (`src/lib/intel/forecast.ts`).** Seven plain methods ("the price stays the same", a mean of the last five values, two exponential smoothings, three trend lines) each project 7 days ahead from many past days. The first half of those trials picks the method; the second half, which took no part in the choice, scores it. A method replaces "stays the same" only if it removes at least 5% of that error on the held-out half. The range is where 8 in 10 held-out outcomes fell, stretched to include the projected value. A direction is named only when the whole range lies on one side of today's price, the held-out half has at least 60 trials, and the method's past calls of 0.5% or more were right at least 6 times in 10 (at least 10 calls). Needs 60 daily values; nothing is projected from out-of-date or non-daily history.
+
+Measured on real data on 23 December 2026: two years of kembung (480 values) and a year of chicken and egg prices at producer and traditional-market level. "Stays the same" won on every series; the 8-in-10 range held 174 of 220 times (79%; per series 69% to 91%); no wrong direction was called. So for these prices the useful output is the range, not a direction, and the screen says so. Fish landing prices have been collected only since December 2026 and get projections after about three months.
+
+**Alerts (`src/lib/intel/alerts.ts`, `after.ts`).** Rules are checked when the daily collection has nothing left to collect (the GitHub workflow's last call, about 18:10 WIB) and by "Periksa sekarang"; no extra scheduled job. A rule fires once when its condition becomes true and is armed again when it stops being true; one event per rule per day; out-of-date values give no verdict. Events are always recorded in the back-office and, when `ALERT_WEBHOOK_URL` is set, posted to the same Telegram, Slack or Discord channel as the morning brief. "Outside the range" allows 0.5% past the edge.
+
+**Weekly summary.** Deterministic text from the stored values: the five largest week-on-week moves among followed national prices (1% or more), alerts of the last 7 days, and any projection that names a direction. Always shown on Peringatan; posted to the chat channel on Mondays after the collection, once.
+
+**Signal.** A projection becomes a signal (low confidence, labelled a projection) only when it names a direction.

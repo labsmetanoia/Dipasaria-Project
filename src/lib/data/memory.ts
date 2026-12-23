@@ -2,6 +2,8 @@
 // It applies the same business rules as the SQL functions, via src/lib/pricing.ts.
 
 import type {
+  IntelAlertRule,
+  IntelAlertEvent,
   IntelTradeRow,
   IntelReference,
   IntelLayer,
@@ -315,10 +317,10 @@ const seedReferences = (): IntelReference[] => [
   { ...BAPANAS_6_2024, id: "ref_telur_konsumen", name: "Telur ayam ras, harga acuan penjualan di konsumen", kind: "ceiling", value: 30000, commodity_key: "com_10", level: "retail_traditional", note: "" },
   { ...BAPANAS_6_2024, id: "ref_ayam_konsumen", name: "Daging ayam ras, harga acuan penjualan di konsumen", kind: "ceiling", value: 40000, commodity_key: "com_7", level: "retail_traditional", note: "" },
 ];
-type IntelStore = { series: Map<string, IntelSeries>; obs: Map<string, IntelObservation>; places: Map<string, IntelPlace>; links: IntelLink[]; fetches: Map<string, IntelFetch>; layers: Map<string, IntelLayer>; suppliers: IntelSupplier[]; trade: Map<string, IntelTradeRow>; refs: IntelReference[] };
+type IntelStore = { series: Map<string, IntelSeries>; obs: Map<string, IntelObservation>; places: Map<string, IntelPlace>; links: IntelLink[]; fetches: Map<string, IntelFetch>; layers: Map<string, IntelLayer>; suppliers: IntelSupplier[]; trade: Map<string, IntelTradeRow>; refs: IntelReference[]; alertRules: IntelAlertRule[]; alertEvents: IntelAlertEvent[] };
 function intel(): IntelStore {
   const g2 = globalThis as typeof globalThis & { __dpIntel?: IntelStore };
-  g2.__dpIntel ??= { series: new Map(), obs: new Map(), places: new Map(), links: [], fetches: new Map(), layers: new Map(), suppliers: [], trade: new Map(), refs: seedReferences() };
+  g2.__dpIntel ??= { series: new Map(), obs: new Map(), places: new Map(), links: [], fetches: new Map(), layers: new Map(), suppliers: [], trade: new Map(), refs: seedReferences(), alertRules: [], alertEvents: [] };
   return g2.__dpIntel;
 }
 
@@ -1552,6 +1554,43 @@ export const memoryRepo: Repo = {
     const n = st.refs.length;
     st.refs = st.refs.filter((x) => x.id !== id);
     return st.refs.length < n ? ok(null) : fail("Harga acuan tidak ditemukan.");
+  },
+  async listIntelAlertRules() {
+    return clone(intel().alertRules).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  },
+  async saveIntelAlertRule(r) {
+    const st = intel();
+    if (!st.series.has(r.series_id)) return fail("Deret harga tidak ditemukan.");
+    const row: IntelAlertRule = { ...r, id: newId("alr"), active: true, armed: true, last_fired_on: null, created_at: new Date().toISOString() };
+    st.alertRules.push(row);
+    return ok(clone(row));
+  },
+  async updateIntelAlertRule(id, patch) {
+    const cur = intel().alertRules.find((x) => x.id === id);
+    if (!cur) return fail("Peringatan tidak ditemukan.");
+    Object.assign(cur, patch);
+    return ok(null);
+  },
+  async deleteIntelAlertRule(id) {
+    const st = intel();
+    const n = st.alertRules.length;
+    st.alertRules = st.alertRules.filter((x) => x.id !== id);
+    for (const e of st.alertEvents) if (e.rule_id === id) e.rule_id = null;
+    return st.alertRules.length < n ? ok(null) : fail("Peringatan tidak ditemukan.");
+  },
+  async addIntelAlertEvents(rows) {
+    const st = intel();
+    const added: IntelAlertEvent[] = [];
+    for (const r of rows) {
+      if (r.rule_id && st.alertEvents.some((e) => e.rule_id === r.rule_id && e.fired_on === r.fired_on)) continue;
+      const row: IntelAlertEvent = { ...r, id: newId("ale"), created_at: new Date().toISOString() };
+      st.alertEvents.push(row);
+      added.push(clone(row));
+    }
+    return added;
+  },
+  async listIntelAlertEvents(fromDate) {
+    return clone(intel().alertEvents.filter((e) => e.fired_on >= fromDate)).sort((a, b) => b.fired_on.localeCompare(a.fired_on) || b.created_at.localeCompare(a.created_at));
   },
   async listOrdersAutoCancelled(hours) {
     const now = Date.now(), since = now - hours * 3600_000;

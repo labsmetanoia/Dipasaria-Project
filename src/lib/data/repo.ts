@@ -1,4 +1,6 @@
 import type {
+  IntelAlertRule,
+  IntelAlertEvent,
   IntelTradeRow,
   IntelReference,
   IntelLayer,
@@ -302,6 +304,13 @@ export interface Repo {
   listIntelReferences(): Promise<IntelReference[]>;
   saveIntelReference(r: Omit<IntelReference, "id" | "updated_at"> & { id?: string }): Promise<Result<IntelReference>>;
   deleteIntelReference(id: string): Promise<Result<null>>;
+  listIntelAlertRules(): Promise<IntelAlertRule[]>;
+  saveIntelAlertRule(r: Pick<IntelAlertRule, "series_id" | "kind" | "threshold" | "window_days">): Promise<Result<IntelAlertRule>>;
+  updateIntelAlertRule(id: string, patch: Partial<Pick<IntelAlertRule, "active" | "armed" | "last_fired_on">>): Promise<Result<null>>;
+  deleteIntelAlertRule(id: string): Promise<Result<null>>;
+  /** Saves the events that are new (one per rule per day) and returns those. */
+  addIntelAlertEvents(rows: Array<Omit<IntelAlertEvent, "id" | "created_at">>): Promise<IntelAlertEvent[]>;
+  listIntelAlertEvents(fromDate: string): Promise<IntelAlertEvent[]>;
 
   // Restaurant receivables (rules in SQL; summaries computed by src/lib/receivables.ts)
   /** Tempo orders that are not cancelled (no items), payments and their allocations, for one account or all. */

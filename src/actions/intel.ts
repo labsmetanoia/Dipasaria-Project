@@ -7,8 +7,10 @@ import { can } from "@/lib/roles";
 import { logActivity } from "@/lib/activity";
 import { addDays, nowJakarta } from "@/lib/format";
 import { runIntel, type RunReport } from "@/lib/intel/run";
+import { EXTREME_WINDOWS, MOVE_WINDOWS, runAlerts } from "@/lib/intel/alerts";
+import { afterCollection, chatSender } from "@/lib/intel/after";
 import { intelSeriesId } from "@/lib/intel/sources";
-import type { IntelLevel, IntelLink, IntelReference, IntelSupplier } from "@/lib/types";
+import type { IntelAlertKind, IntelAlertRule, IntelLevel, IntelLink, IntelReference, IntelSupplier } from "@/lib/types";
 import { cleanSupplier, type SupplierInput } from "@/lib/intel/suppliers";
 
 type ActionResult<T = void> = { ok: true; data: T } | { ok: false; error: string };
@@ -26,6 +28,7 @@ export async function runIntelNowAction(): Promise<ActionResult<RunReport>> {
   const me = await owner();
   const repo = await getRepo();
   const report = await runIntel(repo, { budgetMs: 8000 });
+  if (report.remaining === 0) await afterCollection(repo);
   await logActivity(me, "intel.run", `${report.done.length} tugas`, { remaining: report.remaining });
   refresh();
   return { ok: true, data: report };
@@ -135,4 +138,61 @@ export async function deleteReferenceAction(id: string): Promise<ActionResult<nu
   await logActivity(me, "intel.reference_delete", id);
   refresh();
   return { ok: true, data: null };
+}
+
+const ALERT_KINDS = new Set<IntelAlertKind>(["above", "below", "move", "extreme", "unusual"]);
+
+/** Adds a price alert on one series. Threshold: rupiah for above/below, percent for move. */
+export async function saveAlertRuleAction(input: { series_id: string; kind: string; threshold?: number | string; window_days?: number | string }): Promise<ActionResult<IntelAlertRule>> {
+  const me = await owner();
+  const kind = input.kind as IntelAlertKind;
+  if (!ALERT_KINDS.has(kind)) return { ok: false, error: "Pilih jenis peringatan." };
+  const repo = await getRepo();
+  const series = (await repo.listIntelSeries({ ids: [String(input.series_id)] }))[0];
+  if (!series || series.cadence !== "daily") return { ok: false, error: "Pilih harga harian yang ingin diawasi." };
+  let threshold: number | null = null, window = 7;
+  if (kind === "above" || kind === "below") {
+    threshold = Math.round(Number(String(input.threshold ?? "").replace(/\D/g, "")));
+    if (!Number.isFinite(threshold) || threshold < 100 || threshold > 5_000_000) return { ok: false, error: "Isi batas harga dalam rupiah per kg, misalnya 45000." };
+  } else if (kind === "move") {
+    threshold = Number(String(input.threshold ?? "").replace(",", "."));
+    if (!Number.isFinite(threshold) || threshold < 1 || threshold > 100) return { ok: false, error: "Isi persen perubahan antara 1 dan 100, misalnya 5." };
+    window = Number(input.window_days);
+    if (!MOVE_WINDOWS.includes(window)) return { ok: false, error: "Pilih jangka waktu perubahan." };
+  } else if (kind === "extreme") {
+    window = Number(input.window_days);
+    if (!EXTREME_WINDOWS.includes(window)) return { ok: false, error: "Pilih jangka waktu pembanding." };
+  }
+  if ((await repo.listIntelAlertRules()).length >= 40) return { ok: false, error: "Sudah ada 40 peringatan. Hapus yang tidak dipakai dulu." };
+  const r = await repo.saveIntelAlertRule({ series_id: series.id, kind, threshold, window_days: window });
+  if (!r.ok) return r;
+  await logActivity(me, "intel.alert", series.name, { kind });
+  refresh();
+  return { ok: true, data: r.data };
+}
+
+export async function toggleAlertRuleAction(id: string, active: boolean): Promise<ActionResult<null>> {
+  await owner();
+  // switching a rule back on arms it, so it can fire on the next check
+  const r = await (await getRepo()).updateIntelAlertRule(id, active ? { active: true, armed: true } : { active: false });
+  if (r.ok) refresh();
+  return r.ok ? { ok: true, data: null } : r;
+}
+
+export async function deleteAlertRuleAction(id: string): Promise<ActionResult<null>> {
+  const me = await owner();
+  const r = await (await getRepo()).deleteIntelAlertRule(id);
+  if (!r.ok) return r;
+  await logActivity(me, "intel.alert_delete", id);
+  refresh();
+  return { ok: true, data: null };
+}
+
+/** Checks every alert now, without waiting for the evening collection. */
+export async function checkAlertsNowAction(): Promise<ActionResult<{ checked: number; fired: number }>> {
+  await owner();
+  const run = await runAlerts(await getRepo(), undefined, chatSender());
+  if (!run) return { ok: false, error: "Tabel peringatan belum ada. Jalankan pembaruan database dulu." };
+  refresh();
+  return { ok: true, data: { checked: run.checked, fired: run.fired.length } };
 }
