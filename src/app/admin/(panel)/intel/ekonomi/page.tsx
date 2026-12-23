@@ -1,5 +1,5 @@
 // Economy and trade: food-price changes (ten strategic foods), reference prices set by regulation against the
-// market, and Indonesia's trade in fish, poultry meat and eggs. The official CPI (BPS) is not included: it needs a key.
+// market, Indonesia's trade in fish, poultry meat and eggs, and official statistics from BPS once its key is set.
 import { ExternalLink } from "lucide-react";
 import { getRepo } from "@/lib/data";
 import { addDays, formatDate, nowJakarta } from "@/lib/format";
@@ -7,6 +7,7 @@ import { intelSeriesId, sourceInfo } from "@/lib/intel/sources";
 import { PIHPS_FOODS } from "@/lib/intel/pihps";
 import { HS_CODES } from "@/lib/intel/comtrade";
 import { foodTable, referenceTable, tradeTable } from "@/lib/intel/economy";
+import { BPS_ATTRIBUTION, bpsKey, pivot, type BpsIndicator, type BpsTable } from "@/lib/intel/bps";
 import { isStale } from "@/lib/intel/signals";
 import { monthName } from "@/lib/intel/season";
 import { ReferenceEditor } from "@/components/admin/intel/ReferenceEditor";
@@ -43,6 +44,12 @@ export default async function IntelEconomyPage() {
   const lines = trade ? tradeTable(trade) : [];
   const years = [...new Set(lines.flatMap((l) => l.years.map((y) => y.period)))].sort();
   const pihps = sourceInfo("pihps"), comtrade = sourceInfo("comtrade");
+  // official statistics from BPS: shown once a key is set and the first collection has run
+  const [bpsInd, bpsTabs] = await Promise.all([repo.getIntelLayer("bps-indicators").catch(() => null), repo.getIntelLayer("bps-tables").catch(() => null)]);
+  const indicators = ((bpsInd?.data as { items?: BpsIndicator[] } | undefined)?.items ?? []);
+  const bpsTables = ((bpsTabs?.data as { tables?: BpsTable[] } | undefined)?.tables ?? []);
+  const bpsOn = bpsKey() !== null;
+  const fmt = (v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: 2 });
 
   return (
     <div className="space-y-5">
@@ -120,10 +127,46 @@ export default async function IntelEconomyPage() {
         )}
       </section>
 
+      <section className="card p-4" data-bps>
+        <h2 className="text-ocean-900">Statistik resmi BPS</h2>
+        <p className="mt-1 max-w-3xl text-sm text-mute">Indikator utama nasional (termasuk inflasi resmi) dan tabel produksi perikanan dan peternakan, langsung dari Badan Pusat Statistik. Diperbarui setiap Senin.</p>
+        {indicators.length === 0 && bpsTables.length === 0 ? (
+          <p className="mt-2 text-sm text-mute" data-bps-off>{bpsOn ? "Kunci BPS sudah dipasang, tetapi belum ada data. Buka Sumber data, tekan \"Ambil data sekarang\", lalu lihat catatan pengambilan bila ada yang gagal." : "Belum aktif: kunci BPS belum dipasang. Setelah BPS menyetujui penggunaan untuk usaha, pasang kuncinya di Netlify sebagai BPS_API_KEY; data muncul pada pengambilan berikutnya."}</p>
+        ) : (
+          <>
+            {indicators.length > 0 && (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full min-w-[560px] text-sm" data-bps-indicators>
+                  <thead><tr className="border-b border-line text-left text-xs text-mute"><th className="py-1 pr-2">Indikator</th><th className="py-1 pr-2 text-right">Nilai terbaru</th><th className="py-1 pr-2">Periode</th><th className="py-1">Sumber data BPS</th></tr></thead>
+                  <tbody className="divide-y divide-line">
+                    {indicators.map((x, i) => (
+                      <tr key={`${x.title}|${i}`}><td className="py-1.5 pr-2">{x.title}{x.desc && x.desc !== x.title ? <><br /><span className="text-xs text-mute">{x.desc}</span></> : null}</td><td className="py-1.5 pr-2 text-right font-semibold whitespace-nowrap">{fmt(x.value)} {x.unit}</td><td className="py-1.5 pr-2 text-xs">{x.period ?? "tidak disebutkan BPS"}</td><td className="py-1.5 text-xs">{x.source || "—"}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {bpsTables.map((t) => { const pv = pivot(t); return (
+              <div key={t.var_id} className="mt-4" data-bps-table={t.var_id}>
+                <p className="text-sm font-semibold text-ocean-950">{t.title} <span className="font-normal text-mute">({t.unit || "satuan tidak disebutkan"})</span></p>
+                <div className="mt-1 overflow-x-auto">
+                  <table className="w-full min-w-[520px] text-sm">
+                    <thead><tr className="border-b border-line text-left text-xs text-mute"><th className="py-1 pr-2">{t.subject}</th>{pv.columns.map((c) => <th key={c} className="py-1 pr-2 text-right">{c}</th>)}</tr></thead>
+                    <tbody className="divide-y divide-line">{pv.rows.map((r) => <tr key={r.label}><td className="py-1.5 pr-2">{r.label}</td>{r.values.map((v, i) => <td key={i} className="py-1.5 pr-2 text-right whitespace-nowrap">{v === null ? "—" : fmt(v)}</td>)}</tr>)}</tbody>
+                  </table>
+                </div>
+                <p className="mt-1 text-xs text-mute">{pv.hidden > 0 ? `${pv.hidden} baris lain tidak ditampilkan. ` : ""}{t.note}</p>
+              </div>
+            ); })}
+            <p className="mt-3 text-xs text-mute"><span className="mr-1.5 inline-block"><ClassBadge c="official" /></span>{BPS_ATTRIBUTION} Diambil {bpsInd ? formatDate(bpsInd.fetched_at.slice(0, 10), "short") : bpsTabs ? formatDate(bpsTabs.fetched_at.slice(0, 10), "short") : ""}. Angka BPS dapat direvisi; periksa periode dan catatan tiap tabel. Halaman ini bukan produk resmi BPS.</p>
+          </>
+        )}
+      </section>
+
       <section className="rounded-lg bg-sand-100 p-3 text-sm">
         <p className="font-semibold">Yang belum ada di halaman ini</p>
         <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink/80">
-          <li>Inflasi resmi (IHK), produksi perikanan dan peternakan per provinsi: tersedia di Web API BPS, yang memerlukan kunci gratis. Daftar di webapi.bps.go.id/developer lalu beri tahu Claude.</li>
+          <li>Produksi per provinsi dan rincian inflasi per kelompok barang dari BPS: belum dihubungkan; menyusul setelah sambungan BPS terbukti berjalan.</li>
           <li>Kurs dan suku bunga: halaman statistik Bank Indonesia tidak dapat diakses dari server.</li>
           <li>Mitra dagang per negara dan data bulanan UN Comtrade: memerlukan kunci gratis <code>COMTRADE_API_KEY</code>.</li>
         </ul>

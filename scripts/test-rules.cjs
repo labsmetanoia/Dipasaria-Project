@@ -764,6 +764,44 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
     const f4 = await RUN.runIntel(repo, { budgetMs: 60000 });
     check(f1.done.every((d) => d.status === "error" && d.error) && f4.done.length === 0, `a failing source is tried ${RUN.MAX_ATTEMPTS} times a day, then left for tomorrow`);
     delete process.env.INTEL_FIXTURES_DIR;
+
+    // BPS connection: parsers on the shapes of BPS's published API description; the runner chain; the key stays out of errors
+    {
+      const B = await jiti.import("../src/lib/intel/bps.ts");
+      delete process.env.BPS_API_KEY;
+      const noKey = B.bpsKey();
+      process.env.BPS_API_KEY = "abc/../etc"; const badKey = B.bpsKey();
+      process.env.BPS_API_KEY = "0123456789abcdef0123456789abcdef";
+      check(noKey === null && badKey === null && B.bpsKey() === "0123456789abcdef0123456789abcdef" && !r1.done.some((d) => d.task.startsWith("bps:")), "BPS is off without a key (no task runs), and a key that is not a plain token is refused");
+      const li = B.parseList(fx("bps-list-model-indicators-domain-0000"));
+      const ind = B.parseIndicators(li.rows);
+      check(li.pages === 1 && ind.length === 2 && ind[0].title === "Inflasi" && ind[0].value === 2.8 && ind[0].unit === "Persen" && ind[0].source === "Survei Harga Konsumen" && ind[0].period === null && ind[1].value === 5.02 && B.parseIndicators([{ title: "Inflasi", value: 2.8, unit: "Persen", period: "November 2026" }])[0].period === "November 2026", "BPS indicators: title, value, unit and source; a value written with a comma is read; an indicator without a value is left out; a period is kept when BPS gives one");
+      let keyErr = "", shapeErr = false;
+      try { B.parseList({ status: "Error", code: "KEY_MISSING", message: "Invalid API KEY" }); } catch (e) { keyErr = e instanceof IntelFetchError ? e.message : ""; }
+      try { B.parseList({ status: "OK", data: [] }); } catch (e) { shapeErr = e instanceof IntelFetchError; }
+      check(keyErr.includes("Invalid API KEY") && shapeErr && B.parseList({ status: "Error", "data-availability": "not-available", data: [{ page: 1, pages: 0, per_page: 25, count: 0, total: 0 }, []] }).rows.length === 0, "BPS lists: a refused key and a changed shape are errors; 'nothing found' is an empty list");
+      const doc = B.parseData(fx("bps-doc-example-data"), now);
+      check(doc.var_id === 145 && doc.unit === "Persen" && doc.rows.length === 1 && doc.rows[0].value === 83.68 && doc.rows[0].region === "INDONESIA" && doc.rows[0].item === "Listrik PLN" && doc.rows[0].period === "2000" && doc.rows[0].part === "", "BPS data: the documented example decodes to 83.68 for Indonesia, Listrik PLN, 2000");
+      const tab = B.parseData(fx("bps-list-model-data-domain-0000-var-145-th-101-100"), now);
+      const pv = B.pivot(tab);
+      check(tab.rows.length === 6 && pv.columns.join() === "2000,2001" && pv.rows.length === 2 && pv.rows[0].label === "Laut" && pv.rows[0].values.join() === "4000000.5,4100000" && pv.hidden === 0 && B.pivot({ ...tab, rows: tab.rows.filter((r) => r.region !== "INDONESIA") }).rows[0].label === "DKI JAKARTA · Laut", "BPS table: every region, item and year is decoded; the layout shows the national rows when there are any");
+      const noItems = B.parseData({ status: "OK", var: [{ val: 7, label: "Produksi", unit: "Ton", subj: "Peternakan" }], vervar: [{ val: 9999, label: "INDONESIA" }], tahun: [{ val: 120, label: "2020" }], datacontent: { "9999701200": 12.5, "garbage": 1 } }, now);
+      check(noItems.rows.length === 1 && noItems.rows[0].value === 12.5 && noItems.rows[0].item === "", "BPS data: a table without items or parts of a year is read with id 0, and unknown keys are ignored");
+      const vars = B.parseVariables(B.parseList(fx("bps-list-model-var-domain-0000")).rows, 56);
+      check(vars.length === 3 && B.pickVariables(vars).join() === "145" && B.pickVariables(Array.from({ length: 9 }, (_, i) => ({ var_id: i + 1, title: `Produksi ${i}`, unit: "", subject: "x", sub_id: i < 6 ? 1 : 2 }))).join() === "1,2,3,4,7,8,9", "BPS tables followed: titles that start with 'Produksi', at most four per subject");
+      process.env.INTEL_FIXTURES_DIR = FIX;
+      const b1 = await RUN.runIntel(repo, { budgetMs: 60000 });
+      const bps = b1.done.filter((d) => d.task.startsWith("bps:"));
+      const cat = (await repo.getIntelLayer("bps-catalogue")).data, tabs = (await repo.getIntelLayer("bps-tables")).data.tables;
+      check(bps.map((d) => d.task).sort().join() === "bps:indicators,bps:subjects,bps:table:145,bps:vars:24,bps:vars:56" && bps.every((d) => d.status === "ok") && cat.subjects.map((x) => x.title).join() === "Perikanan,Peternakan" && cat.checked.length === 2 && cat.picked.join() === "145" && tabs.length === 1 && tabs[0].rows.length === 6 && (await repo.getIntelLayer("bps-indicators")).data.items.length === 2, "with a key, one collection walks the chain: indicators, subjects, the tables of each subject, then the numbers of each chosen table");
+      const b2 = await RUN.runIntel(repo, { budgetMs: 60000 });
+      check(!b2.done.some((d) => d.task.startsWith("bps:")) || new Date(`${today}T00:00:00Z`).getUTCDay() === 1, "BPS lists already stored are not asked for again the same day");
+      process.env.INTEL_FIXTURES_DIR = path.join(__dirname, "fixtures/does-not-exist");
+      const b3 = await RUN.runIntel(repo, { budgetMs: 60000, force: true });
+      const logged = await repo.listIntelFetches(today);
+      check(b3.done.filter((d) => d.task.startsWith("bps:")).every((d) => d.status === "error") && !JSON.stringify([b3, logged]).includes("0123456789abcdef0123456789abcdef"), "a failing BPS call is logged without the key");
+      delete process.env.INTEL_FIXTURES_DIR; delete process.env.BPS_API_KEY;
+    }
     check(!(await repo.setIntelLinks("p_does_not_exist", [])).ok && (await repo.setIntelLinks("p_kakap", [{ product_id: "p_kakap", source_id: "pipp", commodity_key: "10373", label: "Kakap merah" }])).ok && (await repo.listIntelLinks()).some((l) => l.product_id === "p_kakap"), "links are saved per product; an unknown product is refused");
   }
 

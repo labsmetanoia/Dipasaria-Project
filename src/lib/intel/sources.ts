@@ -4,7 +4,7 @@
 import type { IntelCadence, IntelDataClass, IntelLevel } from "@/lib/types";
 
 export interface IntelSourceInfo {
-  id: "pipp" | "pihps" | "sp2kp" | "oisst" | "comtrade" | "manual";
+  id: "pipp" | "pihps" | "sp2kp" | "oisst" | "comtrade" | "bps" | "manual";
   name: string;
   publisher: string;
   url: string;
@@ -21,6 +21,7 @@ export const INTEL_SOURCES: IntelSourceInfo[] = [
   { id: "sp2kp", name: "SP2KP", publisher: "Kementerian Perdagangan, Sistem Pemantauan Pasar Kebutuhan Pokok", url: "https://sisp.kemendag.go.id/", covers: "Harga konsumen nasional harian. Fase 1: ikan kembung (kode lain belum terverifikasi)", rhythm: "Harian (hari kerja)", data_class: "official" },
   { id: "oisst", name: "NOAA OISST", publisher: "NOAA, Optimum Interpolation Sea Surface Temperature", url: "https://coastwatch.pfeg.noaa.gov/erddap/griddap/ncdcOisst21NrtAgg_LonPM180.html", covers: "Suhu permukaan laut harian dan selisihnya dari rata-rata jangka panjang, petak 2° di perairan Indonesia (lapisan peta)", rhythm: "Harian, terlambat sekitar 1–2 hari", data_class: "official" },
   { id: "comtrade", name: "UN Comtrade", publisher: "Perserikatan Bangsa-Bangsa, statistik perdagangan", url: "https://comtradeplus.un.org/", covers: "Ekspor dan impor Indonesia per tahun untuk ikan dan hasil laut (HS 03), daging unggas (0207), dan telur (0407): nilai dan berat", rhythm: "Tahunan, terlambat beberapa bulan", data_class: "official" },
+  { id: "bps", name: "BPS WebAPI", publisher: "Badan Pusat Statistik", url: "https://www.bps.go.id/", covers: "Indikator strategis nasional (inflasi dan lainnya) serta tabel produksi perikanan dan peternakan", rhythm: "Mingguan (Senin); aktif setelah kunci BPS dipasang", data_class: "official" },
   { id: "manual", name: "Catatan lelang", publisher: "Dipasaria (dicatat tim)", url: "", covers: "Harga lelang yang dicatat pembeli di Muara Baru", rhythm: "Saat dicatat", data_class: "observation" },
 ];
 

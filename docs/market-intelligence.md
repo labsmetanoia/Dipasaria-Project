@@ -27,6 +27,7 @@ the gaps into signals. Phases 1 to 4 of the plan in the shared doc "Dipasaria ma
 | Kemendag SP2KP | National daily consumer price. Only kembung (variant 30) is used: its name was confirmed against KKP's dashboard, which republishes SP2KP. Other fish variants (bandeng 39?, tongkol, teri, udang) are **not** used until their names are confirmed | `api-sp2kp.kemendag.go.id/report/api/hnt/history-series` (no key) |
 | NOAA OISST via CoastWatch ERDDAP | Daily sea-surface temperature and its anomaly, every eighth 0.25° cell (2°) over Indonesian waters (~190 sea cells), kept as one map layer. Public domain | `griddap/ncdcOisst21NrtAgg_LonPM180.json` (no key) |
 | UN Comtrade | Indonesia's yearly exports and imports by HS code with the world, value (US$) and net weight, for the last three complete years | `public/v1/preview/C/A/HS` without a key: one year per call, one call a second, and about three calls before a pause of roughly 20 minutes (measured 23 December 2026). With `COMTRADE_API_KEY` (free at comtradeplus.un.org) the keyed `data/v1/get` endpoint is used |
+| BPS WebAPI (only with `BPS_API_KEY`) | National headline indicators with their latest value (inflation among them), and up to four production tables each for the subjects Perikanan and Peternakan, last five periods | `list/model/indicators`, `subject`, `var`, `th` and `data` under `webapi.bps.go.id/v1/api`, key in the address |
 | Bank Indonesia PIHPS, food categories | Ten strategic foods (`cat_1` to `cat_10`), national monthly average at traditional markets since 2024 | `GetGridDataDaerah` with `tipe_laporan=3` |
 | Dipasaria | Buying cost per kg (Belanja subuh), demand per product (orders), auction prices logged by the buyer | The shop's own database |
 
@@ -92,3 +93,12 @@ Measured on real data on 23 December 2026: two years of kembung (480 values) and
 **Weekly summary.** Deterministic text from the stored values: the five largest week-on-week moves among followed national prices (1% or more), alerts of the last 7 days, and any projection that names a direction. Always shown on Peringatan; posted to the chat channel on Mondays after the collection, once.
 
 **Signal.** A projection becomes a signal (low confidence, labelled a projection) only when it names a direction.
+
+## BPS connection
+
+Off until `BPS_API_KEY` is set in the site's environment; then it runs with the daily collection, each list when it is missing and again on Mondays (a few dozen requests a week). Shown on Ekonomi under "Statistik resmi BPS" with the attribution line BPS requires.
+
+- **Not yet tried with a real key.** It was written from BPS's published API description (read 23 December 2026) and tested against the examples in it; the first live collection is the real test. Failures appear in the collection log on Sumber data and affect nothing else.
+- **Terms that matter (read 23 December 2026):** the key is secret and travels in the address, so no address is logged or shown; business use needs BPS's approval (the owner registered the application as Business/Commercial and is asking dataweb@bps.go.id for written confirmation); screens carry "Layanan ini menggunakan API Badan Pusat Statistik (BPS)."; requests must stay light.
+- **Chain:** indicators; subjects matching Perikanan or Peternakan; the tables of each subject; then the numbers of tables whose title starts with "Produksi". A later step appears once the one before it is stored.
+- BPS's description lists no period for an indicator; the screen shows one when BPS sends it and says so when it does not.

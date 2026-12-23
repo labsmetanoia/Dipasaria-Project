@@ -75,7 +75,8 @@ To make random values: a password manager's generator (64 characters, letters an
 
 Optional, when you are ready for each (explained in `.env.example`): `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`,
 `ALERT_WEBHOOK_URL`, `MIDTRANS_SERVER_KEY`, `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`, `VAPID_PUBLIC_KEY`,
-`VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`, `ANTHROPIC_API_KEY`, `GOOGLE_SITE_VERIFICATION`.
+`VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`, `ANTHROPIC_API_KEY`, `GOOGLE_SITE_VERIFICATION`, `BPS_API_KEY` (secret; official
+statistics on the market-intelligence desk, see `docs/market-intelligence.md`) and `COMTRADE_API_KEY`.
 
 After adding or changing variables, start a new deploy: settings reach the site only with a new deploy. In the
 classic view: **Deploys → Trigger deploy → Deploy project**. Netlify's newer **Manage** view has no such button

@@ -220,7 +220,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     check(run1.ok() && rep.remaining === 0 && rep.done.length >= 14 && rep.done.every((d) => d.status === "ok"), `intel collection job runs every task (${rep.done && rep.done.length} tasks)`);
     check((await a.request.get(BASE + "/api/cron/intel")).status() === 401, "intel collection job refuses calls without the secret");
     await a.goto(BASE + "/admin/intel", { waitUntil: "networkidle" });
-    check((await a.locator("[data-source]").count()) === 5 && (await a.getByText("Berjalan").count()) === 5, "intel: five official sources shown as running");
+    check((await a.locator("[data-source]").count()) === 6 && (await a.getByText("Berjalan").count()) === 5 && (await a.locator('[data-source="bps"]').getByText("Belum diambil").count()) === 1, "intel: five official sources shown as running, and BPS as not collected while it has no key");
     check((await a.getByText(/Sinyal hari ini \(\d+\)/).count()) === 1 && (await a.getByText("Kenapa beberapa sinyal belum muncul").count()) === 1, "intel: signals listed, and the page says which ones still wait for history");
     await a.goto(BASE + "/admin/intel/harga?produk=p_ayam_segar", { waitUntil: "networkidle" });
     check((await a.locator('svg[aria-label="Grafik harga per tingkat pasar"] polyline').count()) >= 3 && (await a.getByText("Statistik resmi").count()) >= 3, "intel prices: chicken has several price levels on the chart, each labelled an official statistic");
@@ -237,7 +237,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     await a.goto(BASE + "/admin/intel/peta", { waitUntil: "networkidle" });
     check((await a.locator(".leaflet-container").count()) === 1 && (await a.locator("[data-port-prices] li").count()) >= 3, "intel map: ports on the map and the port price list for the chosen species");
     await a.goto(BASE + "/admin/intel/sumber", { waitUntil: "networkidle" });
-    check((await a.locator("[data-fetch-log] tbody tr").count()) >= 14 && (await a.locator("[data-source-row]").count()) === 6, "intel sources: six sources and today's collection log");
+    check((await a.locator("[data-fetch-log] tbody tr").count()) >= 14 && (await a.locator("[data-source-row]").count()) === 7, "intel sources: seven sources and today's collection log");
     const row = a.locator('[data-link-row="p_kakap"]');
     const suggested = await row.getByText("Saran otomatis").count();
     if (suggested) { await row.getByRole("button", { name: "Simpan saran" }).click(); await a.waitForTimeout(1000); await a.reload({ waitUntil: "networkidle" }); }
@@ -282,6 +282,7 @@ const check = (cond, msg) => { if (!cond) { fails.push(msg); console.log("FAIL:"
     check((await a.locator("[data-food-prices] tbody tr").count()) === 10 && (await a.locator("[data-food-prices]").getByText("Perkiraan").count()) === 1 && (await a.locator("[data-food-prices]").getByText("bukan angka inflasi resmi", { exact: false }).count()) === 1, "intel economy: ten strategic foods with their changes, and the summary labelled an estimate");
     check((await a.locator("[data-reference-prices] tbody tr").count()) === 3 && (await a.locator("[data-reference-prices]").getByText("Peraturan Badan Pangan Nasional No. 6 Tahun 2024").count()) >= 3 && (await a.locator("[data-reference-prices] tbody").getByText(/Rp\d/).count()) >= 6, "intel economy: three reference prices next to today's market price, each with its regulation");
     check((await a.locator("[data-trade] table").count()) === 2 && (await a.locator("[data-trade]").getByText("HS 0306").count()) === 2 && (await a.locator("[data-trade] thead").first().getByText("2024").count()) === 1 && (await a.locator("[data-trade]").getByText("UN Comtrade", { exact: false }).count()) >= 1, "intel economy: exports and imports by HS code per year, with the source");
+    check((await a.locator("[data-bps-off]").getByText("Belum aktif: kunci BPS belum dipasang", { exact: false }).count()) === 1 && (await a.locator("[data-bps] table").count()) === 0, "intel economy: the BPS section says it is off until its key is set, and shows no numbers");
     await a.getByRole("button", { name: "Tambah harga acuan" }).click();
     await a.getByLabel("Nama harga acuan").fill("Kembung, batas uji");
     await a.getByLabel("Jenis").selectOption("ceiling");

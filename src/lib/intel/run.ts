@@ -9,6 +9,7 @@ import { effectiveLinks } from "./links";
 import { pippSpecies } from "./view";
 import { fetchSst, parseSst } from "./oisst";
 import { fetchTrade, parseTrade } from "./comtrade";
+import { bpsKey, catalogueLayer, fetchIndicators, fetchSubjects, fetchTable, fetchVariables, pickVariables, tablesLayer, type BpsCatalogue, type BpsTable } from "./bps";
 import { fetchPihps, fetchPihpsFood, fetchPihpsMonthly, parsePihps, parsePihpsFood, parsePihpsMonthly, PIHPS_COMMODITIES, PIHPS_FOODS, PIHPS_LEVELS } from "./pihps";
 import { parseArrivals, parseNational, parsePortPlaces, parsePorts, parseVolume, pipp } from "./pipp";
 import { fetchSp2kp, parseSp2kp, SP2KP_VARIANTS } from "./sp2kp";
@@ -84,6 +85,39 @@ export async function intelTasks(repo: Repo, today: string): Promise<IntelTask[]
       if (year === y - 1 ? monday || !has(y - 2) : !has(year)) tasks.push({ key: `comtrade:${year}`, source_id: "comtrade", timeoutMs: 8500, run: async () => repo.upsertIntelTrade(parseTrade(await fetchTrade(String(year)), now())) });
     }
   }
+  // BPS (official statistics): only once a key is set. Each list is asked for when it is missing and again on
+  // Mondays, a few calls per task, so the whole week costs BPS a few dozen requests. The chain is subjects → the
+  // tables of each subject → the numbers of each chosen table; a later link appears once the one before it is stored.
+  if (bpsKey()) {
+    const [ind, cat, tabs] = await Promise.all(["bps-indicators", "bps-catalogue", "bps-tables"].map((id) => repo.getIntelLayer(id).catch(() => null)));
+    const catalogue = (cat?.data ?? null) as BpsCatalogue | null;
+    const tables = ((tabs?.data as { tables?: BpsTable[] } | undefined)?.tables ?? []);
+    if (monday || !ind) tasks.push({ key: "bps:indicators", source_id: "bps", timeoutMs: 8500, run: async () => { const l = await fetchIndicators(today, now()); await repo.putIntelLayer(l); return l.data.items.length; } });
+    if (monday || !catalogue) tasks.push({ key: "bps:subjects", source_id: "bps", timeoutMs: 8500, run: async () => {
+      const subjects = (await fetchSubjects()).slice(0, 3);
+      const keep = new Set(subjects.map((s) => s.sub_id));
+      const variables = (catalogue?.variables ?? []).filter((v) => keep.has(v.sub_id));
+      await repo.putIntelLayer(catalogueLayer({ subjects, variables, checked: (catalogue?.checked ?? []).filter((id) => keep.has(id)), picked: pickVariables(variables) }, today, now()));
+      return subjects.length;
+    } });
+    for (const s of catalogue?.subjects ?? []) {
+      if (monday || !catalogue!.checked.includes(s.sub_id)) tasks.push({ key: `bps:vars:${s.sub_id}`, source_id: "bps", timeoutMs: 8500, run: async () => {
+        const found = await fetchVariables(s.sub_id);
+        const cur = ((await repo.getIntelLayer("bps-catalogue"))?.data ?? catalogue) as BpsCatalogue;
+        const variables = [...new Map([...cur.variables.filter((v) => v.sub_id !== s.sub_id), ...found].map((v) => [v.var_id, v])).values()];
+        await repo.putIntelLayer(catalogueLayer({ ...cur, variables, checked: [...new Set([...cur.checked, s.sub_id])], picked: pickVariables(variables) }, today, now()));
+        return found.length;
+      } });
+    }
+    for (const id of (catalogue?.picked ?? []).slice(0, 8)) {
+      if (monday || !tables.some((t) => t.var_id === id)) tasks.push({ key: `bps:table:${id}`, source_id: "bps", timeoutMs: 8500, run: async () => {
+        const t = await fetchTable(id, now());
+        const cur = (((await repo.getIntelLayer("bps-tables"))?.data as { tables?: BpsTable[] } | undefined)?.tables ?? []);
+        await repo.putIntelLayer(tablesLayer({ tables: [...cur.filter((x) => x.var_id !== id), t] }, today, now()));
+        return t.rows.length;
+      } });
+    }
+  }
   for (const v of SP2KP_VARIANTS) {
     tasks.push({ key: `sp2kp:${v.key}`, source_id: "sp2kp", run: async () => save(repo, parseSp2kp(await fetchSp2kp(v.key, await windowStart(repo, "sp2kp", v.key, "consumer", today), today), v, now())) });
   }
@@ -96,9 +130,10 @@ export async function runIntel(repo: Repo, opts: { budgetMs?: number; force?: bo
   const today = nowJakarta().date;
   const report: RunReport = { date: today, done: [], remaining: 0 };
   const ran = new Set<string>();
-  // Two passes: the per-port tasks only exist once the species list has been collected, so the list is built again
-  // after a pass that did any work.
-  for (let pass = 0; pass < 2; pass++) {
+  // Several passes: some tasks only exist once an earlier one has stored its result (per-port prices need the species
+  // list; a BPS table needs the list of tables, which needs the list of subjects), so the list is built again after
+  // a pass that did any work.
+  for (let pass = 0; pass < 4; pass++) {
     const tasks = await intelTasks(repo, today);
     const log = await repo.listIntelFetches(today);
     const todays = new Map(log.filter((f) => f.run_date === today).map((f) => [f.task, f]));
