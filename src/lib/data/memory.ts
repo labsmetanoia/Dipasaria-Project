@@ -2,6 +2,12 @@
 // It applies the same business rules as the SQL functions, via src/lib/pricing.ts.
 
 import type {
+  IntelAlertRule,
+  IntelAlertEvent,
+  IntelTradeRow,
+  IntelReference,
+  IntelLayer,
+  IntelSupplier,
   IntelSeries,
   IntelObservation,
   IntelPlace,
@@ -304,10 +310,17 @@ declare global {
   var __dipasariaStore: Store | undefined;
 }
 
-type IntelStore = { series: Map<string, IntelSeries>; obs: Map<string, IntelObservation>; places: Map<string, IntelPlace>; links: IntelLink[]; fetches: Map<string, IntelFetch> };
+const BAPANAS_6_2024 = { regulation: "Peraturan Badan Pangan Nasional No. 6 Tahun 2024", source_url: "https://peraturan.bpk.go.id/Details/306587/peraturan-bapanas-no-6-tahun-2024", valid_from: "2024-06-20", unit: "Rp/kg", source_id: "pihps", updated_at: "2026-12-23T00:00:00.000Z" };
+/** The same three rows migration 029 adds. */
+const seedReferences = (): IntelReference[] => [
+  { ...BAPANAS_6_2024, id: "ref_telur_produsen", name: "Telur ayam ras, harga acuan pembelian di produsen", kind: "floor", value: 26500, commodity_key: "com_10", level: "producer", note: "" },
+  { ...BAPANAS_6_2024, id: "ref_telur_konsumen", name: "Telur ayam ras, harga acuan penjualan di konsumen", kind: "ceiling", value: 30000, commodity_key: "com_10", level: "retail_traditional", note: "" },
+  { ...BAPANAS_6_2024, id: "ref_ayam_konsumen", name: "Daging ayam ras, harga acuan penjualan di konsumen", kind: "ceiling", value: 40000, commodity_key: "com_7", level: "retail_traditional", note: "" },
+];
+type IntelStore = { series: Map<string, IntelSeries>; obs: Map<string, IntelObservation>; places: Map<string, IntelPlace>; links: IntelLink[]; fetches: Map<string, IntelFetch>; layers: Map<string, IntelLayer>; suppliers: IntelSupplier[]; trade: Map<string, IntelTradeRow>; refs: IntelReference[]; alertRules: IntelAlertRule[]; alertEvents: IntelAlertEvent[] };
 function intel(): IntelStore {
   const g2 = globalThis as typeof globalThis & { __dpIntel?: IntelStore };
-  g2.__dpIntel ??= { series: new Map(), obs: new Map(), places: new Map(), links: [], fetches: new Map() };
+  g2.__dpIntel ??= { series: new Map(), obs: new Map(), places: new Map(), links: [], fetches: new Map(), layers: new Map(), suppliers: [], trade: new Map(), refs: seedReferences(), alertRules: [], alertEvents: [] };
   return g2.__dpIntel;
 }
 
@@ -1481,6 +1494,103 @@ export const memoryRepo: Repo = {
   },
   async listIntelFetches(fromDate) {
     return clone([...intel().fetches.values()].filter((f) => f.run_date >= fromDate).sort((a, b) => b.at.localeCompare(a.at)));
+  },
+  async getIntelLayer(id) {
+    const l = intel().layers.get(id);
+    return l ? clone(l) : null;
+  },
+  async putIntelLayer(layer) {
+    intel().layers.set(layer.id, clone(layer));
+  },
+  async listIntelSuppliers() {
+    return clone(intel().suppliers).sort((a, b) => a.name.localeCompare(b.name, "id"));
+  },
+  async saveIntelSupplier(s) {
+    const st = intel();
+    const key = s.name.trim().toLowerCase();
+    if (st.suppliers.some((x) => x.name.trim().toLowerCase() === key && x.id !== s.id)) return fail("Pemasok dengan nama itu sudah ada di direktori.");
+    const now = new Date().toISOString();
+    if (s.id) {
+      const cur = st.suppliers.find((x) => x.id === s.id);
+      if (!cur) return fail("Pemasok tidak ditemukan.");
+      Object.assign(cur, s, { updated_at: now });
+      return ok(clone(cur));
+    }
+    const row: IntelSupplier = { ...s, id: newId("sup"), created_at: now, updated_at: now };
+    st.suppliers.push(row);
+    return ok(clone(row));
+  },
+  async deleteIntelSupplier(id) {
+    const st = intel();
+    const n = st.suppliers.length;
+    st.suppliers = st.suppliers.filter((x) => x.id !== id);
+    return st.suppliers.length < n ? ok(null) : fail("Pemasok tidak ditemukan.");
+  },
+  async listIntelTrade() {
+    return clone([...intel().trade.values()]);
+  },
+  async upsertIntelTrade(rows) {
+    for (const r of rows) intel().trade.set(`${r.period}|${r.flow}|${r.hs}|${r.partner_code}`, clone(r));
+    return rows.length;
+  },
+  async listIntelReferences() {
+    return clone(intel().refs).sort((a, b) => a.name.localeCompare(b.name, "id"));
+  },
+  async saveIntelReference(r) {
+    const st = intel();
+    const now = new Date().toISOString();
+    if (r.id) {
+      const cur = st.refs.find((x) => x.id === r.id);
+      if (!cur) return fail("Harga acuan tidak ditemukan.");
+      Object.assign(cur, r, { updated_at: now });
+      return ok(clone(cur));
+    }
+    const row: IntelReference = { ...r, id: newId("ref"), updated_at: now };
+    st.refs.push(row);
+    return ok(clone(row));
+  },
+  async deleteIntelReference(id) {
+    const st = intel();
+    const n = st.refs.length;
+    st.refs = st.refs.filter((x) => x.id !== id);
+    return st.refs.length < n ? ok(null) : fail("Harga acuan tidak ditemukan.");
+  },
+  async listIntelAlertRules() {
+    return clone(intel().alertRules).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  },
+  async saveIntelAlertRule(r) {
+    const st = intel();
+    if (!st.series.has(r.series_id)) return fail("Deret harga tidak ditemukan.");
+    const row: IntelAlertRule = { ...r, id: newId("alr"), active: true, armed: true, last_fired_on: null, created_at: new Date().toISOString() };
+    st.alertRules.push(row);
+    return ok(clone(row));
+  },
+  async updateIntelAlertRule(id, patch) {
+    const cur = intel().alertRules.find((x) => x.id === id);
+    if (!cur) return fail("Peringatan tidak ditemukan.");
+    Object.assign(cur, patch);
+    return ok(null);
+  },
+  async deleteIntelAlertRule(id) {
+    const st = intel();
+    const n = st.alertRules.length;
+    st.alertRules = st.alertRules.filter((x) => x.id !== id);
+    for (const e of st.alertEvents) if (e.rule_id === id) e.rule_id = null;
+    return st.alertRules.length < n ? ok(null) : fail("Peringatan tidak ditemukan.");
+  },
+  async addIntelAlertEvents(rows) {
+    const st = intel();
+    const added: IntelAlertEvent[] = [];
+    for (const r of rows) {
+      if (r.rule_id && st.alertEvents.some((e) => e.rule_id === r.rule_id && e.fired_on === r.fired_on)) continue;
+      const row: IntelAlertEvent = { ...r, id: newId("ale"), created_at: new Date().toISOString() };
+      st.alertEvents.push(row);
+      added.push(clone(row));
+    }
+    return added;
+  },
+  async listIntelAlertEvents(fromDate) {
+    return clone(intel().alertEvents.filter((e) => e.fired_on >= fromDate)).sort((a, b) => b.fired_on.localeCompare(a.fired_on) || b.created_at.localeCompare(a.created_at));
   },
   async listOrdersAutoCancelled(hours) {
     const now = Date.now(), since = now - hours * 3600_000;

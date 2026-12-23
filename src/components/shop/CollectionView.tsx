@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { Category, Product, Segment, StorageClass } from "@/lib/types";

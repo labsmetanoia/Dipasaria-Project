@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ArrowRight } from "lucide-react";
 import { ImageSlot, Sisik } from "./Decor";
 import { nobreak } from "@/lib/format";

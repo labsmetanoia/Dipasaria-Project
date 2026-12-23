@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { KeyRound, Loader2 } from "lucide-react";
 import { businessLoginAction } from "@/actions/shop";
 import { Field } from "@/components/ui";

@@ -1,11 +1,17 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { usePathname } from "next/navigation";
 
 const TABS = [
   { href: "/admin/intel", label: "Sinyal" },
   { href: "/admin/intel/harga", label: "Harga" },
-  { href: "/admin/intel/peta", label: "Peta pelabuhan" },
+  { href: "/admin/intel/musim", label: "Musim" },
+  { href: "/admin/intel/peta", label: "Peta" },
+  { href: "/admin/intel/pemasok", label: "Pemasok" },
+  { href: "/admin/intel/proyeksi", label: "Proyeksi" },
+  { href: "/admin/intel/peringatan", label: "Peringatan" },
+  { href: "/admin/intel/ekonomi", label: "Ekonomi" },
+  { href: "/admin/intel/data", label: "Data" },
   { href: "/admin/intel/sumber", label: "Sumber data" },
 ];
 

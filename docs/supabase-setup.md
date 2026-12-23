@@ -107,6 +107,11 @@ two variables.)
   **Run** once. It only adds five tables (`intel_*`) and one settings column, with their access rules, in one
   transaction, and ends with a check row (5, 5, 1, 5). It is the same as `supabase/migrations/027_market_intel.sql`
   plus the access rules that `schema.sql` would add. Safe to run more than once. See `docs/market-intelligence.md`.
+  Then, for phase 2 (supplier directory, sea-temperature layer, vessel arrivals), paste
+  `supabase/upgrade-2026-12-intel-2.sql` the same way; its check row reads 2, 2, 2, true.
+  For phase 3 (reference prices, trade by HS code), paste `supabase/upgrade-2026-12-intel-3.sql`; its check row reads
+  2, 2, 2, 3 on a first run.
+  For phase 4 (price alerts), paste `supabase/upgrade-2026-12-intel-4.sql`; its check row reads 2, 2, 2, true.
 - **Pilot scope:** `supabase/pilot-scope.sql` narrows the shop to an invite-only pilot. It keeps one area, one kitchen
   window and one household window, closes Sundays and keeps about 25 products. Read it and adjust the product list
   first. It switches things off without deleting anything, and its last lines undo it. See

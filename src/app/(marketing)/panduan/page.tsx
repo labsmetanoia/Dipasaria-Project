@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ArrowRight } from "lucide-react";
 import { guides } from "@/lib/content/guides";
 import { getT } from "@/lib/i18n/server";

@@ -546,7 +546,7 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
     const ports = P.parsePorts(fx("pipp-port-monthly-10373"), { key: "10373", name: "Kakap merah", latin: "Lutjanus spp" }, "Bulanan", "2026-12-22", now);
     check(ports.series.length === 17 && ports.series.every((x) => x.region_kind === "port" && x.cadence === "monthly") && ports.obs.every((o) => o.as_of === "2026-12-01"), "PIPP per port: 17 ports reported kakap merah this month, filed under the month");
     const places = P.parsePortPlaces(fx("pipp-ports"), now);
-    check(places.length === 8 && places.every((p) => p.lat > -15 && p.lat < 10 && p.lng > 90 && p.lng < 145 && p.kind === "port"), "PIPP ports become map places with coordinates inside Indonesia");
+    check(places.length === 25 && places.every((p) => p.lat > -15 && p.lat < 10 && p.lng > 90 && p.lng < 145 && p.kind === "port"), "PIPP ports become map places with coordinates inside Indonesia");
     const vol = P.parseVolume(fx("pipp-volume"), "2026-12-22", now);
     check(vol.series.length === 2 && vol.obs.every((o) => o.as_of <= "2026-12-22" && o.value > 0) && vol.obs.some((o) => o.as_of === "2025-01-01"), "PIPP landing volume and value: two monthly series, no future months");
     const pihps = H.parsePihps(fx("pihps-com7-producer"), H.PIHPS_COMMODITIES[0], "producer", now);
@@ -606,6 +606,145 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
     check(run({ demand: [...dem(1, 6, 5), ...dem(30, 6, 3)] }).signals.some((x) => x.kind === "demand" && x.tone === "opportunity" && x.title.includes("naik 67%")), "demand up 67% over four weeks (6 orders) is shown, from internal records");
     check(!run({ demand: [...dem(1, 3, 5), ...dem(30, 6, 3)] }).signals.some((x) => x.kind === "demand"), "fewer than 5 orders: no demand signal");
 
+    // phase 2: vessel arrivals, sea temperature, monthly history, seasonal helpers, supplier directory
+    const arr = P.parseArrivals(fx("pipp-arrivals"), "2026-12-22", now);
+    check(arr.series.length === 1 && arr.series[0].level === "vessel_arrivals" && arr.obs.length === 24 && arr.obs.find((o) => o.as_of === "2025-01-01").value === 12569, "PIPP vessel arrivals: 24 months, 12,569 arrivals in January 2025");
+    check(P.parseArrivals(fx("pipp-arrivals"), "2026-06-15", now).obs.every((o) => o.as_of <= "2026-06-15"), "months after today are not saved");
+    const O = await jiti.import("../src/lib/intel/oisst.ts");
+    const sst = O.parseSst(fx("oisst-grid"), now);
+    check(sst.id === "sst" && /^\d{4}-\d{2}-\d{2}$/.test(sst.as_of) && sst.data.points.length > 150 && sst.data.points.length < 240 && sst.data.points.every((p) => p.sst > 20 && p.sst < 35 && p.lat >= -12 && p.lat <= 8), `sea temperature grid: ${sst.data.points.length} sea cells, land cells dropped`);
+    let sstThrew = false; try { O.parseSst({ table: { columnNames: ["time"], rows: [] } }, now); } catch (e) { sstThrew = e instanceof IntelFetchError; }
+    check(sstThrew, "a sea temperature response without the temperature column is refused");
+    const pm = H.parsePihpsMonthly(fx("pihps-monthly"), "producer", "2026-12-22", now);
+    check(pm.series.length === 2 && pm.series.every((x) => x.cadence === "monthly" && x.region_kind === "national") && pm.obs.some((o) => o.series_id === pm.series[0].id && o.as_of === "2025-01-01" && o.value === 28500) && pm.obs.length === 72, "PIHPS monthly: 36 months each for chicken and eggs, one series per commodity (not per category)");
+    const SE = await jiti.import("../src/lib/intel/season.ts");
+    const tbl = SE.byMonth([{ as_of: "2025-01-01", value: 10 }, { as_of: "2025-03-01", value: 30 }, { as_of: "2026-01-01", value: 12 }]);
+    check(tbl[2025][0] === 10 && tbl[2025][1] === null && tbl[2025][2] === 30 && tbl[2026][0] === 12, "values are laid out by calendar month per year");
+    const mm = SE.monthlyMean([...Array.from({ length: 12 }, (_, i) => ({ as_of: `2026-11-${String(i + 1).padStart(2, "0")}`, value: 100 + i })), { as_of: "2026-12-01", value: 500 }]);
+    check(mm.length === 1 && mm[0].as_of === "2026-11-01" && mm[0].value === 106, "a monthly mean needs at least 10 daily values (a single day does not make a month)");
+    check(SE.impliedPrice([{ as_of: "2026-01-01", value: 1000 }, { as_of: "2026-02-01", value: 0 }], [{ as_of: "2026-01-01", value: 25000000 }, { as_of: "2026-02-01", value: 5 }])[0].value === 25000 && SE.impliedPrice([{ as_of: "2026-02-01", value: 0 }], [{ as_of: "2026-02-01", value: 5 }]).length === 0, "implied landing price = value / volume, skipping months without volume");
+    const full = { 2026: [5, 4, 3, 2, 1, 2, 3, 4, 5, 6, 7, 0.5] };
+    const ex = SE.extremes(full, 2026, { year: 2026, month: 11 });
+    check(ex.low.month === 4 && ex.high.month === 10 && SE.extremes({ 2026: [1, 2, null, null, null, null, null, null, null, null, null, null] }, 2026) === null, "lowest and highest month leave out the running month, and need at least 6 months");
+
+    const SU = await jiti.import("../src/lib/intel/suppliers.ts");
+    const bad = (i) => { const r = SU.cleanSupplier({ name: "UD Laut Jaya", kind: "nelayan", status: "prospect", ...i }); return r.ok ? null : r.error; };
+    check(bad({ name: "A" }) && bad({ kind: "x" }) && bad({ status: "x" }) && bad({ lat: "-6.1" }) && bad({ lat: "-6.1", lng: "20" }) && bad({ phone: "abc" }) && bad({}) === null, "supplier form: name, kind, status, both coordinates inside Indonesia, and a plausible phone are checked");
+    const cs = SU.cleanSupplier({ name: "  UD Laut Jaya ", kind: "nelayan", status: "active", lat: "-6,105", lng: "106.803", website: "lautjaya.co.id", phone: "0812 3456 789" });
+    check(cs.ok && cs.data.name === "UD Laut Jaya" && cs.data.lat === -6.105 && cs.data.website === "https://lautjaya.co.id" && cs.data.origin === "manual", "supplier form: trims, accepts a decimal comma and adds https to a site");
+    const mk = (d, sup, pid, qty, cost, unit = "kg") => ({ id: "x", delivery_date: d, product_id: pid, kind: "purchase", qty, unit, total_cost: cost, supplier: sup, note: "", created_at: now });
+    const st = SU.supplierStats([mk("2026-12-01", "UD Laut Jaya", "p_kakap", 10, 800000), mk("2026-12-10", "ud laut jaya ", "p_kakap", 10, 900000), mk("2026-12-11", "Pak Ali", "p_telur", 5, 100000, "tray")], [{ id: "d", supplier: "UD Laut Jaya", kind: "halal", number: "", valid_until: "2026-11-30", file_path: "", file_name: "", mime: "application/pdf", created_at: now }], "2026-12-22");
+    const lj = st.get("ud laut jaya");
+    check(lj.purchases === 2 && lj.kg === 20 && lj.last === "2026-12-10" && lj.products[0].avg === 85000 && lj.docs[0].expired === true && st.get("pak ali").kg === 0, "supplier records: purchases are matched by name regardless of case, average cost per kg, expired certificate flagged");
+    check(JSON.stringify(SU.missingSuppliers([{ name: "UD LAUT JAYA" }], st, ["UD Laut Jaya", "Pak Ali", "pak ali", ""]).map((m) => m.name)) === '["Pak Ali"]', "names used in purchases but missing from the directory are suggested once");
+    const s1 = await repo.saveIntelSupplier(cs.data);
+    const dup = await repo.saveIntelSupplier({ ...cs.data, name: "ud laut jaya" });
+    const upd = await repo.saveIntelSupplier({ ...cs.data, id: s1.data.id, status: "trial" });
+    check(s1.ok && !dup.ok && upd.ok && upd.data.status === "trial" && (await repo.listIntelSuppliers()).length === 1 && (await repo.deleteIntelSupplier(s1.data.id)).ok && (await repo.listIntelSuppliers()).length === 0, "directory: add, refuse a duplicate name, change, delete");
+
+    // phase 3: strategic foods, trade by HS code, reference prices, CSV
+    const food = H.parsePihpsFood(fx("pihps-food"), "2026-12-22", now);
+    const beras = food.series.find((x) => x.commodity_key === "cat_1");
+    const berasObs = food.obs.filter((o) => o.series_id === beras.id);
+    check(food.series.length === 10 && beras.name === "Beras" && beras.cadence === "monthly" && beras.level === "retail_traditional" && berasObs.length === 36 && berasObs.find((o) => o.as_of === "2026-11-01").value === 16500 && berasObs.find((o) => o.as_of === "2025-12-01").value === 15750, "PIHPS foods: ten strategic foods, 36 months each (rice Rp16,500 in November 2026)");
+    let foodBad = false; try { H.parsePihpsFood({ data: [{ level: 1, name: "Beras", "Nov 2026": "16,500" }] }, "2026-12-22", now); } catch (e) { foodBad = e instanceof IntelFetchError; }
+    check(foodBad, "PIHPS foods: an answer with most foods missing is refused, not half-saved");
+    const EC = await jiti.import("../src/lib/intel/economy.ts");
+    const ft = EC.foodTable(food.series, food.obs, "2026-12-22");
+    const fr = ft.rows.find((r) => r.key === "cat_1");
+    const at = (d) => berasObs.find((o) => o.as_of === d).value;
+    check(ft.month === "2026-11-01" && fr.value === 16500 && fr.running === 16600 && Math.abs(fr.mom - (16500 / at("2026-10-01") - 1)) < 1e-9 && Math.abs(fr.yoy - (16500 / at("2025-11-01") - 1)) < 1e-9 && ft.compared === 10 && ft.rose === ft.rows.filter((r) => r.yoy > 0).length && (() => { const y = ft.rows.map((r) => r.yoy).sort((a, b) => a - b); return Math.abs(ft.medianYoy - (y[4] + y[5]) / 2) < 1e-9 && ft.medianYoy < ft.rows.reduce((a, r) => a + r.yoy, 0) / 10; })(), "food table: the latest complete month, its change on the month and on the year, the running month kept apart, and a median that chillies do not dominate");
+    check(EC.foodTable(food.series.slice(0, 3), food.obs, "2026-12-22").medianYoy === null, "the median change is not shown for fewer than five foods");
+    const CT = await jiti.import("../src/lib/intel/comtrade.ts");
+    const tr = CT.parseTrade(fx("comtrade"), now);
+    const shrimp24 = tr.find((r) => r.period === "2024" && r.flow === "X" && r.hs === "0306");
+    check(tr.length === 48 && shrimp24.value_usd === 1367772722 && shrimp24.net_kg === 169478803 && shrimp24.partner === "Dunia" && tr.find((r) => r.period === "2024" && r.hs === "03" && r.flow === "X").net_kg === null, "Comtrade: 16 rows a year for three years; crustacean exports 2024 = US$1.37 billion, 169 thousand tonnes; a zero weight is kept as unknown");
+    check(CT.parseTrade({ data: [{ ...fx("comtrade").data[0], reporterCode: 458 }, { ...fx("comtrade").data[0], cmdCode: "9999" }, { ...fx("comtrade").data[0], primaryValue: null }] }, now).length === 0, "Comtrade: another country, an unknown code or a missing value is dropped");
+    let ctBad = false; try { CT.parseTrade({ statusCode: 429, message: "Rate limit is exceeded." }, now); } catch (e) { ctBad = e instanceof IntelFetchError; }
+    check(ctBad, "Comtrade: a rate-limit answer is an error, not an empty year");
+    const tt = EC.tradeTable(tr);
+    const tl = tt.find((l) => l.hs === "0306" && l.flow === "X");
+    check(tt.length === 16 && tl.years.map((y) => y.period).join() === "2023,2024,2025" && Math.abs(tl.yoy - (tl.years[2].value_usd / 1367772722 - 1)) < 1e-9 && tl.yoy > 0.1 && tl.yoy < 0.12 && Math.abs(tl.years[1].unit - 1367772722 / 169478803) < 1e-9 && tt.find((l) => l.hs === "03" && l.flow === "X").years[1].unit === null, "trade table: years in order, change of the latest year, US$ per kg only where a weight exists");
+    check(EC.tradeTable(tr.filter((r) => r.period !== "2024")).every((l) => l.yoy === null && l.years.length === 2), "no year-on-year change across a gap in the years");
+    const refs = await repo.listIntelReferences();
+    const eggFloor = refs.find((r) => r.id === "ref_telur_produsen");
+    check(refs.length === 3 && eggFloor.value === 26500 && eggFloor.kind === "floor" && refs.find((r) => r.id === "ref_ayam_konsumen").value === 40000 && refs.every((r) => r.regulation.includes("No. 6 Tahun 2024") && r.source_url.startsWith("https://")), "three reference prices from Perbadan 6/2024 come pre-filled, each with its regulation and link");
+    const rt = EC.referenceTable(refs, (r) => (r.id === "ref_telur_produsen" ? { value: 23850, as_of: "2026-12-22" } : r.id === "ref_ayam_konsumen" ? { value: 39850, as_of: "2026-12-22" } : null));
+    check(rt.find((x) => x.ref.id === "ref_telur_produsen").breach && Math.abs(rt.find((x) => x.ref.id === "ref_telur_produsen").gap + 0.1) < 1e-9 && !rt.find((x) => x.ref.id === "ref_ayam_konsumen").breach && rt.find((x) => x.ref.id === "ref_telur_konsumen").market === null && EC.referenceTable(refs, () => ({ value: 20000, as_of: "2026-12-01", stale: true })).every((x) => x.market === 20000 && x.stale && x.gap === null && !x.breach), "reference table: a producer price under its floor is a breach, a consumer price under its ceiling is not; no market price or an out-of-date one gets no verdict");
+    const eggSeries = S({ source_id: "pihps", commodity_key: "com_10", name: "Telur ayam ras", level: "producer" });
+    const refRun = (v, d = today) => G.computeSignals({ ...base, series: [eggSeries], obs: [{ series_id: eggSeries.id, as_of: d, value: v, fetched_at: now }], references: refs }).signals.filter((x) => x.kind === "reference");
+    const below = refRun(23850);
+    check(below.length === 1 && below[0].tone === "opportunity" && below[0].title.includes("di bawah harga acuan") && below[0].values.length === 2 && below[0].values[1].value === 26500 && below[0].values[1].url.startsWith("https://peraturan"), "eggs 10% under the producer reference price: a buying signal that shows both numbers and the regulation");
+    check(refRun(26000).length === 0 && refRun(27500).length === 0 && refRun(23850, addDays(today, -6)).length === 0, "within 3% of the reference, above a floor, or stale: no reference signal");
+    const eggRetail = S({ source_id: "pihps", commodity_key: "com_10", name: "Telur ayam ras", level: "retail_traditional" });
+    const above = G.computeSignals({ ...base, series: [eggRetail], obs: [{ series_id: eggRetail.id, as_of: today, value: 31500, fetched_at: now }], references: refs }).signals.filter((x) => x.kind === "reference");
+    check(above.length === 1 && above[0].tone === "warning" && above[0].title.includes("di atas harga acuan"), "eggs 5% over the consumer reference price: a warning");
+    const nr = await repo.saveIntelReference({ name: "Uji", kind: "ceiling", value: 50000, unit: "Rp/kg", source_id: "sp2kp", commodity_key: "30", level: "consumer", regulation: "", source_url: "", valid_from: null, note: "" });
+    check(nr.ok && (await repo.saveIntelReference({ ...nr.data, value: 52000 })).data.value === 52000 && (await repo.listIntelReferences()).length === 4 && (await repo.deleteIntelReference(nr.data.id)).ok && !(await repo.deleteIntelReference(nr.data.id)).ok && (await repo.listIntelReferences()).length === 3, "reference prices: add, change, delete");
+    check(EC.csvCell("=SUM(A1)") === "'=SUM(A1)" && EC.csvCell("+62812") === "'+62812" && EC.csvCell(-5) === "-5" && EC.csvCell('PT "Laut", Jaya') === '"PT ""Laut"", Jaya"' && EC.csvCell(null) === "" && EC.csv(["a", "b"], [[1, "x\ny"]]) === 'a,b\r\n1,"x\ny"\r\n', "CSV: text that a spreadsheet would run as a formula is made inert, quotes and line breaks are escaped, numbers stay numbers");
+
+    // phase 4: projections scored on real history, alert rules, weekly summary
+    {
+    const FC = await jiti.import("../src/lib/intel/forecast.ts");
+    const AL = await jiti.import("../src/lib/intel/alerts.ts");
+    const D = { cadence: "daily" };
+    const kem = K.parseSp2kp(fx("sp2kp-30"), K.SP2KP_VARIANTS[0], now).obs;
+    const pk = FC.project(D, kem, "2026-12-22");
+    check(kem.length === 480 && pk.ok && pk.p.last.v === 45118 && pk.p.target === "2026-12-29" && pk.p.tests > 200 && pk.p.low < 45118 && pk.p.high > 45118 && pk.p.error < 0.02 && pk.p.direction === "flat", `projection on two years of real kembung prices: a range around today's price from ${pk.ok && pk.p.tests} held-out trials, and no direction claimed`);
+    check(pk.ok && (pk.p.method === "naive" ? pk.p.skill === 0 && pk.p.value === 45118 : pk.p.skill >= FC.MIN_SKILL), "a method replaces 'the price stays the same' only when it beat it on days it was not chosen on");
+    const yearRows = fx("pihps-year-national");
+    const toObs = (row) => Object.entries(row).filter(([k]) => /^\d\d\/\d\d\/\d{4}$/.test(k)).map(([k, v]) => ({ as_of: `${k.slice(6)}-${k.slice(3, 5)}-${k.slice(0, 2)}`, value: rupiahNumber(v) })).filter((o) => o.value).sort((a, b) => a.as_of.localeCompare(b.as_of));
+    let inside = 0, tried = 0, wrongDir = 0;
+    for (const row of Object.values(yearRows)) {
+      const o = toObs(row);
+      for (let cut = o.length - 60; cut < o.length - 5; cut++) { const r = FC.project(D, o.slice(0, cut + 1), o[cut].as_of); if (!r.ok) continue; tried++; const actual = o[cut + 5].value; if (actual >= r.p.low && actual <= r.p.high) inside++; if (r.p.direction !== "flat" && (r.p.direction === "up") !== (actual > r.p.last.v)) wrongDir++; }
+    }
+    check(tried === 220 && inside / tried >= 0.7 && inside / tried <= 0.95 && wrongDir <= 5, `on a year of real chicken and egg prices the 8-in-10 range held ${inside} of ${tried} times, and a wrong direction was called ${wrongDir} times`);
+    const rnd = (seed) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const synth = (n, step, noise, seed) => { const r = rnd(seed); let v = 40000; return Array.from({ length: n }, (_, i) => { v = v * (1 + step + (r() - 0.5) * noise); return { as_of: addDays("2026-12-22", -(n - 1 - i)), value: Math.round(v) }; }); };
+    const rising = FC.project(D, synth(200, 0.004, 0.002, 7), "2026-12-22");
+    check(rising.ok && rising.p.method !== "naive" && rising.p.skill > 0.5 && rising.p.direction === "up" && rising.p.directionHits / rising.p.directionCalls > 0.9 && rising.p.low > rising.p.last.v, "a price that climbs steadily is projected up, by a method that proved itself on held-out days");
+    const thin = FC.project(D, synth(110, 0.004, 0.002, 7), "2026-12-22");
+    check(thin.ok && thin.p.method !== "naive" && thin.p.low > thin.p.last.v && thin.p.tests < FC.MIN_DIRECTION_TESTS && thin.p.direction === "flat", `the same climb with only ${thin.ok && thin.p.tests} held-out days gets a projection but no direction: too few trials to tell a pattern from one rising stretch`);
+    check([pk, rising, thin, ...Object.values(yearRows).map((row) => FC.project(D, toObs(row), "2026-12-23"))].every((r) => r.ok && r.p.low <= r.p.value && r.p.value <= r.p.high), "a projected value always lies inside its own range");
+    const walks = [11, 12, 13, 14, 15, 16].map((seed) => FC.project(D, synth(200, 0, 0.03, seed), "2026-12-22"));
+    check(walks.every((w) => w.ok) && walks.filter((w) => w.p.direction !== "flat").length === 0, "a price that wanders with no pattern gets a range but never a direction");
+    check(FC.project(D, kem.slice(-40), "2026-12-22").reason === "short" && FC.project(D, kem, "2026-12-30").reason === "stale" && FC.project(D, kem.filter((_, i) => (kem.length - 1 - i) % 5 === 0), "2026-12-22").reason === "gappy" && FC.project({ cadence: "monthly" }, kem, "2026-12-22").reason === "short", "no projection from too little, out-of-date or sparse history");
+    const lbk = FC.lookBack(D, kem, "2026-12-22");
+    check(lbk && lbk.actual === 45118 && lbk.madeOn === "2026-12-15" && lbk.inside === (45118 >= lbk.low * 0.995 && 45118 <= lbk.high * 1.005) && FC.lookBack(D, kem, "2026-12-30") === null && FC.lookBack(D, [...kem.slice(0, -1), { as_of: "2026-12-22", value: Math.round(lbk.high * 1.003) }], "2026-12-22").inside && !FC.lookBack(D, [...kem.slice(0, -1), { as_of: "2026-12-22", value: Math.round(lbk.high * 1.02) }], "2026-12-22").inside, "last week's range is compared with what the price did; a few rupiah past the edge is not called unusual");
+    const rec = FC.nextMonthRecord(berasObs, "2026-12-22");
+    check(rec.steps.length === 2 && rec.steps[0].from === "2024-12" && rec.steps[1].to === "2026-01" && Math.abs(rec.steps[1].change - (at("2026-01-01") / at("2025-12-01") - 1)) < 1e-9 && rec.up + rec.down <= 2, "the month-to-month record lists each earlier year, and nothing for the year still running");
+    const kemSeries = S({ source_id: "sp2kp", commodity_key: "30", name: "Ikan kembung", level: "consumer" });
+    const ck = (rule, o = kem, t = "2026-12-22") => AL.checkRule(rule, kemSeries, o, t);
+    check(ck({ kind: "above", threshold: 45000, window_days: 7 }).condition && !ck({ kind: "above", threshold: 46000, window_days: 7 }).condition && ck({ kind: "below", threshold: 45118, window_days: 7 }).condition && !ck({ kind: "below", threshold: 45000, window_days: 7 }).condition, "alert: a price at or past its limit, on the latest value");
+    const jump = [...kem.slice(0, -1), { as_of: "2026-12-22", value: 49000 }];
+    const mv = ck({ kind: "move", threshold: 5, window_days: 7 }, jump);
+    check(mv.condition && mv.title.includes("naik") && mv.body.includes("15 Des") && !ck({ kind: "move", threshold: 5, window_days: 7 }).condition && ck({ kind: "move", threshold: 5, window_days: 7 }, jump.slice(-3)) === null, "alert: a move of 5% in 7 days, measured from the value a week earlier; no verdict without that value");
+    const ex = ck({ kind: "extreme", threshold: null, window_days: 90 }, jump);
+    check(ex.condition && ex.title.includes("tertinggi dalam 90 hari") && !ck({ kind: "extreme", threshold: null, window_days: 90 }, [...kem.slice(0, -1), { as_of: "2026-12-22", value: Math.max(...kem.slice(-60).map((o) => o.value)) }]).condition, "alert: a new high in 90 days (a tie is not a new high)");
+    const un = ck({ kind: "unusual", threshold: null, window_days: 7 }, jump);
+    check(un.condition && un.title.includes("di luar rentang") && ck({ kind: "unusual", threshold: null, window_days: 7 }).condition === !lbk.inside, "alert: a move outside the range projected a week earlier");
+    check(ck({ kind: "above", threshold: 1000, window_days: 7 }, kem, "2026-12-30") === null, "alert: an out-of-date price gives no verdict");
+    await repo.upsertIntelSeries([kemSeries]);
+    await repo.upsertIntelObservations(kem.map((o) => ({ ...o, series_id: kemSeries.id })));
+    const rule1 = (await repo.saveIntelAlertRule({ series_id: kemSeries.id, kind: "above", threshold: 45000, window_days: 7 })).data;
+    const off = (await repo.saveIntelAlertRule({ series_id: kemSeries.id, kind: "below", threshold: 99999, window_days: 7 })).data;
+    await repo.updateIntelAlertRule(off.id, { active: false });
+    const a1 = await AL.runAlerts(repo, "2026-12-22"), a2 = await AL.runAlerts(repo, "2026-12-22");
+    check(a1.fired.length === 1 && a1.checked === 1 && a1.fired[0].title.includes("Rp45.118") && a1.fired[0].sent === false && a2.fired.length === 0 && (await repo.listIntelAlertRules()).find((r) => r.id === rule1.id).armed === false, "an alert fires once when its condition becomes true, not again on the next check, and a switched-off rule is not checked");
+    await repo.upsertIntelObservations([{ series_id: kemSeries.id, as_of: "2026-12-23", value: 44000, fetched_at: now }]);
+    const a3 = await AL.runAlerts(repo, "2026-12-23");
+    await repo.upsertIntelObservations([{ series_id: kemSeries.id, as_of: "2026-12-24", value: 46000, fetched_at: now }]);
+    const a4 = await AL.runAlerts(repo, "2026-12-24");
+    check(a3.fired.length === 0 && a4.fired.length === 1 && (await repo.listIntelAlertEvents("2026-12-01")).length === 2 && (await repo.listIntelAlertEvents("2026-12-24")).length === 1, "the alert is armed again once the price drops back, and fires on the next crossing");
+    check((await repo.addIntelAlertEvents([{ rule_id: rule1.id, series_id: kemSeries.id, fired_on: "2026-12-24", title: "x", body: "", value: 1, as_of: "2026-12-24", sent: false }])).length === 0 && !(await repo.saveIntelAlertRule({ series_id: "nope", kind: "above", threshold: 1, window_days: 7 })).ok && (await repo.deleteIntelAlertRule(rule1.id)).ok && (await repo.listIntelAlertEvents("2026-12-01")).every((e) => e.rule_id === null) && (await repo.deleteIntelAlertRule(off.id)).ok, "one event per rule per day; a rule needs a known price; removing a rule keeps its history");
+    const wk = AL.weeklySummary({ today: "2026-12-22", series: [kemSeries], obs: jump.map((o) => ({ ...o, series_id: kemSeries.id })), events: [{ title: "Uji peringatan", fired_on: "2026-12-20" }, { title: "Lama", fired_on: "2026-12-01" }] });
+    check(wk.moves.length === 1 && wk.text.includes("Ikan kembung") && wk.text.includes("naik") && wk.text.includes("Uji peringatan") && !wk.text.includes("Lama") && AL.weeklySummary({ today: "2026-12-22", series: [kemSeries], obs: kem.map((o) => ({ ...o, series_id: kemSeries.id })), events: [] }).text.includes("Harga tenang"), "weekly summary: the largest move, this week's alerts only, and a plain line for a quiet week");
+    const projSig = (o) => G.computeSignals({ ...base, today: "2026-12-22", products: [{ id: "p_kem", name: "Kembung", category_id: "c_ikan" }], links: new Map([["p_kem", [{ product_id: "p_kem", source_id: "sp2kp", commodity_key: "30", label: "" }]]]), series: [kemSeries], obs: o.map((x) => ({ ...x, series_id: kemSeries.id, fetched_at: now })) }).signals.filter((x) => x.kind === "projection");
+    const ps = projSig(synth(200, 0.004, 0.002, 7));
+    check(ps.length === 1 && ps[0].confidence === "low" && ps[0].tone === "warning" && ps[0].values[1].data_class === "projection" && ps[0].body.includes("bukan kepastian") && projSig(kem).length === 0 && projSig(synth(200, 0, 0.03, 11)).length === 0, "a projection becomes a signal only when it calls a direction; it is marked low confidence and labelled a projection");
+    }
+
     // the runner, on the saved responses (no network)
     const RUN = await jiti.import("../src/lib/intel/run.ts");
     process.env.INTEL_FIXTURES_DIR = FIX;
@@ -613,8 +752,11 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
     check(r1.remaining === 0 && r1.done.length >= 14 && r1.done.every((d) => d.status === "ok"), `the daily collection runs every task on saved responses (${r1.done.length} tasks)`);
     const r2 = await RUN.runIntel(repo, { budgetMs: 60000 });
     check(r2.done.length === 0 && r2.remaining === 0, "a task that worked today is not repeated");
-    check((await RUN.runIntel(repo, { budgetMs: 60000, force: true })).done.length === r1.done.length, "force repeats today's tasks");
+    check((await RUN.runIntel(repo, { budgetMs: 60000, force: true })).done.length >= r1.done.length - 8, "force repeats today's tasks (the monthly history and trade only on Mondays)");
+    check((await repo.listIntelTrade()).length === 48 && (await repo.listIntelSeries({ source_id: "pihps", commodity_keys: ["cat_1", "cat_10"] })).length === 2 && r1.done.some((d) => d.task === "pihps:food:monthly") && r1.done.filter((d) => d.task.startsWith("comtrade:")).length === 3, "the collection also stores trade by HS code and the ten strategic foods");
     const vol2 = await RUN.ingestVolume(repo, fx("pipp-volume"));
+    check((await repo.listIntelSeries({ source_id: "pihps" })).filter((x) => x.cadence === "monthly" && x.commodity_key.startsWith("com_")).length === 8, "the monthly history is collected for all four market levels, not only the first");
+    check((await repo.getIntelLayer("sst")).data.points.length > 150 && (await repo.listIntelSeries({ source_id: "pipp" })).some((x) => x.level === "vessel_arrivals") && (await repo.listIntelSeries({ source_id: "pihps" })).some((x) => x.cadence === "monthly"), "the collection also stores the sea temperature layer, vessel arrivals and the monthly history");
     check(vol2.done[0].status === "ok" && vol2.done[0].rows > 20, "the slow monthly volume feed is accepted when handed over by the scheduled function");
     process.env.INTEL_FIXTURES_DIR = path.join(__dirname, "fixtures/does-not-exist");
     const f1 = await RUN.runIntel(repo, { budgetMs: 60000, force: true });
@@ -622,6 +764,44 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
     const f4 = await RUN.runIntel(repo, { budgetMs: 60000 });
     check(f1.done.every((d) => d.status === "error" && d.error) && f4.done.length === 0, `a failing source is tried ${RUN.MAX_ATTEMPTS} times a day, then left for tomorrow`);
     delete process.env.INTEL_FIXTURES_DIR;
+
+    // BPS connection: parsers on the shapes of BPS's published API description; the runner chain; the key stays out of errors
+    {
+      const B = await jiti.import("../src/lib/intel/bps.ts");
+      delete process.env.BPS_API_KEY;
+      const noKey = B.bpsKey();
+      process.env.BPS_API_KEY = "abc/../etc"; const badKey = B.bpsKey();
+      process.env.BPS_API_KEY = "0123456789abcdef0123456789abcdef";
+      check(noKey === null && badKey === null && B.bpsKey() === "0123456789abcdef0123456789abcdef" && !r1.done.some((d) => d.task.startsWith("bps:")), "BPS is off without a key (no task runs), and a key that is not a plain token is refused");
+      const li = B.parseList(fx("bps-list-model-indicators-domain-0000"));
+      const ind = B.parseIndicators(li.rows);
+      check(li.pages === 1 && ind.length === 2 && ind[0].title === "Inflasi" && ind[0].value === 2.8 && ind[0].unit === "Persen" && ind[0].source === "Survei Harga Konsumen" && ind[0].period === null && ind[1].value === 5.02 && B.parseIndicators([{ title: "Inflasi", value: 2.8, unit: "Persen", period: "November 2026" }])[0].period === "November 2026", "BPS indicators: title, value, unit and source; a value written with a comma is read; an indicator without a value is left out; a period is kept when BPS gives one");
+      let keyErr = "", shapeErr = false;
+      try { B.parseList({ status: "Error", code: "KEY_MISSING", message: "Invalid API KEY" }); } catch (e) { keyErr = e instanceof IntelFetchError ? e.message : ""; }
+      try { B.parseList({ status: "OK", data: [] }); } catch (e) { shapeErr = e instanceof IntelFetchError; }
+      check(keyErr.includes("Invalid API KEY") && shapeErr && B.parseList({ status: "Error", "data-availability": "not-available", data: [{ page: 1, pages: 0, per_page: 25, count: 0, total: 0 }, []] }).rows.length === 0, "BPS lists: a refused key and a changed shape are errors; 'nothing found' is an empty list");
+      const doc = B.parseData(fx("bps-doc-example-data"), now);
+      check(doc.var_id === 145 && doc.unit === "Persen" && doc.rows.length === 1 && doc.rows[0].value === 83.68 && doc.rows[0].region === "INDONESIA" && doc.rows[0].item === "Listrik PLN" && doc.rows[0].period === "2000" && doc.rows[0].part === "", "BPS data: the documented example decodes to 83.68 for Indonesia, Listrik PLN, 2000");
+      const tab = B.parseData(fx("bps-list-model-data-domain-0000-var-145-th-101-100"), now);
+      const pv = B.pivot(tab);
+      check(tab.rows.length === 6 && pv.columns.join() === "2000,2001" && pv.rows.length === 2 && pv.rows[0].label === "Laut" && pv.rows[0].values.join() === "4000000.5,4100000" && pv.hidden === 0 && B.pivot({ ...tab, rows: tab.rows.filter((r) => r.region !== "INDONESIA") }).rows[0].label === "DKI JAKARTA · Laut", "BPS table: every region, item and year is decoded; the layout shows the national rows when there are any");
+      const noItems = B.parseData({ status: "OK", var: [{ val: 7, label: "Produksi", unit: "Ton", subj: "Peternakan" }], vervar: [{ val: 9999, label: "INDONESIA" }], tahun: [{ val: 120, label: "2020" }], datacontent: { "9999701200": 12.5, "garbage": 1 } }, now);
+      check(noItems.rows.length === 1 && noItems.rows[0].value === 12.5 && noItems.rows[0].item === "", "BPS data: a table without items or parts of a year is read with id 0, and unknown keys are ignored");
+      const vars = B.parseVariables(B.parseList(fx("bps-list-model-var-domain-0000")).rows, 56);
+      check(vars.length === 3 && B.pickVariables(vars).join() === "145" && B.pickVariables(Array.from({ length: 9 }, (_, i) => ({ var_id: i + 1, title: `Produksi ${i}`, unit: "", subject: "x", sub_id: i < 6 ? 1 : 2 }))).join() === "1,2,3,4,7,8,9", "BPS tables followed: titles that start with 'Produksi', at most four per subject");
+      process.env.INTEL_FIXTURES_DIR = FIX;
+      const b1 = await RUN.runIntel(repo, { budgetMs: 60000 });
+      const bps = b1.done.filter((d) => d.task.startsWith("bps:"));
+      const cat = (await repo.getIntelLayer("bps-catalogue")).data, tabs = (await repo.getIntelLayer("bps-tables")).data.tables;
+      check(bps.map((d) => d.task).sort().join() === "bps:indicators,bps:subjects,bps:table:145,bps:vars:24,bps:vars:56" && bps.every((d) => d.status === "ok") && cat.subjects.map((x) => x.title).join() === "Perikanan,Peternakan" && cat.checked.length === 2 && cat.picked.join() === "145" && tabs.length === 1 && tabs[0].rows.length === 6 && (await repo.getIntelLayer("bps-indicators")).data.items.length === 2, "with a key, one collection walks the chain: indicators, subjects, the tables of each subject, then the numbers of each chosen table");
+      const b2 = await RUN.runIntel(repo, { budgetMs: 60000 });
+      check(!b2.done.some((d) => d.task.startsWith("bps:")) || new Date(`${today}T00:00:00Z`).getUTCDay() === 1, "BPS lists already stored are not asked for again the same day");
+      process.env.INTEL_FIXTURES_DIR = path.join(__dirname, "fixtures/does-not-exist");
+      const b3 = await RUN.runIntel(repo, { budgetMs: 60000, force: true });
+      const logged = await repo.listIntelFetches(today);
+      check(b3.done.filter((d) => d.task.startsWith("bps:")).every((d) => d.status === "error") && !JSON.stringify([b3, logged]).includes("0123456789abcdef0123456789abcdef"), "a failing BPS call is logged without the key");
+      delete process.env.INTEL_FIXTURES_DIR; delete process.env.BPS_API_KEY;
+    }
     check(!(await repo.setIntelLinks("p_does_not_exist", [])).ok && (await repo.setIntelLinks("p_kakap", [{ product_id: "p_kakap", source_id: "pipp", commodity_key: "10373", label: "Kakap merah" }])).ok && (await repo.listIntelLinks()).some((l) => l.product_id === "p_kakap"), "links are saved per product; an unknown product is refused");
   }
 

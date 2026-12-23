@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { campaignState, everyday, isListed, preorderBadge } from "@/lib/campaigns";
 import { formatDate, nowJakarta } from "@/lib/format";
 import { ArrowRight, ClipboardList, CalendarDays, Fish, Truck, Check, Snowflake, BadgeCheck, ShieldCheck } from "lucide-react";

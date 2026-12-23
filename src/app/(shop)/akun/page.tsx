@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { everyday } from "@/lib/campaigns";
 import { LogOut, Store, MessageCircle } from "lucide-react";
 import { getRepo } from "@/lib/data";

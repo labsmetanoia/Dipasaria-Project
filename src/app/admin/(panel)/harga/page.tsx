@@ -1,6 +1,6 @@
 // Harga hari ini: after the auction, set the day's prices from what the fish actually cost, and see which restaurant
 // contract prices the market has overtaken. Then make the price card for WhatsApp Status and restaurant groups.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/data";
 import { addDays, formatDate, nowJakarta, rupiah } from "@/lib/format";

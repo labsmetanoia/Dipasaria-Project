@@ -1,0 +1,51 @@
+# Collects the market-intelligence data every evening (18:10 WIB, again at 20:10 for anything that failed).
+# It runs here, not as a Netlify scheduled function: GitHub Actions is free for this public repository, and the waiting
+# would cost Netlify server time. The runner only calls the shop's own job route (which does the work in small steps)
+# until nothing is left, and fetches PIPP's slow monthly volume feed (~17 s) to hand it over.
+# Uses the repository secrets APP_URL and CRON_SECRET (the same as the backup workflow).
+name: Market intelligence collection
+
+on:
+  schedule:
+    - cron: "10 11 * * *" # 18:10 WIB
+    - cron: "10 13 * * *" # 20:10 WIB: retries what failed; a no-op otherwise
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: intel-collection
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      APP_URL: ${{ secrets.APP_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Check configuration
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then echo "::error::Add repository secrets APP_URL and CRON_SECRET"; exit 1; fi
+
+      - name: Monthly landing volume (PIPP, slow feed)
+        continue-on-error: true
+        run: |
+          if curl -fsS -m 60 -o volume.json "https://pipp.kkp.go.id/beranda/volume-dan-nilai-perdaratan-ikan?showDataBy=Bulanan"; then
+            curl -fsS -m 30 -X POST "$APP_URL/api/cron/intel?task=pipp:volume" -H "Authorization: Bearer $CRON_SECRET" -H "Content-Type: application/json" --data-binary @volume.json; echo
+          else
+            echo "::warning::PIPP volume feed did not answer"
+          fi
+
+      - name: Collect until nothing is left
+        run: |
+          for i in $(seq 1 40); do
+            out=$(curl -fsS -m 40 "$APP_URL/api/cron/intel" -H "Authorization: Bearer $CRON_SECRET") || { echo "::error::The shop's intel job route did not answer"; exit 1; }
+            echo "$out" | cut -c1-600
+            remaining=$(echo "$out" | sed -n 's/.*"remaining":\([0-9]*\).*/\1/p')
+            if [ "${remaining:-0}" = "0" ]; then exit 0; fi
+            sleep 2
+          done
+          echo "::warning::Tasks still left after 40 calls; the next run continues"

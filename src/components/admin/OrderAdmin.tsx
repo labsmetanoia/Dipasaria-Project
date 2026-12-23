@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ArrowLeft, Check, Loader2, MessageCircle, Scale, XCircle, ExternalLink, Save } from "lucide-react";
 import type { Order, Payment, Settings, WaMessage } from "@/lib/types";
 import { WaList } from "./WaList";

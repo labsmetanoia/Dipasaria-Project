@@ -1,10 +1,11 @@
-// Scheduled job: collect market-intelligence data (PIPP, PIHPS, SP2KP). Each call runs as many small tasks as fit in
-// about 9 seconds and reports how many are left; netlify/functions/cron-intel.mts calls again until none are.
+// Scheduled job: collect market-intelligence data (PIPP, PIHPS, SP2KP, NOAA, Comtrade), then check the price alerts. Each call runs as many small tasks as fit in
+// about 9 seconds and reports how many are left; .github/workflows/intel.yml calls again until none are.
 // "Authorization: Bearer $CRON_SECRET". ?force=1 repeats today's tasks. POST ?task=pipp:volume with PIPP's volume JSON as
-// the body: that feed is too slow for a site request, so the scheduled function fetches it and hands it over.
+// the body: that feed is too slow for a site request, so the GitHub workflow fetches it and hands it over.
 import { NextResponse } from "next/server";
 import { getRepo } from "@/lib/data";
 import { ingestVolume, runIntel } from "@/lib/intel/run";
+import { afterCollection } from "@/lib/intel/after";
 import { reportError } from "@/lib/monitor";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,9 @@ export async function GET(req: Request) {
     const report = await runIntel(repo, { force });
     const failed = report.done.filter((d) => d.status === "error").length;
     try { await repo.recordJob("intel", `${report.date}: ${report.done.length} tugas dijalankan${failed ? `, ${failed} gagal` : ""}, ${report.remaining} tersisa`); } catch { /* informational */ }
-    return NextResponse.json(report);
+    // once nothing is left to collect: check the owner's price alerts (and on Mondays send the weekly summary)
+    const after = report.remaining === 0 ? await afterCollection(repo) : null;
+    return NextResponse.json({ ...report, alerts: after?.alerts ? { checked: after.alerts.checked, fired: after.alerts.fired.length } : null });
   } catch (e) {
     await reportError("job", e, { path: "/api/cron/intel" });
     return NextResponse.json({ error: "intel run failed" }, { status: 500 });

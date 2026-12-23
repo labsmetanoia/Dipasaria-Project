@@ -11,9 +11,10 @@ Together with Supabase Free (database, also no card), the running cost is **Rp 0
 | Topic | What to know |
 |---|---|
 | **Monthly allowance** | 300 credits a month. Netlify's rates: **15 credits per production deploy**; 20 per GB of traffic; 2 per 10,000 requests (pages, images, files); 10 per GB-hour of server time. Failed deploys, rollbacks and pull-request previews cost nothing. |
-| **What that buys** | Roughly 2,000 visits a month, plus 6 deploys and the scheduled jobs (about 25 credits). This is an estimate: check the real figure under **Usage** in Netlify each week at first. |
-| **When it runs out** | Netlify **suspends the site until the next month**: visitors see "Site not available". Watch the usage; once you regularly pass about 200 credits, move up (see "Growing" below). |
-| **Saving credits** | Deploys are the biggest cost. Batch changes into a few deploys a month (see `scripts/netlify-ignore.sh`: only `main`, or a commit marked `[deploy]`, becomes a production deploy). |
+| **What that buys** | Measured, not estimated: the first billing period (29 Nov to 28 Dec 2026) used 314.7 credits with almost no customers: server time 133.1, production deploys 105 (7 deploys), traffic 66 (3.3 GB), requests 10.6 (52,827). Server time was high because every link on a page was pre-loaded in the background (about 30 extra server calls per visit to the shop page) and the unpaid-order job ran every 10 minutes. Both were cut on 22 Dec 2026 (`src/components/Link.tsx`, job every 20 minutes, market-data collection moved to GitHub Actions). Check **Usage** weekly until a full period confirms the new level. |
+| **When it runs out** | Production deploys (and Netlify's Agent Runners) are **paused until the next billing cycle**. In December 2026 the published site stayed online on Netlify's "operational credits"; Netlify does not say how long those last, so treat an exhausted allowance as a risk to the site. Watch the usage; once you regularly pass about 200 credits, move up (see "Growing" below). |
+| **Saving credits** | Deploys are the biggest cost. **Release in batches: at most one production deploy a week, fewer if server time and traffic already use more than about 200 credits.** The billing period runs from the 29th to the 28th. Work is built and tested on the work branch and its pull request (previews and GitHub tests are free), then merged to `main` once per release. `scripts/netlify-ignore.sh` skips the production build when a merge changes nothing the site is built from (docs, tests, GitHub workflows, SQL files); `[deploy]` in the commit message forces a build. |
+| **Never on the free plan** | Netlify's **Agent Runners** (the "Make a new agent run" box in the Netlify app). They bill AI usage at 180 credits per US$1; Netlify's own docs warn that a single prompt can use most of a free plan's credits. |
 | **Server location** | On the Free plan the shop's server code runs in the US (Ohio). Pages and photos are delivered from Netlify's worldwide network, so they stay quick in Jakarta, but each database call travels to the database and back. See step 1 for the database region. |
 
 ## 1. Database: Supabase (free, no card)
@@ -74,7 +75,8 @@ To make random values: a password manager's generator (64 characters, letters an
 
 Optional, when you are ready for each (explained in `.env.example`): `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`,
 `ALERT_WEBHOOK_URL`, `MIDTRANS_SERVER_KEY`, `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`, `VAPID_PUBLIC_KEY`,
-`VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`, `ANTHROPIC_API_KEY`, `GOOGLE_SITE_VERIFICATION`.
+`VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`, `ANTHROPIC_API_KEY`, `GOOGLE_SITE_VERIFICATION`, `BPS_API_KEY` (secret; official
+statistics on the market-intelligence desk, see `docs/market-intelligence.md`) and `COMTRADE_API_KEY`.
 
 After adding or changing variables, start a new deploy: settings reach the site only with a new deploy. In the
 classic view: **Deploys → Trigger deploy → Deploy project**. Netlify's newer **Manage** view has no such button

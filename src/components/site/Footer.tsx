@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Instagram, MessageCircle, Send } from "lucide-react";
 import { Logo, Tagline } from "@/components/Logo";
 import { Sisik } from "@/components/site/Decor";

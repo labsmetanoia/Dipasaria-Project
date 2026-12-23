@@ -1,5 +1,5 @@
 // Pesanan dari WhatsApp: paste a restaurant's chat message, check the draft the reader makes, place it.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/data";
 import { availableDates } from "@/lib/pricing";

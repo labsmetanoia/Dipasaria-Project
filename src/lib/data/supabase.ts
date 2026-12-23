@@ -3,6 +3,12 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
+  IntelAlertRule,
+  IntelAlertEvent,
+  IntelTradeRow,
+  IntelReference,
+  IntelLayer,
+  IntelSupplier,
   IntelSeries,
   IntelObservation,
   IntelPlace,
@@ -78,6 +84,7 @@ const num = (v: unknown): number => (v === null || v === undefined ? 0 : Number(
 const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 type Row = Record<string, unknown>;
+const mapIntelSupplier = (r: Row): IntelSupplier => ({ ...(r as unknown as IntelSupplier), lat: r.lat === null || r.lat === undefined ? null : Number(r.lat), lng: r.lng === null || r.lng === undefined ? null : Number(r.lng) });
 const mapIntelSeries = (r: Row): IntelSeries => { const { updated_at: _u, ...rest } = r; void _u; return rest as unknown as IntelSeries; };
 
 function mapVariant(r: Row): Variant {
@@ -318,6 +325,9 @@ async function fetchAccount(id: string): Promise<BusinessAccount | null> {
   if (error) throw error;
   return data ? { ...mapAccount(data as Row), contract_prices: await currentContracts(id) } : null;
 }
+
+const alertRule = (r: Row): IntelAlertRule => ({ ...(r as unknown as IntelAlertRule), threshold: numOrNull(r.threshold), window_days: Number(r.window_days), last_fired_on: r.last_fired_on ? String(r.last_fired_on).slice(0, 10) : null });
+const alertEvent = (r: Row): IntelAlertEvent => ({ ...(r as unknown as IntelAlertEvent), value: Number(r.value), fired_on: String(r.fired_on).slice(0, 10), as_of: String(r.as_of).slice(0, 10) });
 
 export const supabaseRepo: Repo = {
   mode: "supabase",
@@ -1161,6 +1171,96 @@ export const supabaseRepo: Repo = {
     const { data, error } = await sb().from("intel_fetch_log").select("*").gte("run_date", fromDate).order("at", { ascending: false });
     if (error) throw error;
     return (data as Row[]).map((r) => ({ ...(r as unknown as IntelFetch), rows: Number(r.rows), attempts: Number(r.attempts ?? 1) }));
+  },
+  async getIntelLayer(id) {
+    const { data, error } = await sb().from("intel_layers").select("*").eq("id", id).maybeSingle();
+    if (error) throw error;
+    return data ? { ...(data as unknown as IntelLayer), as_of: String((data as Row).as_of).slice(0, 10) } : null;
+  },
+  async putIntelLayer(layer) {
+    const { error } = await sb().from("intel_layers").upsert(layer, { onConflict: "id" });
+    if (error) throw error;
+  },
+  async listIntelSuppliers() {
+    const { data, error } = await sb().from("intel_suppliers").select("*").order("name");
+    if (error) throw error;
+    return (data as Row[]).map(mapIntelSupplier);
+  },
+  async saveIntelSupplier(s) {
+    const { id, ...rest } = s;
+    const q = id
+      ? sb().from("intel_suppliers").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", id).select("*").maybeSingle()
+      : sb().from("intel_suppliers").insert({ ...rest, id: newId("sup") }).select("*").maybeSingle();
+    const { data, error } = await q;
+    if (error) return fail(error.code === "23505" ? "Pemasok dengan nama itu sudah ada di direktori." : msg(error));
+    return data ? ok(mapIntelSupplier(data as Row)) : fail("Pemasok tidak ditemukan.");
+  },
+  async deleteIntelSupplier(id) {
+    const { data, error } = await sb().from("intel_suppliers").delete().eq("id", id).select("id");
+    if (error) return fail(msg(error));
+    return data && data.length ? ok(null) : fail("Pemasok tidak ditemukan.");
+  },
+  async listIntelTrade() {
+    const { data, error } = await sb().from("intel_trade").select("*").order("period");
+    if (error) throw error;
+    return (data as Row[]).map((r) => ({ ...(r as unknown as IntelTradeRow), partner_code: Number(r.partner_code), value_usd: Number(r.value_usd), net_kg: numOrNull(r.net_kg) }));
+  },
+  async upsertIntelTrade(rows) {
+    if (rows.length === 0) return 0;
+    const { error } = await sb().from("intel_trade").upsert(rows, { onConflict: "period,flow,hs,partner_code" });
+    if (error) throw error;
+    return rows.length;
+  },
+  async listIntelReferences() {
+    const { data, error } = await sb().from("intel_reference_prices").select("*").order("name");
+    if (error) throw error;
+    return (data as Row[]).map((r) => ({ ...(r as unknown as IntelReference), value: Number(r.value), valid_from: r.valid_from ? String(r.valid_from).slice(0, 10) : null }));
+  },
+  async saveIntelReference(r) {
+    const { id, ...rest } = r;
+    const q = id
+      ? sb().from("intel_reference_prices").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", id).select("*").maybeSingle()
+      : sb().from("intel_reference_prices").insert({ ...rest, id: newId("ref") }).select("*").maybeSingle();
+    const { data, error } = await q;
+    if (error) return fail(msg(error));
+    return data ? ok({ ...(data as unknown as IntelReference), value: Number((data as Row).value) }) : fail("Harga acuan tidak ditemukan.");
+  },
+  async deleteIntelReference(id) {
+    const { data, error } = await sb().from("intel_reference_prices").delete().eq("id", id).select("id");
+    if (error) return fail(msg(error));
+    return data && data.length ? ok(null) : fail("Harga acuan tidak ditemukan.");
+  },
+  async listIntelAlertRules() {
+    const { data, error } = await sb().from("intel_alert_rules").select("*").order("created_at");
+    if (error) throw error;
+    return (data as Row[]).map(alertRule);
+  },
+  async saveIntelAlertRule(r) {
+    const { data, error } = await sb().from("intel_alert_rules").insert({ ...r, id: newId("alr") }).select("*").maybeSingle();
+    if (error) return fail(error.code === "23503" ? "Deret harga tidak ditemukan." : msg(error));
+    return data ? ok(alertRule(data as Row)) : fail("Peringatan tidak tersimpan.");
+  },
+  async updateIntelAlertRule(id, patch) {
+    const { data, error } = await sb().from("intel_alert_rules").update(patch).eq("id", id).select("id");
+    if (error) return fail(msg(error));
+    return data && data.length ? ok(null) : fail("Peringatan tidak ditemukan.");
+  },
+  async deleteIntelAlertRule(id) {
+    const { data, error } = await sb().from("intel_alert_rules").delete().eq("id", id).select("id");
+    if (error) return fail(msg(error));
+    return data && data.length ? ok(null) : fail("Peringatan tidak ditemukan.");
+  },
+  async addIntelAlertEvents(rows) {
+    if (rows.length === 0) return [];
+    // one event per rule per day: a second evaluation on the same day adds nothing
+    const { data, error } = await sb().from("intel_alert_events").upsert(rows.map((r) => ({ ...r, id: newId("ale") })), { onConflict: "rule_id,fired_on", ignoreDuplicates: true }).select("*");
+    if (error) throw error;
+    return (data as Row[]).map(alertEvent);
+  },
+  async listIntelAlertEvents(fromDate) {
+    const { data, error } = await sb().from("intel_alert_events").select("*").gte("fired_on", fromDate).order("fired_on", { ascending: false }).order("created_at", { ascending: false }).limit(500);
+    if (error) throw error;
+    return (data as Row[]).map(alertEvent);
   },
 
   async savePushSubscription(x) {
