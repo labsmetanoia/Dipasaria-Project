@@ -9,6 +9,7 @@ import type { IntelLayer, SstPoint } from "@/lib/types";
 import { formatValue } from "@/components/admin/intel/Labels";
 import { formatDate } from "@/lib/format";
 import { NEAR_JAKARTA } from "@/lib/intel/signals";
+import { pihpsEnabled } from "@/lib/intel/pihps";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +66,7 @@ export default async function IntelMapPage({ searchParams }: { searchParams: Pro
         </section>
       )}
 
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {pihpsEnabled() && <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {[{ key: "com_7", title: "Daging ayam ras: harga produsen per provinsi" }, { key: "com_10", title: "Telur ayam ras: harga produsen per provinsi" }].map(({ key, title }) => {
           const rows = provinces(key);
           return (
@@ -80,7 +81,7 @@ export default async function IntelMapPage({ searchParams }: { searchParams: Pro
             </div>
           );
         })}
-      </section>
+      </section>}
     </div>
   );
 }

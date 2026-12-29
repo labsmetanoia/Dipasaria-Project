@@ -2,7 +2,7 @@
 // trade by HS code per year.
 import type { IntelObservation, IntelReference, IntelSeries, IntelTradeRow } from "@/lib/types";
 
-export interface FoodRow { key: string; name: string; month: string; value: number; mom: number | null; yoy: number | null; running: number | null }
+export interface FoodRow { key: string; name: string; unit: string; month: string; value: number; mom: number | null; yoy: number | null; running: number | null }
 
 /** Latest complete month per food, with the change on the month before and on the same month a year earlier. */
 export function foodTable(series: IntelSeries[], obs: IntelObservation[], today: string): { rows: FoodRow[]; month: string | null; medianYoy: number | null; rose: number; compared: number } {
@@ -15,7 +15,7 @@ export function foodTable(series: IntelSeries[], obs: IntelObservation[], today:
     const month = complete.at(-1);
     if (!month) continue;
     const v = mine.get(month)!, prev = mine.get(shift(month, -1)), year = mine.get(shift(month, -12));
-    rows.push({ key: s.commodity_key, name: s.name, month, value: v, mom: prev ? v / prev - 1 : null, yoy: year ? v / year - 1 : null, running: mine.get(thisMonth) ?? null });
+    rows.push({ key: s.commodity_key, name: s.name, unit: s.unit, month, value: v, mom: prev ? v / prev - 1 : null, yoy: year ? v / year - 1 : null, running: mine.get(thisMonth) ?? null });
   }
   const month = rows.map((r) => r.month).sort().at(-1) ?? null;
   const same = rows.filter((r) => r.month === month && r.yoy !== null);
@@ -24,6 +24,13 @@ export function foodTable(series: IntelSeries[], obs: IntelObservation[], today:
   const mid = sorted.length >> 1;
   const median = sorted.length < 5 ? null : sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   return { rows, month, medianYoy: median, rose: sorted.filter((x) => x > 0).length, compared: sorted.length };
+}
+
+/** Consumer reference prices saved against Bank Indonesia's series are compared with the same food at Kemendag while
+ * Bank Indonesia is switched off. Producer prices have no such stand-in and stay without a market price. */
+export function comparableRef(r: IntelReference, pihpsOn: boolean): IntelReference {
+  const key = ({ com_7: "27", com_10: "25" } as Record<string, string>)[r.commodity_key];
+  return !pihpsOn && r.source_id === "pihps" && r.level === "retail_traditional" && key ? { ...r, source_id: "sp2kp", commodity_key: key, level: "consumer" } : r;
 }
 
 export interface ReferenceRow { ref: IntelReference; market: number | null; as_of: string | null; stale: boolean; gap: number | null; breach: boolean }

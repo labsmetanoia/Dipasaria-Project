@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import { getRepo } from "@/lib/data";
 import { loadIntel } from "@/lib/intel/view";
 import { INTEL_SOURCES } from "@/lib/intel/sources";
+import { pihpsEnabled } from "@/lib/intel/pihps";
 import { SignalCard } from "@/components/admin/intel/SignalCard";
 import { formatDateTime } from "@/lib/format";
 import { Badge } from "@/components/ui";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function IntelSignalsPage() {
   const d = await loadIntel(await getRepo(), { withSignals: true });
-  const bySource = INTEL_SOURCES.filter((s) => s.id !== "manual").map((s) => {
+  const bySource = INTEL_SOURCES.filter((s) => s.id !== "manual" && (s.id !== "pihps" || pihpsEnabled())).map((s) => {
     const f = d.fetches.filter((x) => x.source_id === s.id);
     const last = f[0];
     const failed = f.filter((x) => x.run_date === d.today && x.status === "error").length;

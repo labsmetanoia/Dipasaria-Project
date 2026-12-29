@@ -44,6 +44,8 @@ jobs:
           for i in $(seq 1 40); do
             out=$(curl -fsS -m 40 "$APP_URL/api/cron/intel" -H "Authorization: Bearer $CRON_SECRET") || { echo "::error::The shop's intel job route did not answer"; exit 1; }
             echo "$out" | cut -c1-600
+            # a source that fails does not stop the run, but it must show: one warning per failed task
+            echo "$out" | grep -o '"task":"[^"]*","status":"error"[^}]*' | sed 's/^"task":"\([^"]*\)".*"error":"\([^"]*\)".*/::warning::\1: \2/' || true
             remaining=$(echo "$out" | sed -n 's/.*"remaining":\([0-9]*\).*/\1/p')
             if [ "${remaining:-0}" = "0" ]; then exit 0; fi
             sleep 2

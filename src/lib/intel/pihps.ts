@@ -5,6 +5,9 @@ import { fetchJson, IntelFetchError, rupiahNumber } from "./http";
 import { intelSeriesId, regionSlug } from "./sources";
 
 const PAGE = "https://www.bi.go.id/hargapangan";
+/** Bank Indonesia's site refuses automated requests ("Akses Ditolak", found 29 December 2026). That refusal is
+ * respected: nothing is asked of it unless PIHPS_ENABLED=1, to be set only once Bank Indonesia has given permission. */
+export const pihpsEnabled = () => process.env.PIHPS_ENABLED === "1";
 const FEED = "https://www.bi.go.id/hargapangan/WebSite/TabelHarga/GetGridDataKomoditas";
 
 export const PIHPS_COMMODITIES = [

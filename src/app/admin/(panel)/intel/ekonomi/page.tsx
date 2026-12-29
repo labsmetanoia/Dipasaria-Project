@@ -4,12 +4,13 @@ import { ExternalLink } from "lucide-react";
 import { getRepo } from "@/lib/data";
 import { addDays, formatDate, nowJakarta } from "@/lib/format";
 import { intelSeriesId, sourceInfo } from "@/lib/intel/sources";
-import { PIHPS_FOODS } from "@/lib/intel/pihps";
+import { pihpsEnabled } from "@/lib/intel/pihps";
+import { SP2KP_FOODS } from "@/lib/intel/sp2kp";
 import { HS_CODES } from "@/lib/intel/comtrade";
-import { foodTable, referenceTable, tradeTable } from "@/lib/intel/economy";
+import { comparableRef, foodTable, referenceTable, tradeTable } from "@/lib/intel/economy";
 import { BPS_ATTRIBUTION, bpsKey, pivot, type BpsIndicator, type BpsTable } from "@/lib/intel/bps";
 import { isStale } from "@/lib/intel/signals";
-import { monthName } from "@/lib/intel/season";
+import { monthlyMean, monthName } from "@/lib/intel/season";
 import { ReferenceEditor } from "@/components/admin/intel/ReferenceEditor";
 import { UpgradeNotice } from "@/components/admin/intel/UpgradeNotice";
 import { ClassBadge, StaleBadge } from "@/components/admin/intel/Labels";
@@ -20,19 +21,23 @@ export const dynamic = "force-dynamic";
 const rp = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 const pct = (x: number | null) => (x === null ? "—" : `${x > 0 ? "+" : ""}${(x * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`);
 const usdM = (v: number) => (v < 1e3 ? `US$${Math.round(v)}` : v < 1e6 ? `US$${Math.round(v / 1e3).toLocaleString("id-ID")} ribu` : `US$${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: v >= 1e8 ? 0 : 1 })} juta`);
+const per = (unit: string) => unit.replace(/^Rp/, "");
 const tone = (x: number | null) => (x === null ? "" : x > 0.005 ? "text-gold-ink" : x < -0.005 ? "text-success-600" : "");
 
 export default async function IntelEconomyPage() {
   const repo = await getRepo();
   const today = nowJakarta().date;
-  const foodIds = PIHPS_FOODS.map((f) => intelSeriesId("pihps", f.key, "retail_traditional", "national", "id", "monthly"));
-  const [foodSeries, foodObs, refs, trade] = await Promise.all([
+  const foodIds = SP2KP_FOODS.map((f) => intelSeriesId("sp2kp", f.key, "consumer", "national", "id", "daily"));
+  const [foodSeries, foodDaily, savedRefs, trade] = await Promise.all([
     repo.listIntelSeries({ ids: foodIds }),
-    repo.listIntelObservations(foodIds, "2024-01-01"),
+    repo.listIntelObservations(foodIds, addDays(`${today.slice(0, 7)}-01`, -430)),
     repo.listIntelReferences().catch(() => null),
     repo.listIntelTrade().catch(() => null),
   ]);
-  const food = foodTable(PIHPS_FOODS.map((f) => foodSeries.find((s) => s.commodity_key === f.key)).filter((s) => s !== undefined), foodObs, today);
+  const refs = savedRefs?.map((r) => comparableRef(r, pihpsEnabled())) ?? null;
+  // monthly averages of the daily prices; a month counts once it has ten of them
+  const foodObs = foodIds.flatMap((id) => monthlyMean(foodDaily.filter((o) => o.series_id === id)).map((o) => ({ ...o, series_id: id, fetched_at: "" })));
+  const food = foodTable(SP2KP_FOODS.map((f) => foodSeries.find((s) => s.commodity_key === f.key)).filter((s) => s !== undefined), foodObs, today);
   // reference prices against the national daily series
   const refSeries = refs ? await repo.listIntelSeries({ ids: refs.map((r) => intelSeriesId(r.source_id, r.commodity_key, r.level, "national", "id", "daily")) }) : [];
   const refObs = refSeries.length ? await repo.listIntelObservations(refSeries.map((s) => s.id), addDays(today, -60)) : [];
@@ -43,7 +48,7 @@ export default async function IntelEconomyPage() {
   }) : [];
   const lines = trade ? tradeTable(trade) : [];
   const years = [...new Set(lines.flatMap((l) => l.years.map((y) => y.period)))].sort();
-  const pihps = sourceInfo("pihps"), comtrade = sourceInfo("comtrade");
+  const sp2kp = sourceInfo("sp2kp"), comtrade = sourceInfo("comtrade");
   // official statistics from BPS: shown once a key is set and the first collection has run
   const [bpsInd, bpsTabs] = await Promise.all([repo.getIntelLayer("bps-indicators").catch(() => null), repo.getIntelLayer("bps-tables").catch(() => null)]);
   const indicators = ((bpsInd?.data as { items?: BpsIndicator[] } | undefined)?.items ?? []);
@@ -55,7 +60,7 @@ export default async function IntelEconomyPage() {
     <div className="space-y-5">
       <section className="card p-4" data-food-prices>
         <h2 className="text-ocean-900">Harga pangan strategis</h2>
-        <p className="mt-1 max-w-3xl text-sm text-mute">Rata-rata bulanan nasional di pasar tradisional untuk sepuluh pangan yang dipantau Bank Indonesia. Perubahannya memberi gambaran tekanan harga pangan dan daya beli pelanggan. Ini bukan angka inflasi resmi (IHK) dari BPS.</p>
+        <p className="mt-1 max-w-3xl text-sm text-mute">Rata-rata bulanan harga konsumen nasional untuk sepuluh pangan yang dipantau Kementerian Perdagangan. Perubahannya memberi gambaran tekanan harga pangan dan daya beli pelanggan. Ini bukan angka inflasi resmi (IHK) dari BPS.</p>
         {food.rows.length === 0 ? <p className="mt-2 text-sm text-mute">Belum ada data. Buka Sumber data lalu tekan &quot;Ambil data sekarang&quot;.</p> : (
           <>
             <div className="mt-3 overflow-x-auto">
@@ -63,13 +68,13 @@ export default async function IntelEconomyPage() {
                 <thead><tr className="border-b border-line text-left text-xs text-mute"><th className="py-1 pr-2">Pangan</th><th className="py-1 pr-2 text-right">{food.month ? `${monthName(Number(food.month.slice(5, 7)) - 1)} ${food.month.slice(0, 4)}` : "Bulan terakhir"}</th><th className="py-1 pr-2 text-right">Dari bulan sebelumnya</th><th className="py-1 pr-2 text-right">Dari setahun sebelumnya</th><th className="py-1 text-right">Bulan berjalan</th></tr></thead>
                 <tbody className="divide-y divide-line">
                   {food.rows.map((r) => (
-                    <tr key={r.key}><td className="py-1.5 pr-2">{r.name}</td><td className="py-1.5 pr-2 text-right font-semibold">{rp(r.value)}/kg</td><td className={`py-1.5 pr-2 text-right ${tone(r.mom)}`}>{pct(r.mom)}</td><td className={`py-1.5 pr-2 text-right ${tone(r.yoy)}`}>{pct(r.yoy)}</td><td className="py-1.5 text-right text-mute">{r.running === null ? "—" : `${rp(r.running)}/kg`}</td></tr>
+                    <tr key={r.key}><td className="py-1.5 pr-2">{r.name}</td><td className="py-1.5 pr-2 text-right font-semibold">{rp(r.value)}{per(r.unit)}</td><td className={`py-1.5 pr-2 text-right ${tone(r.mom)}`}>{pct(r.mom)}</td><td className={`py-1.5 pr-2 text-right ${tone(r.yoy)}`}>{pct(r.yoy)}</td><td className="py-1.5 text-right text-mute">{r.running === null ? "—" : `${rp(r.running)}${per(r.unit)}`}</td></tr>
                   ))}
                 </tbody>
               </table>
             </div>
             {food.medianYoy !== null && <p className="mt-2 text-sm"><Badge tone="warn">Perkiraan</Badge> {food.rose} dari {food.compared} pangan lebih mahal daripada setahun sebelumnya; nilai tengah perubahannya <b className={tone(food.medianYoy)}>{pct(food.medianYoy)}</b>. Tanpa bobot belanja rumah tangga, jadi bukan pengganti inflasi resmi.</p>}
-            <p className="mt-2 text-xs text-mute"><span className="mr-1.5 inline-block"><ClassBadge c="official" /></span>{pihps?.url ? <a href={pihps.url} target="_blank" rel="noreferrer" className="underline">{pihps.name} ({pihps.publisher}) <ExternalLink className="inline h-3 w-3" /></a> : null}. Bulan berjalan belum lengkap.</p>
+            <p className="mt-2 text-xs text-mute"><span className="mr-1.5 inline-block"><ClassBadge c="estimate" /></span>Dihitung dari harga harian {sp2kp?.url ? <a href={sp2kp.url} target="_blank" rel="noreferrer" className="underline">{sp2kp.name} ({sp2kp.publisher}) <ExternalLink className="inline h-3 w-3" /></a> : null}. Bulan berjalan belum lengkap.</p>
           </>
         )}
       </section>

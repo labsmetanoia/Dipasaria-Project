@@ -22,6 +22,7 @@ export async function fetchJson(url: string, opts: { fixture: string; fallback?:
   }
   if (!res.ok) throw new IntelFetchError(`sumber menjawab HTTP ${res.status}`);
   const text = await res.text();
+  if (/Akses Ditolak|requested URL was rejected/i.test(text)) throw new IntelFetchError("sumber menolak akses otomatis");
   try { return JSON.parse(text); } catch { throw new IntelFetchError("jawaban sumber bukan JSON (format situs mungkin berubah)"); }
 }
 

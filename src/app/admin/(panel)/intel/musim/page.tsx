@@ -1,4 +1,5 @@
 // Seasonal view: each measure by calendar month, one line per year, from the monthly figures the sources publish.
+// Panels without data are left out (the PIHPS ones while Bank Indonesia is switched off).
 import { ExternalLink } from "lucide-react";
 import { getRepo } from "@/lib/data";
 import { nowJakarta } from "@/lib/format";
@@ -29,6 +30,9 @@ export default async function IntelSeasonPage() {
     eggP: intelSeriesId("pihps", "com_10", "producer", "national", "id", "monthly"),
     eggR: intelSeriesId("pihps", "com_10", "retail_traditional", "national", "id", "monthly"),
     kembung: intelSeriesId("sp2kp", "30", "consumer", "national", "id", "daily"),
+    chickC: intelSeriesId("sp2kp", "27", "consumer", "national", "id", "daily"),
+    eggC: intelSeriesId("sp2kp", "25", "consumer", "national", "id", "daily"),
+    shrimpC: intelSeriesId("sp2kp", "40", "consumer", "national", "id", "daily"),
   };
   const obs = await repo.listIntelObservations(Object.values(id), SINCE);
   const of = (sid: string) => obs.filter((o) => o.series_id === sid);
@@ -38,6 +42,9 @@ export default async function IntelSeasonPage() {
     { title: "Harga rata-rata ikan didaratkan (nilai ÷ volume)", unit: "Rp/kg", table: byMonth(impliedPrice(of(id.vol), of(id.val))), source: "pipp", kind: "estimate", note: "Dihitung dari nilai dan volume pendaratan PIPP; semua jenis dan ukuran digabung.", format: rp },
     { title: "Kedatangan kapal di pelabuhan perikanan", unit: "kapal", table: byMonth(of(id.arr)), source: "pipp", kind: "official", format: (v) => `${(v / 1000).toLocaleString("id-ID", { maximumFractionDigits: 1 })}rb` },
     { title: "Ikan kembung, harga konsumen", unit: "Rp/kg", table: byMonth(monthlyMean(of(id.kembung))), source: "sp2kp", kind: "estimate", note: "Rata-rata bulanan dihitung dari harga harian SP2KP.", format: rp },
+    { title: "Udang basah, harga konsumen", unit: "Rp/kg", table: byMonth(monthlyMean(of(id.shrimpC))), source: "sp2kp", kind: "estimate", note: "Rata-rata bulanan dihitung dari harga harian SP2KP.", format: rp },
+    { title: "Daging ayam ras, harga konsumen", unit: "Rp/kg", table: byMonth(monthlyMean(of(id.chickC))), source: "sp2kp", kind: "estimate", note: "Rata-rata bulanan dihitung dari harga harian SP2KP.", format: rp },
+    { title: "Telur ayam ras, harga konsumen", unit: "Rp/kg", table: byMonth(monthlyMean(of(id.eggC))), source: "sp2kp", kind: "estimate", note: "Rata-rata bulanan dihitung dari harga harian SP2KP.", format: rp },
     { title: "Daging ayam ras, harga produsen", unit: "Rp/kg", table: byMonth(of(id.chickP)), source: "pihps", kind: "official", format: rp },
     { title: "Daging ayam ras, pasar tradisional", unit: "Rp/kg", table: byMonth(of(id.chickR)), source: "pihps", kind: "official", format: rp },
     { title: "Telur ayam ras, harga produsen", unit: "Rp/kg", table: byMonth(of(id.eggP)), source: "pihps", kind: "official", format: rp },

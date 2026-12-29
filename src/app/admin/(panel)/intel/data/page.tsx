@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 import { getRepo } from "@/lib/data";
 import { addDays, formatDate, nowJakarta } from "@/lib/format";
 import { CLASS_LABEL, INTEL_SOURCES, LEVEL_LABEL } from "@/lib/intel/sources";
+import { pihpsEnabled } from "@/lib/intel/pihps";
 import { isStale } from "@/lib/intel/signals";
 import { PriceChart, type ChartSeries } from "@/components/admin/intel/PriceChart";
 import { ClassBadge, formatValue, StaleBadge } from "@/components/admin/intel/Labels";
@@ -10,13 +11,13 @@ import { ClassBadge, formatValue, StaleBadge } from "@/components/admin/intel/La
 export const dynamic = "force-dynamic";
 
 const PERIODS = [[30, "30 hari"], [120, "120 hari"], [365, "1 tahun"], [1095, "3 tahun"]] as const;
-const SERIES_SOURCES = INTEL_SOURCES.filter((s) => ["pipp", "pihps", "sp2kp", "manual"].includes(s.id));
+const SERIES_SOURCES = INTEL_SOURCES.filter((s) => ["pipp", "sp2kp", "manual", ...(pihpsEnabled() ? ["pihps"] : [])].includes(s.id));
 
 export default async function IntelDataPage({ searchParams }: { searchParams: Promise<{ sumber?: string; komoditas?: string; hari?: string }> }) {
   const repo = await getRepo();
   const q = await searchParams;
   const today = nowJakarta().date;
-  const source = SERIES_SOURCES.find((s) => s.id === q.sumber)?.id ?? "pihps";
+  const source = SERIES_SOURCES.find((s) => s.id === q.sumber)?.id ?? "sp2kp";
   const days = PERIODS.find(([d]) => String(d) === q.hari)?.[0] ?? 120;
   const all = await repo.listIntelSeries({ source_id: source });
   const commodities = [...new Map(all.map((s) => [s.commodity_key, s.latin_name ? `${s.name} (${s.latin_name})` : s.name])).entries()].sort((a, b) => a[1].localeCompare(b[1], "id"));

@@ -8,11 +8,14 @@ import { deleteReferenceAction, saveReferenceAction } from "@/actions/intel";
 import { Field } from "@/components/ui";
 
 const TARGETS = [
-  ["pihps:com_7:producer", "Daging ayam ras, harga produsen (PIHPS)"],
-  ["pihps:com_7:retail_traditional", "Daging ayam ras, pasar tradisional (PIHPS)"],
-  ["pihps:com_10:producer", "Telur ayam ras, harga produsen (PIHPS)"],
-  ["pihps:com_10:retail_traditional", "Telur ayam ras, pasar tradisional (PIHPS)"],
   ["sp2kp:30:consumer", "Ikan kembung, harga konsumen (SP2KP)"],
+  ["sp2kp:27:consumer", "Daging ayam ras, harga konsumen (SP2KP)"],
+  ["sp2kp:25:consumer", "Telur ayam ras, harga konsumen (SP2KP)"],
+  ["sp2kp:40:consumer", "Udang basah, harga konsumen (SP2KP)"],
+  ["pihps:com_7:producer", "Daging ayam ras, harga produsen (PIHPS, tidak aktif)"],
+  ["pihps:com_7:retail_traditional", "Daging ayam ras, pasar tradisional (PIHPS, tidak aktif)"],
+  ["pihps:com_10:producer", "Telur ayam ras, harga produsen (PIHPS, tidak aktif)"],
+  ["pihps:com_10:retail_traditional", "Telur ayam ras, pasar tradisional (PIHPS, tidak aktif)"],
 ] as const;
 type Draft = { id?: string; name: string; kind: string; value: string; target: string; regulation: string; source_url: string; valid_from: string; note: string };
 const EMPTY: Draft = { name: "", kind: "floor", value: "", target: TARGETS[0][0], regulation: "", source_url: "", valid_from: "", note: "" };

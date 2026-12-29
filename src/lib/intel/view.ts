@@ -1,12 +1,17 @@
 // Loads what the market-intelligence screens show: products with their links, the series and values for them, ports,
 // the collection log, and the signals computed from all of it.
-import type { IntelFetch, IntelLink, IntelObservation, IntelPlace, IntelSeries, Product } from "@/lib/types";
+import type { IntelFetch, IntelLink, IntelObservation, IntelPlace, IntelReference, IntelSeries, Product } from "@/lib/types";
 import type { Repo } from "@/lib/data/repo";
 import { addDays, nowJakarta } from "@/lib/format";
 import { effectiveLinks, type PippSpecies } from "./links";
+import { comparableRef } from "./economy";
+import { pihpsEnabled } from "./pihps";
 import { computeSignals, isStale, type Signal } from "./signals";
 
 export const HISTORY_DAYS = 120;
+
+/** Reference prices, each pointed at a market series that is being collected; empty until the table exists. */
+export const loadReferences = async (repo: Repo): Promise<IntelReference[]> => (await repo.listIntelReferences().catch(() => [])).map((r) => comparableRef(r, pihpsEnabled()));
 
 /** PIPP species seen in the national daily or monthly list (the monthly list is longer), one entry per species code. */
 export function pippSpecies(series: IntelSeries[]): PippSpecies[] {
@@ -41,12 +46,12 @@ export async function loadIntel(repo: Repo, opts: { withSignals?: boolean } = {}
   const active = products.filter((p) => p.is_active);
   const links = effectiveLinks(active, saved, species);
   const allLinks = [...links.values()].flatMap((x) => x.links);
-  const refKeys = opts.withSignals ? (await repo.listIntelReferences().catch(() => [])).map((r) => ({ source_id: r.source_id, commodity_key: r.commodity_key })) : [];
+  const refKeys = opts.withSignals ? (await loadReferences(repo)).map((r) => ({ source_id: r.source_id, commodity_key: r.commodity_key })) : [];
   const series = seriesForLinks(allSeries, [...allLinks, ...refKeys]);
   const obs = await repo.listIntelObservations(series.map((s) => s.id), addDays(today, -HISTORY_DAYS));
   let signals: Signal[] = [], notes: string[] = [];
   if (opts.withSignals) {
-    const [purchases, demand, references] = await Promise.all([repo.listPurchases({ from: addDays(today, -28), to: today }), repo.productDemand(addDays(today, -56), today), repo.listIntelReferences().catch(() => [])]);
+    const [purchases, demand, references] = await Promise.all([repo.listPurchases({ from: addDays(today, -28), to: today }), repo.productDemand(addDays(today, -56), today), loadReferences(repo)]);
     ({ signals, notes } = computeSignals({ today, products: active, links: new Map([...links].map(([k, v]) => [k, v.links])), series, obs, purchases, demand, transportPerKg: settings.intel_transport_per_kg ?? 2000, references }));
   }
   return { today, products, links, species, series, obs, places, fetches, signals, notes };

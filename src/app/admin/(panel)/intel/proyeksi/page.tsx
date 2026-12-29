@@ -5,8 +5,8 @@ import { addDays, formatDate } from "@/lib/format";
 import { loadIntel } from "@/lib/intel/view";
 import { HORIZON_DAYS, lookBack, MIN_DIRECTION_TESTS, MIN_POINTS, nextMonthRecord, project } from "@/lib/intel/forecast";
 import { ALERT_HISTORY_DAYS, seriesLabel } from "@/lib/intel/alerts";
-import { monthName } from "@/lib/intel/season";
-import { PIHPS_FOODS } from "@/lib/intel/pihps";
+import { monthlyMean, monthName } from "@/lib/intel/season";
+import { SP2KP_ALL } from "@/lib/intel/sp2kp";
 import { ProjectionChart } from "@/components/admin/intel/ProjectionChart";
 import { ClassBadge } from "@/components/admin/intel/Labels";
 import { Badge } from "@/components/ui";
@@ -21,14 +21,13 @@ export default async function IntelProjectionPage() {
   const repo = await getRepo();
   const d = await loadIntel(repo);
   const daily = d.series.filter((s) => s.cadence === "daily" && s.region_kind === "national" && s.unit === "Rp/kg").sort((a, b) => a.name.localeCompare(b.name, "id") || a.level.localeCompare(b.level));
-  // monthly averages: the followed products' chicken and egg series, and the ten strategic foods
-  const foods = await repo.listIntelSeries({ source_id: "pihps", commodity_keys: PIHPS_FOODS.map((f) => f.key) });
-  const monthly = [...new Map([...d.series, ...foods].map((s) => [s.id, s])).values()].filter((s) => s.cadence === "monthly" && s.region_kind === "national" && s.unit === "Rp/kg" && (s.level === "producer" || s.level === "retail_traditional")).sort((a, b) => a.name.localeCompare(b.name, "id") || a.level.localeCompare(b.level));
+  // monthly averages worked out from Kemendag's daily prices: what we sell, and the ten foods
+  const monthly = (await repo.listIntelSeries({ source_id: "sp2kp", commodity_keys: SP2KP_ALL.map((v) => v.key) })).sort((a, b) => a.name.localeCompare(b.name, "id"));
   const [obs, mObs] = await Promise.all([repo.listIntelObservations(daily.map((s) => s.id), addDays(d.today, -ALERT_HISTORY_DAYS)), repo.listIntelObservations(monthly.map((s) => s.id), addDays(d.today, -7 * 366))]);
   const rows = daily.map((s) => { const mine = obs.filter((o) => o.series_id === s.id).sort((a, b) => a.as_of.localeCompare(b.as_of)); return { s, mine, r: project(s, mine, d.today), back: lookBack(s, mine, d.today) }; });
   const ready = rows.filter((x) => x.r.ok), waiting = rows.filter((x) => !x.r.ok);
   const m = Number(d.today.slice(5, 7)) - 1;
-  const record = monthly.map((s) => ({ s, rec: nextMonthRecord(mObs.filter((o) => o.series_id === s.id), d.today) })).filter((x) => x.rec.steps.length > 0);
+  const record = monthly.map((s) => ({ s, rec: nextMonthRecord(monthlyMean(mObs.filter((o) => o.series_id === s.id)), d.today) })).filter((x) => x.rec.steps.length > 0);
   const years = [...new Set(record.flatMap((x) => x.rec.steps.map((st) => st.from.slice(0, 4))))].sort();
 
   return (
@@ -95,7 +94,7 @@ export default async function IntelProjectionPage() {
             </table>
           </div>
         )}
-        <p className="mt-2 text-xs text-mute"><span className="mr-1.5 inline-block"><ClassBadge c="official" /></span>Dihitung dari rata-rata bulanan PIHPS (Bank Indonesia).</p>
+        <p className="mt-2 text-xs text-mute"><span className="mr-1.5 inline-block"><ClassBadge c="estimate" /></span>Rata-rata bulanan dihitung dari harga harian SP2KP (Kementerian Perdagangan).</p>
       </section>
     </div>
   );

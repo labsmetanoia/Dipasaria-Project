@@ -10,9 +10,9 @@ import { pippSpecies } from "./view";
 import { fetchSst, parseSst } from "./oisst";
 import { fetchTrade, parseTrade } from "./comtrade";
 import { bpsKey, catalogueLayer, fetchIndicators, fetchSubjects, fetchTable, fetchVariables, pickVariables, tablesLayer, type BpsCatalogue, type BpsTable } from "./bps";
-import { fetchPihps, fetchPihpsFood, fetchPihpsMonthly, parsePihps, parsePihpsFood, parsePihpsMonthly, PIHPS_COMMODITIES, PIHPS_FOODS, PIHPS_LEVELS } from "./pihps";
+import { fetchPihps, fetchPihpsFood, fetchPihpsMonthly, parsePihps, parsePihpsFood, parsePihpsMonthly, PIHPS_COMMODITIES, PIHPS_FOODS, PIHPS_LEVELS, pihpsEnabled } from "./pihps";
 import { parseArrivals, parseNational, parsePortPlaces, parsePorts, parseVolume, pipp } from "./pipp";
-import { fetchSp2kp, parseSp2kp, SP2KP_VARIANTS } from "./sp2kp";
+import { fetchSp2kp, parseSp2kp, SP2KP_ALL } from "./sp2kp";
 
 export interface IntelTask { key: string; source_id: string; run: () => Promise<number>; timeoutMs?: number }
 /** A task that failed this many times today waits for tomorrow, so one broken source cannot hold up the rest. */
@@ -29,7 +29,9 @@ const TASK_MS = 6500;
 
 async function save(repo: Repo, p: { series: IntelSeries[]; obs: IntelObservation[] }): Promise<number> {
   if (p.series.length) await repo.upsertIntelSeries(dedupe(p.series));
-  return p.obs.length ? repo.upsertIntelObservations(p.obs) : 0;
+  // one value per series and date: a source can list the same port twice, and the database refuses such a batch
+  const obs = [...new Map(p.obs.map((o) => [`${o.series_id}|${o.as_of}`, o])).values()];
+  return obs.length ? repo.upsertIntelObservations(obs) : 0;
 }
 const dedupe = (xs: IntelSeries[]) => [...new Map(xs.map((s) => [s.id, s])).values()];
 
@@ -61,18 +63,19 @@ export async function intelTasks(repo: Repo, today: string): Promise<IntelTask[]
     const sp = species.find((s) => s.key === key) ?? { key, name: `Jenis ${key}`, latin: null };
     tasks.push({ key: `pipp:port:${key}:monthly`, source_id: "pipp", run: async () => save(repo, parsePorts(await pipp.byPort(key, "Bulanan"), sp, "Bulanan", today, now())) });
   }
-  for (const c of PIHPS_COMMODITIES) for (const l of PIHPS_LEVELS) {
-    tasks.push({ key: `pihps:${c.key}:${l.level}`, source_id: "pihps", run: async () => save(repo, parsePihps(await fetchPihps(c.key, l.id, await windowStart(repo, "pihps", c.key, l.level, today), today), c, l.level, now())) });
-  }
-  // Monthly national averages since 2024 for the seasonal view: on Mondays, or while they have never been collected.
-  const monthlyHave = new Set((await repo.listIntelSeries({ source_id: "pihps", commodity_keys: PIHPS_COMMODITIES.map((c) => c.key) })).filter((s) => s.cadence === "monthly").map((s) => s.level));
   const monday = new Date(`${today}T00:00:00Z`).getUTCDay() === 1;
-  {
+  // Bank Indonesia: off by default, because its site refuses automated requests (see pihpsEnabled).
+  if (pihpsEnabled()) {
+    for (const c of PIHPS_COMMODITIES) for (const l of PIHPS_LEVELS) {
+      tasks.push({ key: `pihps:${c.key}:${l.level}`, source_id: "pihps", run: async () => save(repo, parsePihps(await fetchPihps(c.key, l.id, await windowStart(repo, "pihps", c.key, l.level, today), today), c, l.level, now())) });
+    }
+    // Monthly national averages since 2024 for the seasonal view: on Mondays, or while they have never been collected.
+    const monthlyHave = new Set((await repo.listIntelSeries({ source_id: "pihps", commodity_keys: PIHPS_COMMODITIES.map((c) => c.key) })).filter((s) => s.cadence === "monthly").map((s) => s.level));
     for (const l of PIHPS_LEVELS) if (monday || !monthlyHave.has(l.level)) tasks.push({ key: `pihps:monthly:${l.level}`, source_id: "pihps", timeoutMs: 8500, run: async () => save(repo, parsePihpsMonthly(await fetchPihpsMonthly(l.id, MONTHLY_SINCE, today), l.level, today, now())) });
+    // The ten strategic foods (monthly, traditional markets): a food-price view while the official CPI needs a BPS key.
+    const foodHave = (await repo.listIntelSeries({ source_id: "pihps", commodity_keys: PIHPS_FOODS.map((f) => f.key) })).length;
+    if (monday || foodHave < PIHPS_FOODS.length) tasks.push({ key: "pihps:food:monthly", source_id: "pihps", timeoutMs: 8500, run: async () => save(repo, parsePihpsFood(await fetchPihpsFood(MONTHLY_SINCE, today), today, now())) });
   }
-  // The ten strategic foods (monthly, traditional markets): a food-price view while the official CPI needs a BPS key.
-  const foodHave = (await repo.listIntelSeries({ source_id: "pihps", commodity_keys: PIHPS_FOODS.map((f) => f.key) })).length;
-  if (monday || foodHave < PIHPS_FOODS.length) tasks.push({ key: "pihps:food:monthly", source_id: "pihps", timeoutMs: 8500, run: async () => save(repo, parsePihpsFood(await fetchPihpsFood(MONTHLY_SINCE, today), today, now())) });
   // Trade by HS code for the last three complete years. An older year is asked for while it is missing. Last year is
   // published late and revised, so it is asked for during the first fill (while the year before it is missing) and
   // then on Mondays only: the keyless endpoint allows about three calls before a 20-minute pause, and an unpublished
@@ -118,7 +121,7 @@ export async function intelTasks(repo: Repo, today: string): Promise<IntelTask[]
       } });
     }
   }
-  for (const v of SP2KP_VARIANTS) {
+  for (const v of SP2KP_ALL) {
     tasks.push({ key: `sp2kp:${v.key}`, source_id: "sp2kp", run: async () => save(repo, parseSp2kp(await fetchSp2kp(v.key, await windowStart(repo, "sp2kp", v.key, "consumer", today), today), v, now())) });
   }
   return tasks;

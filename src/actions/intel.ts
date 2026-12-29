@@ -109,6 +109,9 @@ const REF_TARGETS: Record<string, { source_id: string; commodity_key: string; le
   "pihps:com_10:producer": { source_id: "pihps", commodity_key: "com_10", level: "producer" },
   "pihps:com_10:retail_traditional": { source_id: "pihps", commodity_key: "com_10", level: "retail_traditional" },
   "sp2kp:30:consumer": { source_id: "sp2kp", commodity_key: "30", level: "consumer" },
+  "sp2kp:27:consumer": { source_id: "sp2kp", commodity_key: "27", level: "consumer" },
+  "sp2kp:25:consumer": { source_id: "sp2kp", commodity_key: "25", level: "consumer" },
+  "sp2kp:40:consumer": { source_id: "sp2kp", commodity_key: "40", level: "consumer" },
 };
 
 /** Adds or changes a reference price (a price set by regulation) and the market series it is compared with. */

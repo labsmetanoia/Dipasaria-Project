@@ -533,6 +533,7 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
     const H = await jiti.import("../src/lib/intel/pihps.ts");
     const K = await jiti.import("../src/lib/intel/sp2kp.ts");
     const { rupiahNumber, IntelFetchError } = await jiti.import("../src/lib/intel/http.ts");
+    process.env.PIHPS_ENABLED = "1"; // Bank Indonesia is off in production (checked further down); its parsers stay covered here
     const { suggestLinks } = await jiti.import("../src/lib/intel/links.ts");
     const G = await jiti.import("../src/lib/intel/signals.ts");
     const { intelSeriesId } = await jiti.import("../src/lib/intel/sources.ts");
@@ -563,8 +564,8 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
     check(sug({ id: "a", name: "Kakap Merah", slug: "", category_id: "c_ikan", scientific_name: "Lutjanus malabaricus" }) === "pipp:999", "exact species is preferred to the genus line");
     check(sug({ id: "a", name: "Kakap Merah", slug: "", category_id: "c_ikan", scientific_name: "Lutjanus argentimaculatus" }) === "pipp:10373", "without an exact species, the genus line (Lutjanus spp) is suggested");
     check(sug({ id: "a", name: "Kembung", slug: "", category_id: "c_ikan", scientific_name: "Rastrelliger kanagurta" }) === "pipp:2,sp2kp:30", "kembung links to its landing price and to the SP2KP consumer price");
-    check(sug({ id: "a", name: "Ayam Potong Segar", slug: "", category_id: "c_ayam", scientific_name: null }) === "pihps:com_7" && sug({ id: "a", name: "Sayap Ayam Beku", slug: "", category_id: "c_ayam", scientific_name: null }) === "", "fresh chicken links to PIHPS broiler meat; frozen wings get no suggestion");
-    check(sug({ id: "a", name: "Telur Ayam Negeri", slug: "", category_id: "c_telur", scientific_name: null }) === "pihps:com_10" && sug({ id: "a", name: "Telur Bebek", slug: "", category_id: "c_telur", scientific_name: null }) === "" && sug({ id: "a", name: "Udang Vaname", slug: "", category_id: "c_udang", scientific_name: "Litopenaeus vannamei" }) === "", "ayam negeri eggs link to PIHPS eggs; duck eggs and farmed vannamei get none");
+    check(sug({ id: "a", name: "Ayam Potong Segar", slug: "", category_id: "c_ayam", scientific_name: null }) === "sp2kp:27,pihps:com_7" && sug({ id: "a", name: "Sayap Ayam Beku", slug: "", category_id: "c_ayam", scientific_name: null }) === "", "fresh chicken links to broiler meat at SP2KP (and PIHPS while on); frozen wings get no suggestion");
+    check(sug({ id: "a", name: "Telur Ayam Negeri", slug: "", category_id: "c_telur", scientific_name: null }) === "sp2kp:25,pihps:com_10" && sug({ id: "a", name: "Telur Bebek", slug: "", category_id: "c_telur", scientific_name: null }) === "" && sug({ id: "a", name: "Udang Vaname", slug: "", category_id: "c_udang", scientific_name: "Litopenaeus vannamei" }) === "", "ayam negeri eggs link to PIHPS eggs; duck eggs and farmed vannamei get none");
 
     // signals
     const today = "2026-12-22";
@@ -758,6 +759,32 @@ const check = (cond, name) => { if (cond) { oks++; console.log("ok: " + name); }
     check((await repo.listIntelSeries({ source_id: "pihps" })).filter((x) => x.cadence === "monthly" && x.commodity_key.startsWith("com_")).length === 8, "the monthly history is collected for all four market levels, not only the first");
     check((await repo.getIntelLayer("sst")).data.points.length > 150 && (await repo.listIntelSeries({ source_id: "pipp" })).some((x) => x.level === "vessel_arrivals") && (await repo.listIntelSeries({ source_id: "pihps" })).some((x) => x.cadence === "monthly"), "the collection also stores the sea temperature layer, vessel arrivals and the monthly history");
     check(vol2.done[0].status === "ok" && vol2.done[0].rows > 20, "the slow monthly volume feed is accepted when handed over by the scheduled function");
+    // production: Bank Indonesia off (its site refuses automated requests), chicken, eggs and foods from Kemendag
+    {
+      delete process.env.PIHPS_ENABLED;
+      const E = await jiti.import("../src/lib/intel/economy.ts"), SEA = await jiti.import("../src/lib/intel/season.ts");
+      check(sug({ id: "a", name: "Ayam Potong Segar", slug: "", category_id: "c_ayam", scientific_name: null }) === "sp2kp:27" && sug({ id: "a", name: "Telur Ayam Negeri", slug: "", category_id: "c_telur", scientific_name: null }) === "sp2kp:25" && sug({ id: "a", name: "Kembung", slug: "", category_id: "c_ikan", scientific_name: "Rastrelliger kanagurta" }) === "pipp:2,sp2kp:30", "with Bank Indonesia off, chicken and eggs link to Kemendag's prices only");
+      let dup = 0;
+      const strict = { ...repo, upsertIntelObservations: async (rows) => { const k = rows.map((r) => `${r.series_id}|${r.as_of}`); if (new Set(k).size !== k.length) { dup++; throw new Error("ON CONFLICT DO UPDATE command cannot affect row a second time"); } return repo.upsertIntelObservations(rows); } };
+      const off = await RUN.runIntel(strict, { budgetMs: 60000, force: true });
+      check(!off.done.some((d) => d.task.startsWith("pihps:")) && off.done.filter((d) => d.task.startsWith("sp2kp:")).length === 12 && off.done.every((d) => d.status === "ok"), "with Bank Indonesia off nothing is asked of it, and Kemendag's twelve prices are collected");
+      const twice = P.parsePorts(fx("pipp-port-2"), { key: "2", name: "Kembung", latin: null }, "Bulanan", today, now).obs.filter((o) => o.series_id.includes("masami"));
+      check(twice.length === 4 && off.done.some((d) => d.task === "pipp:port:2:monthly") && dup === 0, "a port that KKP lists four times is saved once, so the database does not refuse the batch");
+      const sp27 = K.parseSp2kp(fx("sp2kp-27"), K.SP2KP_VARIANTS.find((v) => v.key === "27"), now), oil = K.parseSp2kp(fx("sp2kp-17"), K.SP2KP_FOODS.find((v) => v.key === "17"), now);
+      check(sp27.obs.length === 482 && sp27.obs.at(-1).value === 39393 && sp27.series[0].name === "Daging ayam ras" && sp27.series[0].unit === "Rp/kg" && oil.series[0].unit === "Rp/liter" && oil.obs.at(-1).value === 22729, "Kemendag: chicken Rp39,393/kg on 28 Dec with two years of history; cooking oil is per litre");
+      const fs2 = K.SP2KP_FOODS.map((v) => K.parseSp2kp(fx(`sp2kp-${v.key}`), v, now));
+      const ft2 = E.foodTable(fs2.map((x) => x.series[0]), fs2.flatMap((x) => SEA.monthlyMean(x.obs).map((o) => ({ ...o, series_id: x.series[0].id, fetched_at: now }))), "2026-12-29");
+      const nov = sp27.obs.filter((o) => o.as_of.startsWith("2026-11")).map((o) => o.value);
+      check(ft2.month === "2026-11-01" && ft2.compared === 10 && ft2.medianYoy !== null && ft2.rows.find((r) => r.key === "27").value === Math.round(nov.reduce((x, y) => x + y, 0) / nov.length) && ft2.rows.find((r) => r.key === "17").unit === "Rp/liter", "ten foods: the last complete month is the mean of its daily prices, compared with a year earlier");
+      const moved = refs.map((r) => E.comparableRef(r, false));
+      check(moved.find((r) => r.id === "ref_ayam_konsumen").commodity_key === "27" && moved.find((r) => r.id === "ref_telur_konsumen").source_id === "sp2kp" && moved.find((r) => r.id === "ref_telur_produsen").source_id === "pihps" && refs.every((r) => E.comparableRef(r, true) === r), "consumer reference prices are compared with Kemendag's prices; the producer one has no stand-in and gets no verdict");
+      const { fetchJson } = await jiti.import("../src/lib/intel/http.ts");
+      const realFetch = globalThis.fetch, dir = process.env.INTEL_FIXTURES_DIR; delete process.env.INTEL_FIXTURES_DIR;
+      globalThis.fetch = async () => new Response("<html>Bank Indonesia Akses Ditolak URL yang Anda minta ditolak.</html>", { status: 200 });
+      let refused = ""; try { await fetchJson("https://example.test/", { fixture: "x" }); } catch (e) { refused = e.message; }
+      globalThis.fetch = realFetch; process.env.INTEL_FIXTURES_DIR = dir;
+      check(refused === "sumber menolak akses otomatis", "a refusal page is reported as a refusal, not as a changed format");
+    }
     process.env.INTEL_FIXTURES_DIR = path.join(__dirname, "fixtures/does-not-exist");
     const f1 = await RUN.runIntel(repo, { budgetMs: 60000, force: true });
     await RUN.runIntel(repo, { budgetMs: 60000 }); await RUN.runIntel(repo, { budgetMs: 60000 });

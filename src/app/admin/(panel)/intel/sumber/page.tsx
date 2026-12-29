@@ -2,7 +2,7 @@ import { ExternalLink } from "lucide-react";
 import { getRepo } from "@/lib/data";
 import { loadIntel } from "@/lib/intel/view";
 import { INTEL_SOURCES } from "@/lib/intel/sources";
-import { PIHPS_COMMODITIES } from "@/lib/intel/pihps";
+import { PIHPS_COMMODITIES, pihpsEnabled } from "@/lib/intel/pihps";
 import { SP2KP_VARIANTS } from "@/lib/intel/sp2kp";
 import { RunNow } from "@/components/admin/intel/RunNow";
 import { LinksEditor, type LinkRow, type Option } from "@/components/admin/intel/LinksEditor";
@@ -21,7 +21,7 @@ export default async function IntelSourcesPage() {
   const rows: LinkRow[] = d.products.filter((p) => p.is_active && p.category_id !== "c_paket" && p.category_id !== "c_bumbu").map((p) => ({ id: p.id, name: p.name, links: (d.links.get(p.id)?.links ?? []).map((l) => ({ source_id: l.source_id, commodity_key: l.commodity_key, label: l.label })), suggested: d.links.get(p.id)?.suggested ?? true }));
   const options: Option[] = [
     ...d.species.map((s) => ({ source_id: "pipp", commodity_key: s.key, label: `${s.name}${s.latin ? ` (${s.latin})` : ""}` })),
-    ...PIHPS_COMMODITIES.map((c) => ({ source_id: "pihps", commodity_key: c.key, label: c.name })),
+    ...(pihpsEnabled() ? PIHPS_COMMODITIES : []).map((c) => ({ source_id: "pihps", commodity_key: c.key, label: c.name })),
     ...SP2KP_VARIANTS.map((v) => ({ source_id: "sp2kp", commodity_key: v.key, label: v.name })),
   ];
   return (
@@ -46,7 +46,7 @@ export default async function IntelSourcesPage() {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-mute">Ketiga sumber resmi tidak menerbitkan ketentuan penggunaan API. Angkanya hanya dipakai di back-office ini, selalu dengan nama sumber dan tautannya.</p>
+        <p className="mt-2 text-xs text-mute">PIPP dan SP2KP tidak menerbitkan ketentuan penggunaan API. Bank Indonesia (PIHPS) menolak akses otomatis, jadi datanya tidak lagi diambil; harga ayam, telur, dan pangan pokok kini dari Kementerian Perdagangan. Angkanya hanya dipakai di back-office ini, selalu dengan nama sumber dan tautannya.</p>
       </section>
 
       <section className="card p-4">
