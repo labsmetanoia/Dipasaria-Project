@@ -105,9 +105,32 @@ export function parseVolume(json: unknown, today: string, fetchedAt: string): Pa
   return out;
 }
 
+/** National monthly vessel arrivals at the fishing ports, for the years the chart shows. Future months are skipped. */
+export function parseArrivals(json: unknown, today: string, fetchedAt: string): Parsed {
+  const o = (json as { aktivitas_kedatangan_kapal?: { column_chart_option?: Record<string, unknown> } } | null)?.aktivitas_kedatangan_kapal?.column_chart_option;
+  if (!o) throw new IntelFetchError("format PIPP berubah: grafik kedatangan kapal tidak ditemukan");
+  const sid = intelSeriesId("pipp", "vessel_arrivals", "vessel_arrivals", "national", "id", "monthly");
+  const obs: IntelObservation[] = [];
+  for (const c of [1, 2]) {
+    const year = Number(o[`column_${c}_series_name`]);
+    let data: unknown;
+    try { data = JSON.parse(String(o[`column_${c}_series_data`])); } catch { throw new IntelFetchError("format PIPP berubah: data kedatangan kapal tidak terbaca"); }
+    if (!Number.isInteger(year) || !Array.isArray(data) || data.length > 12) throw new IntelFetchError("format PIPP berubah: data kedatangan kapal tidak terbaca");
+    data.forEach((v, m) => {
+      const asOf = `${year}-${String(m + 1).padStart(2, "0")}-01`;
+      const n = Number(v);
+      if (asOf > today || !Number.isFinite(n) || n <= 0) return;
+      obs.push({ series_id: sid, as_of: asOf, value: Math.round(n), fetched_at: fetchedAt });
+    });
+  }
+  if (obs.length === 0) throw new IntelFetchError("PIPP tidak mengirim angka kedatangan kapal");
+  return { series: [{ id: sid, source_id: "pipp", commodity_key: "vessel_arrivals", name: "Kedatangan kapal di pelabuhan perikanan", latin_name: null, level: "vessel_arrivals", region_kind: "national", region_code: "id", region_name: "Indonesia", unit: "kapal", cadence: "monthly", data_class: "official", source_url: PAGE }], obs };
+}
+
 export const pipp = {
   national: (period: PippPeriod) => fetchJson(`${BASE}/dt-harga-rata-rata-ikan-yang-didaratkan?showDataBy=${period}&jenisIkanSelected=&length=1000`, { fixture: `pipp-national-${period}`, fallback: "pipp-national-daily" }),
   byPort: (speciesKey: string, period: PippPeriod) => fetchJson(`${BASE}/dt-harga-rata-rata-ikan-yang-didaratkan-dipelabuhan?showDataBy=${period}&idJenisIkan=${encodeURIComponent(speciesKey)}&length=1000`, { fixture: `pipp-port-${speciesKey}`, fallback: "pipp-port-monthly-10373" }),
   ports: () => fetchJson(`${BASE}/peta-sebaran-pendaratan-ikan?showDataBy=Bulanan`, { fixture: "pipp-ports" }),
+  arrivals: () => fetchJson(`${BASE}/aktivitas-kedatangan-kapal`, { fixture: "pipp-arrivals", timeoutMs: 8000 }),
   volume: () => fetchJson(`${BASE}/volume-dan-nilai-perdaratan-ikan?showDataBy=Bulanan`, { fixture: "pipp-volume" }),
 };

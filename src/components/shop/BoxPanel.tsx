@@ -2,7 +2,7 @@
 // "Kotak mingguan": a household's subscription on its account page. Pick the items (a value box, a past order, the
 // cart, or any products), one delivery day, every week or every second week, a slot and a saved address.
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { CalendarClock, Loader2, PackageCheck, Pause, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import type { CustomerAddress, DeliveryArea, DeliverySlot, PaymentMethod, Product, Settings, StandingOrder, StandingOrderLine, StandingOrderRun } from "@/lib/types";
 import { deliveryFee } from "@/lib/pricing";

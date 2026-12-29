@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRouter } from "next/navigation";
 import { Loader2, MessageCircle, RotateCcw } from "lucide-react";
 import type { WaMessage } from "@/lib/types";

@@ -1,7 +1,7 @@
 // Chef's yield and portion-cost calculator: a public page for restaurant buyers. Visitors see household prices;
 // a signed-in restaurant sees its own (wholesale, discount and contract prices), so the wholesale list stays private.
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { getRepo } from "@/lib/data";
 import { getT } from "@/lib/i18n/server";
 import { getCurrentAccount } from "@/lib/auth";

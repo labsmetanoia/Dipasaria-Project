@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/data";
 import { AccountsAdmin } from "@/components/admin/AccountsAdmin";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { formatDateTime } from "@/lib/format";
 
 export default async function AccountsPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {

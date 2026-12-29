@@ -2,7 +2,7 @@
 // Paste → draft → check → place. The draft is plain state here: every line can be changed, added or removed before
 // ordering, and prices are worked out with the restaurant's own prices (contract prices and discount included).
 import { useMemo, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { AlertTriangle, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import type { BusinessAccount, DeliveryArea, PaymentMethod, Product, Settings } from "@/lib/types";
 import { quote } from "@/lib/pricing";

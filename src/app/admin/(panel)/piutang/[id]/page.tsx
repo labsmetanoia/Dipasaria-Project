@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { FileText, Printer } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";

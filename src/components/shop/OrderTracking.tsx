@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n/client";
 import { confirmPaymentAction } from "@/actions/shop";
 import { skipBoxOrderAction } from "@/actions/box";
 import { TrackView } from "@/components/Track";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { msgCustomerAsk, msgCustomerPaid } from "@/lib/wa";
 import { PaymentBadge } from "@/components/ui";
 import { ReorderButton } from "./ReorderPanel";

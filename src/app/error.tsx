@@ -2,7 +2,7 @@
 // Shown when a page crashes. Server errors are already logged by instrumentation.ts (they carry a digest);
 // errors that happen only in the browser are reported from here.
 import { useEffect } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { RotateCcw } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { Emblem } from "@/components/Logo";

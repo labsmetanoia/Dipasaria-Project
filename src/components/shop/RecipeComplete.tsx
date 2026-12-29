@@ -1,7 +1,7 @@
 "use client";
 // "Lengkapi masakan": when the cart holds the main fish of one of our recipes, offer the rest of its ingredients in one
 // tap. Built from the recipe data already on the site; no tracking and no server call.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ChefHat, Plus } from "lucide-react";
 import type { BusinessAccount, CartLine, Product } from "@/lib/types";
 import { recipes } from "@/lib/content/recipes";

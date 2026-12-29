@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Check, Loader2, Plus, Search } from "lucide-react";
 import type { Category, Product, Variant } from "@/lib/types";
 import { setAvailabilityAction, updateVariantAction } from "@/actions/admin";

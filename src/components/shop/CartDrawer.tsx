@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { X, Trash2, ArrowRight } from "lucide-react";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ArrowRight, Search } from "lucide-react";
 import { SiteFrame } from "@/components/site/SiteFrame";
 import { Emblem } from "@/components/Logo";

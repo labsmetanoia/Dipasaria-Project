@@ -3,7 +3,7 @@ import { itemLot } from "@/lib/lots";
 import { LotSelect, TempInputs } from "@/components/admin/LotControls";
 import { requireAdmin } from "@/lib/auth";
 import { expireIfDue } from "@/lib/expiry";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { MessageCircle, ExternalLink } from "lucide-react";
 import { getRepo } from "@/lib/data";
 import { specLines } from "@/lib/specs";

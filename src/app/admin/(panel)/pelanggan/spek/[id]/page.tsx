@@ -1,6 +1,6 @@
 // Spec cards of one restaurant: how its chef wants each size prepared and packed. Shown on its orders, the packing
 // sheet and the cleaning partner's sheet, and pre-selected when the restaurant orders.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/data";

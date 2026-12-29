@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ClipboardList, CalendarDays, Fish, Truck } from "lucide-react";
 import { getRepo } from "@/lib/data";
 import { getCurrentAccount } from "@/lib/auth";

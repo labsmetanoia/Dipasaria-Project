@@ -2,7 +2,7 @@
 // the platform actually does (cut-off, final invoice from weighed weight, substitution choice, automatic expiry of unpaid
 // orders, terms ladder for restaurants). Have it reviewed by a lawyer before relying on it in a dispute.
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { getRepo } from "@/lib/data";
 import { getT } from "@/lib/i18n/server";
 import { IMAGES } from "@/lib/content/images";

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/data";
 import { QuoteEditor } from "@/components/admin/QuoteEditor";

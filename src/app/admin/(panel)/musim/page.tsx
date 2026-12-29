@@ -1,6 +1,6 @@
 // Seasonal pre-orders in the back-office: create a campaign, see what it has sold per size and delivery day (paid
 // apart from not yet paid) to buy ahead, and edit its dates. Products join a campaign from their own product page.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/data";
 import { Badge } from "@/components/ui";

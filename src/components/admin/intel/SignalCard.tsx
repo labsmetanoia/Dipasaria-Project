@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ExternalLink } from "lucide-react";
 import type { Signal } from "@/lib/intel/signals";
 import { formatDate } from "@/lib/format";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Logo } from "@/components/Logo";
 import { getT } from "@/lib/i18n/server";
 

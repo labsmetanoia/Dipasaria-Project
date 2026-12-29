@@ -2,7 +2,7 @@
 // One gift to many recipients: choose the gift and the card, paste the recipient list from a spreadsheet, check it,
 // send. Used by the company on its account and by the shop on its behalf (with an account picker).
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { AlertTriangle, CheckCircle2, Download, Gift, Loader2, Upload } from "lucide-react";
 import { placeGiftBatchAction, previewGiftBatchAction } from "@/actions/giftBatch";
 import { formatDate, rupiah } from "@/lib/format";

@@ -2,7 +2,7 @@
 // the order page, or WhatsApp; the window runs from the handover time recorded by the courier; replace or refund the
 // affected line). Fresh food is not sent back: a photo is enough.
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { getRepo } from "@/lib/data";
 import { getT } from "@/lib/i18n/server";
 import { IMAGES } from "@/lib/content/images";

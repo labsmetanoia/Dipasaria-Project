@@ -1,5 +1,5 @@
 // Who changed what in the back-office: prices, payments, weights, refunds, cancellations, settings and the team.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/data";
 import { ACTIVITY_LABEL, ROLE_LABEL, type Role } from "@/lib/roles";

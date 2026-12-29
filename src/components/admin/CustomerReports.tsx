@@ -1,6 +1,6 @@
 // Two sections of the reports page about customers rather than orders: what they thought (ratings after delivery)
 // and whether they come back (retention), with the list of customers who have gone quiet.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { MessageCircle } from "lucide-react";
 import type { Product, Rating } from "@/lib/types";
 import type { Retention } from "@/lib/retention";

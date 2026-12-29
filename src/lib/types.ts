@@ -805,7 +805,7 @@ export interface SourcingRequest {
 export type IntelDataClass = "internal" | "official" | "observation" | "estimate" | "projection";
 export type IntelCadence = "daily" | "weekly" | "monthly";
 /** landing/auction: at the port; producer: farm gate; wholesale: pedagang besar; retail_*: market type; consumer: survey price paid by households */
-export type IntelLevel = "landing" | "auction" | "producer" | "wholesale" | "retail_modern" | "retail_traditional" | "consumer" | "landing_volume" | "landing_value";
+export type IntelLevel = "landing" | "auction" | "producer" | "wholesale" | "retail_modern" | "retail_traditional" | "consumer" | "landing_volume" | "landing_value" | "vessel_arrivals";
 
 export interface IntelSeries {
   /** deterministic: intelSeriesId(source_id, commodity_key, level, region_kind, region_code, cadence) */
@@ -868,4 +868,107 @@ export interface IntelFetch {
   at: string;
   /** tries today; a failed task is retried up to MAX_ATTEMPTS times a day */
   attempts?: number;
+}
+
+/** A map layer kept whole (not as series): the latest sea-surface-temperature grid. */
+export interface IntelLayer<T = unknown> {
+  id: string;
+  source_id: string;
+  as_of: string;
+  fetched_at: string;
+  data: T;
+}
+export interface SstPoint { lat: number; lng: number; sst: number; anom: number | null }
+
+export type SupplierKind = "pelabuhan" | "nelayan" | "tambak" | "pengolah" | "ayam" | "telur" | "distributor" | "lainnya";
+export type SupplierStatus = "prospect" | "contacted" | "trial" | "active" | "dropped";
+/** The supplier directory: current suppliers and prospects, entered by the owner (there is no public national list). */
+export interface IntelSupplier {
+  id: string;
+  name: string;
+  kind: SupplierKind;
+  status: SupplierStatus;
+  /** what they can supply, free text: "kakap merah 1-2 kg, kerapu" */
+  products: string;
+  province: string;
+  regency: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  contact_name: string;
+  phone: string;
+  website: string;
+  /** capacity, sizes, delivery days, minimum order */
+  capacity: string;
+  /** halal, NKV, SKP, HACCP numbers as stated by the supplier; the documents themselves live in Dokumen pemasok */
+  certifications: string;
+  notes: string;
+  /** where the entry came from: "manual", "belanja" (own purchases), "pipp" (a fishing port) */
+  origin: "manual" | "belanja" | "pipp";
+  created_at: string;
+  updated_at: string;
+}
+
+/** Indonesia's trade in one HS code with one partner (0 = the world) in one year, from UN Comtrade. */
+export interface IntelTradeRow {
+  period: string;
+  flow: "X" | "M";
+  hs: string;
+  partner_code: number;
+  partner: string;
+  value_usd: number;
+  net_kg: number | null;
+  fetched_at: string;
+}
+
+/** A price set by regulation (a floor for buying from producers, or a ceiling for selling to consumers), compared with
+ * the market price of one outside series. Entered by the owner; four Bapanas values are seeded. */
+export interface IntelReference {
+  id: string;
+  name: string;
+  kind: "floor" | "ceiling";
+  value: number;
+  unit: string;
+  /** the market series it is compared with: source, commodity and level (national) */
+  source_id: string;
+  commodity_key: string;
+  level: IntelLevel;
+  regulation: string;
+  source_url: string;
+  valid_from: string | null;
+  note: string;
+  updated_at: string;
+}
+
+export type IntelAlertKind = "above" | "below" | "move" | "extreme" | "unusual";
+
+/** A price alert the owner set on one series. It fires once when its condition becomes true and is armed again when
+ * the condition stops being true, so a price that stays high does not repeat the alert every day. */
+export interface IntelAlertRule {
+  id: string;
+  series_id: string;
+  kind: IntelAlertKind;
+  /** Rp for above/below, percent for move; unused for extreme and unusual */
+  threshold: number | null;
+  /** days looked back for move (7, 14, 28) and extreme (28, 90, 365) */
+  window_days: number;
+  active: boolean;
+  armed: boolean;
+  last_fired_on: string | null;
+  created_at: string;
+}
+
+export interface IntelAlertEvent {
+  id: string;
+  rule_id: string | null;
+  series_id: string;
+  /** Jakarta date on which it fired; one event per rule per day */
+  fired_on: string;
+  title: string;
+  body: string;
+  value: number;
+  as_of: string;
+  /** whether a chat channel (ALERT_WEBHOOK_URL) was set when it fired */
+  sent: boolean;
+  created_at: string;
 }

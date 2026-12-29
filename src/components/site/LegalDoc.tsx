@@ -1,5 +1,5 @@
 // Layout for the rules pages (terms of sale, guarantee and returns): numbered sections, plain language, last-updated date.
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { ReactNode } from "react";
 
 export type LegalSection = { h: string; p: ReactNode[] };

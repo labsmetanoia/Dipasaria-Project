@@ -1,7 +1,7 @@
 import { requireAdmin } from "@/lib/auth";
 import { can } from "@/lib/roles";
 import { expireIfDue } from "@/lib/expiry";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Scale } from "lucide-react";
 import { getRepo } from "@/lib/data";
 import { pickDate } from "@/lib/ops";

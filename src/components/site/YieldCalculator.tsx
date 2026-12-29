@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { MessageCircle } from "lucide-react";
 import { inputError, kgForPortions, portionCost } from "@/lib/yieldCalc";
 import { rupiah, waLink } from "@/lib/format";

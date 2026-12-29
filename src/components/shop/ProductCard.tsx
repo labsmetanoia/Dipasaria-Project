@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { Product, Segment } from "@/lib/types";
 import type { Locale } from "@/lib/i18n";
 import { pick } from "@/lib/i18n";

@@ -1,5 +1,5 @@
 // Printable daily price list (A4, print to PDF) for restaurants or households: the same sizes as the price card.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { requireAdmin } from "@/lib/auth";
 import { getRepo } from "@/lib/data";
 import { formatDate, nowJakarta, rupiah } from "@/lib/format";

@@ -1,5 +1,5 @@
 // A company's gifts to many recipients: past batches and a new one.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { redirect } from "next/navigation";
 import { getCurrentAccount } from "@/lib/auth";
 import { getRepo } from "@/lib/data";

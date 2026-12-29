@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentAccount } from "@/lib/auth";
 import { getRepo } from "@/lib/data";
