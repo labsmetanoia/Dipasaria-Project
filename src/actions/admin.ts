@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getRepo } from "@/lib/data";
-import { adminLogin, adminLogout, getPrincipal, type Principal } from "@/lib/auth";
+import { adminLogin, adminLogout, getPrincipal, ownerStartEnroll, ownerVerifyCode, type Principal } from "@/lib/auth";
+import { allow, clientIp, TOO_MANY } from "@/lib/guard";
 import { can, type Cap } from "@/lib/roles";
 import { logActivity } from "@/lib/activity";
 import type { BusinessAccount, Campaign, Quotation, Refund, SupplierDocument, DeliveryArea, DeliverySlot, Order, OrderStatus, PaymentStatus, PrepOption, Product, Promo, Settings, Variant } from "@/lib/types";
@@ -49,9 +50,26 @@ function wrap<T>(r: { ok: true; data: T } | { ok: false; error: string }): Actio
 export async function adminLoginAction(_prev: { error?: string } | undefined, form: FormData): Promise<{ error?: string }> {
   const email = String(form.get("email") ?? "");
   const password = String(form.get("password") ?? "");
+  if (!(await allow("login", await clientIp()))) return { error: TOO_MANY };
   const r = await adminLogin(email, password);
   if (!r.ok) return { error: r.error };
-  redirect("/admin");
+  // With Supabase the password is only the first step: the login page then shows the code (or the app setup).
+  redirect(r.next === "in" ? "/admin" : "/admin/login");
+}
+
+/** Owner's second step: the 6-digit code from the authenticator app (`factorId` only while setting the app up). */
+export async function ownerCodeAction(code: string, factorId?: string): Promise<ActionResult> {
+  if (!(await allow("otpVerify", await clientIp()))) return { ok: false, error: TOO_MANY };
+  const r = await ownerVerifyCode(String(code ?? "").trim(), factorId ? String(factorId) : undefined);
+  if (!r.ok) return r;
+  await logActivity(r.principal, factorId ? "owner.2fa_enrolled" : "owner.login", r.principal.name);
+  return { ok: true, data: undefined };
+}
+
+/** Starts setting up an authenticator app for an owner who has none yet (right after the password). */
+export async function ownerEnrollAction(): Promise<ActionResult<{ factorId: string; qr: string; secret: string }>> {
+  const r = await ownerStartEnroll();
+  return r.ok ? { ok: true, data: { factorId: r.factorId, qr: r.qr, secret: r.secret } } : r;
 }
 
 export async function adminLogoutAction() {

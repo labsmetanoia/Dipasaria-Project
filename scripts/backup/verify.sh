@@ -6,11 +6,12 @@ DIR=$1
 TARGET=$2
 DUMP=$(ls -1 "$DIR"/dipasaria-*.dump | tail -n 1)
 
-# Stand-ins for what Supabase provides (auth.uid(), its roles, pgcrypto), so the schema loads on plain PostgreSQL.
+# Stand-ins for what Supabase provides (auth.uid(), auth.jwt(), its roles, pgcrypto), so the schema loads on plain PostgreSQL.
 psql "$TARGET" -X -q -v ON_ERROR_STOP=1 <<'SQL'
 create extension if not exists pgcrypto;
 create schema if not exists auth;
-create or replace function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
+create or replace function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt() ->> 'sub', '')::uuid $$;
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;

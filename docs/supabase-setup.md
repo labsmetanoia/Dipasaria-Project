@@ -67,6 +67,30 @@ insert into admins (user_id, label) values ('PASTE-THE-USER-UID-HERE', 'Pemilik'
 
 This login opens `https://dipasaria.com/admin`. Team members get their own logins later from **Back-office → Tim**.
 
+### Two-step login
+
+Every owner login has two steps: the password, then a 6-digit code from an authenticator app on your phone
+(Google Authenticator, Microsoft Authenticator, Authy or 1Password all work). The first time you sign in after the
+password, the login page asks you to set the app up: scan the QR code, type the code it shows, and you are in. From
+then on the page asks for the code after every password.
+
+- **Keep a backup.** While setting up, open **"Tidak bisa memindai? Ketik kunci ini"** and save the key in a second
+  app as well (a second phone, or your password manager). Both then show the same codes.
+- **Supabase setting:** Authentication → Multi-Factor must have **TOTP (App Authenticator)** enabled. It is on by
+  default on every project; only check it if the QR code does not appear.
+- **The database enforces it too.** `is_admin()` (row-level security) only accepts a session that passed both steps,
+  so the password alone cannot be used against the Supabase API either. Upgrading an existing project: run
+  `supabase/migrations/027_admin_two_step.sql` once (re-running `schema.sql` does the same).
+- **Phone lost or reset, and no backup:** sign in to supabase.com (protect that account with its own two-step login),
+  open **SQL Editor** and run, with your email:
+
+  ```sql
+  delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'pemilik@dipasaria.com');
+  ```
+
+  Your next back-office login asks you to set up an authenticator app again.
+- Team members (packer, driver, finance) are not affected: they sign in with a code sent to their own WhatsApp.
+
 ## 5. The values for Netlify
 
 Write these three down for `docs/netlify.md` step 4:

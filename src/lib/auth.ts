@@ -74,7 +74,7 @@ export async function clearBusinessSession() {
 }
 
 // ---------- Admin session ----------
-// Supabase mode: Supabase Auth (email + password) and membership of the admins table.
+// Supabase mode: Supabase Auth (email + password, then a code from an authenticator app) and membership of the admins table.
 // Demo mode: a single password from DEMO_ADMIN_PASSWORD, signed into a cookie.
 
 /** Any back-office user (owner or team member) is signed in. Capabilities are checked by requireAdmin and guard. */
@@ -90,21 +90,61 @@ export const getPrincipal = cache(async (): Promise<Principal | null> => {
   return m ? { id: m.id, name: m.name, role: m.role } : null;
 });
 
-async function ownerSession(): Promise<Principal | null> {
+/** A Supabase client on the request's cookies. `writable`: allowed to set cookies (server actions only). */
+async function ownerClient(writable: boolean) {
   const jar = await cookies();
+  const { createServerClient } = await import("@supabase/ssr");
+  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    cookies: {
+      getAll: () => jar.getAll(),
+      setAll: writable ? (list) => list.forEach(({ name, value, options }) => jar.set(name, value, options)) : () => undefined,
+    },
+  });
+}
+type OwnerClient = Awaited<ReturnType<typeof ownerClient>>;
+
+/** The admins-table label of a Supabase user, or null when the user is not an owner. */
+async function ownerLabel(userId: string): Promise<string | null> {
+  const { createClient } = await import("@supabase/supabase-js");
+  const service = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const { data: row } = await service.from("admins").select("user_id, label").eq("user_id", userId).maybeSingle();
+  return row ? String((row as { label?: string }).label ?? "") : null;
+}
+
+/**
+ * Two-step login for owners. The password alone gives a Supabase session at assurance level aal1, which opens
+ * nothing: the back-office (here) and the database's row-level security (is_admin() in schema.sql) both require aal2,
+ * which Supabase grants only after a 6-digit code from an authenticator app has been checked. An owner without an
+ * authenticator app is asked to set one up right after the password, so every owner login has two steps.
+ */
+export type OwnerStep =
+  | { step: "in"; principal: Principal }
+  | { step: "code"; factorId: string } // has an authenticator app: enter its code
+  | { step: "enroll" } // no authenticator app yet: set one up
+  | { step: "out" };
+
+async function ownerStep(supabase: OwnerClient): Promise<OwnerStep> {
+  const { data } = await supabase.auth.getUser(); // checks the session with Supabase, not only the cookie
+  if (!data.user) return { step: "out" };
+  const label = await ownerLabel(data.user.id);
+  if (label === null) return { step: "out" };
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal?.currentLevel === "aal2") return { step: "in", principal: { id: `owner:${data.user.id}`, name: label || data.user.email || "Pemilik", role: "owner" } };
+  const verified = (data.user.factors ?? []).filter((f) => f.factor_type === "totp" && f.status === "verified");
+  return verified.length ? { step: "code", factorId: verified[0].id } : { step: "enroll" };
+}
+
+/** Where an owner's sign-in stands, for the login page (which shows the second step when it is due). */
+export async function ownerLoginStep(): Promise<OwnerStep> {
+  return isSupabaseConfigured() ? ownerStep(await ownerClient(false)) : { step: "out" };
+}
+
+async function ownerSession(): Promise<Principal | null> {
   if (isSupabaseConfigured()) {
-    const { createServerClient } = await import("@supabase/ssr");
-    const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-      cookies: { getAll: () => jar.getAll(), setAll: () => undefined },
-    });
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) return null;
-    const { createClient } = await import("@supabase/supabase-js");
-    const service = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
-    const { data: row } = await service.from("admins").select("user_id, label").eq("user_id", data.user.id).maybeSingle();
-    return row ? { id: `owner:${data.user.id}`, name: String((row as { label?: string }).label || data.user.email || "Pemilik"), role: "owner" } : null;
+    const s = await ownerStep(await ownerClient(false));
+    return s.step === "in" ? s.principal : null;
   }
-  const v = jar.get(ADMIN_COOKIE)?.value;
+  const v = (await cookies()).get(ADMIN_COOKIE)?.value;
   if (!v) return null;
   const [exp, mac] = v.split(".");
   if (!exp || !mac || Number(exp) < Date.now() / 1000) return null;
@@ -112,45 +152,77 @@ async function ownerSession(): Promise<Principal | null> {
   return mac.length === expected.length && timingSafeEqual(Buffer.from(mac), Buffer.from(expected)) ? { id: "owner:demo", name: "Pemilik", role: "owner" } : null;
 }
 
-export async function adminLogin(email: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const jar = await cookies();
+/**
+ * First step: email and password. `next` says what follows: "in" only in demo mode (one password, no database);
+ * with Supabase it is always "code" or "enroll", completed by ownerVerifyCode or ownerStartEnroll + ownerVerifyCode.
+ */
+export async function adminLogin(email: string, password: string): Promise<{ ok: true; next: "in" | "code" | "enroll" } | { ok: false; error: string }> {
   if (isSupabaseConfigured()) {
-    const { createServerClient } = await import("@supabase/ssr");
-    const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-      cookies: {
-        getAll: () => jar.getAll(),
-        setAll: (list) => list.forEach(({ name, value, options }) => jar.set(name, value, options)),
-      },
-    });
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { ok: false, error: "Email atau kata sandi salah." };
-    if (!(await ownerSession())) {
+    const supabase = await ownerClient(true);
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data.user) return { ok: false, error: "Email atau kata sandi salah." };
+    if ((await ownerLabel(data.user.id)) === null) {
       await supabase.auth.signOut();
       return { ok: false, error: "Akun ini belum terdaftar sebagai admin." };
     }
-    return { ok: true };
+    const verified = (data.user.factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified");
+    return { ok: true, next: verified ? "code" : "enroll" };
   }
   const expected = demoAdminPassword();
   if (!expected) return { ok: false, error: "Login admin mode demo dinonaktifkan: set DEMO_ADMIN_PASSWORD." };
   const a = Buffer.from(password), b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return { ok: false, error: "Kata sandi salah." };
   const exp = Math.floor(Date.now() / 1000) + ADMIN_TTL;
-  jar.set(ADMIN_COOKIE, `${exp}.${sign(`admin:${exp}`)}`, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/", maxAge: ADMIN_TTL });
-  return { ok: true };
+  (await cookies()).set(ADMIN_COOKIE, `${exp}.${sign(`admin:${exp}`)}`, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/", maxAge: ADMIN_TTL });
+  return { ok: true, next: "in" };
+}
+
+/**
+ * Setting up an authenticator app, after the password: a new (unverified) factor with its QR code and the secret
+ * typed by hand. Unfinished earlier attempts are removed first, so going back and forth leaves nothing behind.
+ */
+export async function ownerStartEnroll(): Promise<{ ok: true; factorId: string; qr: string; secret: string } | { ok: false; error: string }> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Tidak tersedia dalam mode demo." };
+  const supabase = await ownerClient(true);
+  const s = await ownerStep(supabase);
+  if (s.step !== "enroll") return { ok: false, error: s.step === "out" ? "Sesi berakhir. Masuk lagi dengan email dan kata sandi." : "Aplikasi autentikator sudah terpasang." };
+  const { data: list } = await supabase.auth.mfa.listFactors();
+  for (const f of list?.all ?? []) if (f.factor_type === "totp" && f.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: f.id });
+  const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", issuer: "Dipasaria", friendlyName: `Autentikator ${new Date().toISOString().slice(0, 16)}` });
+  if (error || !data) return { ok: false, error: "Aplikasi autentikator tidak dapat disiapkan. Coba lagi sebentar lagi." };
+  return { ok: true, factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+}
+
+/**
+ * Second step: the 6-digit code. Without `enrollFactorId` it checks the owner's verified authenticator app; with it,
+ * it confirms the app being set up (which must be this owner's own unverified factor). On success the session is
+ * raised to aal2 and the back-office opens.
+ */
+export async function ownerVerifyCode(code: string, enrollFactorId?: string): Promise<{ ok: true; principal: Principal } | { ok: false; error: string }> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Tidak tersedia dalam mode demo." };
+  if (!/^\d{6}$/.test(code)) return { ok: false, error: "Masukkan 6 angka dari aplikasi autentikator." };
+  const supabase = await ownerClient(true);
+  const s = await ownerStep(supabase);
+  if (s.step === "out") return { ok: false, error: "Sesi berakhir. Masuk lagi dengan email dan kata sandi." };
+  if (s.step === "in") return { ok: true, principal: s.principal };
+  let factorId: string;
+  if (s.step === "code") factorId = s.factorId;
+  else {
+    const { data: list } = await supabase.auth.mfa.listFactors();
+    const mine = (list?.all ?? []).find((f) => f.id === enrollFactorId && f.factor_type === "totp" && f.status === "unverified");
+    if (!mine) return { ok: false, error: "Penyiapan kedaluwarsa. Mulai lagi." };
+    factorId = mine.id;
+  }
+  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
+  if (error) return { ok: false, error: "Kode salah atau sudah lewat. Tunggu kode berikutnya di aplikasi, lalu coba lagi." };
+  // The verified session's cookies were just written; read the new level from the response's session.
+  const after = await ownerStep(supabase);
+  return after.step === "in" ? { ok: true, principal: after.principal } : { ok: false, error: "Verifikasi belum berhasil. Coba lagi." };
 }
 
 export async function adminLogout() {
   const jar = await cookies();
-  if (isSupabaseConfigured()) {
-    const { createServerClient } = await import("@supabase/ssr");
-    const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-      cookies: {
-        getAll: () => jar.getAll(),
-        setAll: (list) => list.forEach(({ name, value, options }) => jar.set(name, value, options)),
-      },
-    });
-    await supabase.auth.signOut();
-  }
+  if (isSupabaseConfigured()) await (await ownerClient(true)).auth.signOut();
   jar.delete(ADMIN_COOKIE);
   await clearStaffSession();
 }
